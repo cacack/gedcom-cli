@@ -3,6 +3,10 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"image"
+	_ "image/gif"  // registers GIF for image.DecodeConfig
+	_ "image/jpeg" // registers JPEG
+	_ "image/png"  // registers PNG
 	"io"
 	"io/fs"
 	"os"
@@ -38,12 +42,16 @@ type mediaCheckReport struct {
 	References []mediaRef `json:"references"`
 	// Unreferenced is set only with --unreferenced.
 	Unreferenced *[]string `json:"unreferenced,omitempty"`
+	// Crops are the crops that lie outside their image.
+	Crops []cropRef `json:"crops"`
+	// UncheckedCrops are the crops whose image could not be read.
+	UncheckedCrops []cropRef `json:"uncheckedCrops"`
 }
 
 func newMediaCheckCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "check <file> --root <dir>",
-		Short: "Report whether each FILE reference resolves to a file under a media folder",
+		Short: "Report whether each FILE reference resolves to a file under a media folder, and each CROP lies inside its image",
 		Long: `Report every FILE reference in the file's records, in file order, with its
 status:
 
@@ -63,12 +71,29 @@ relative to --root. Hidden files and folders (a name starting with ".") are
 skipped. A file a reference resolves to counts as referenced even when the
 names differ in case or Unicode form, as they may on macOS and network shares.
 
+Each CROP (GEDCOM 7.0) on an individual's, family's or source's own media
+link is checked against the pixel size of the image it applies to: the first
+FILE of the linked OBJE record, resolved under --root as above. LEFT and TOP
+default to 0, and a WIDTH or HEIGHT not given runs from LEFT or TOP to the
+image's edge, as the specification reads it. A crop that does not lie wholly
+inside its image is reported. A crop whose file does not resolve, or is not a
+PNG, JPEG or GIF image this tool can read, is reported as not checked, with
+the reason: the FILE's status above, "no media record", "no file" or "not an
+image". Links nested deeper, on an event or citation, are not checked.
+
 Text output is tab-separated with no header: status, xref, line, file. An
 unreferenced file is a line with status "unreferenced" and no xref or line.
-Exit 1 when any reference is missing.`,
+A crop is a line with status "crop": the linking record, the OBJE record,
+the file, the crop and the image's size. A crop not checked is a line with
+status "crop-unchecked": the linking record, the OBJE record, the file, the
+crop and the reason. --format json lists them under "crops" and
+"uncheckedCrops".
+
+Exit 1 when any reference is missing or any crop lies outside its image.`,
 		Example: `  gedcom media check --root media family.ged
   gedcom media check --root media --unreferenced family.ged
-  gedcom media check --root media --format json family.ged | jq '.references[] | select(.status == "missing")'`,
+  gedcom media check --root media --format json family.ged | jq '.references[] | select(.status == "missing")'
+  gedcom media check --root media --format json family.ged | jq '.crops[]'`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -113,10 +138,19 @@ Exit 1 when any reference is missing.`,
 					missing++
 				}
 			}
+			var problems []string
 			if missing == 1 {
-				return fmt.Errorf("1 missing media file in %s", args[0])
+				problems = append(problems, "1 missing media file")
 			} else if missing > 1 {
-				return fmt.Errorf("%d missing media files in %s", missing, args[0])
+				problems = append(problems, fmt.Sprintf("%d missing media files", missing))
+			}
+			if n := len(report.Crops); n == 1 {
+				problems = append(problems, "1 crop outside its image")
+			} else if n > 1 {
+				problems = append(problems, fmt.Sprintf("%d crops outside their image", n))
+			}
+			if len(problems) > 0 {
+				return fmt.Errorf("%s in %s", strings.Join(problems, " and "), args[0])
 			}
 			return nil
 		},
@@ -135,28 +169,17 @@ func checkMedia(doc *gedcom.Document, file, root string, withUnreferenced bool) 
 			if tag == nil || tag.Tag != "FILE" {
 				continue
 			}
-			ref := mediaRef{XRef: record.XRef, Line: tag.LineNumber, File: tag.Value}
-			switch {
-			case strings.TrimSpace(tag.Value) == "":
-				ref.Status = statusEmpty
-			case urlRef.MatchString(tag.Value):
-				ref.Status = statusURL
-			case absoluteRef.MatchString(tag.Value):
-				ref.Status = statusAbsolute
-			case escapesRoot(normalizeMediaPath(tag.Value)):
-				ref.Status = statusOutside
-			default:
-				rel := normalizeMediaPath(tag.Value)
+			status, rel, info := resolveMediaFile(root, tag.Value)
+			if rel != "" {
 				referenced.names[rel] = true
-				ref.Status = statusMissing
-				if info := statMediaFile(root, rel); info != nil {
-					ref.Status = statusOK
-					referenced.bySize[info.Size()] = append(referenced.bySize[info.Size()], info)
-				}
 			}
-			report.References = append(report.References, ref)
+			if info != nil {
+				referenced.bySize[info.Size()] = append(referenced.bySize[info.Size()], info)
+			}
+			report.References = append(report.References, mediaRef{XRef: record.XRef, Line: tag.LineNumber, File: tag.Value, Status: status})
 		}
 	}
+	report.Crops, report.UncheckedCrops = checkCrops(doc, root)
 	if withUnreferenced {
 		files, err := unreferencedFiles(root, referenced)
 		if err != nil {
@@ -165,6 +188,27 @@ func checkMedia(doc *gedcom.Document, file, root string, withUnreferenced bool) 
 		report.Unreferenced = &files
 	}
 	return report, nil
+}
+
+// resolveMediaFile is the status of a FILE value under root. For a relative
+// path inside root it also returns the path, normalized, and for one that
+// names a file there, that file.
+func resolveMediaFile(root, value string) (status, rel string, info os.FileInfo) {
+	switch {
+	case strings.TrimSpace(value) == "":
+		return statusEmpty, "", nil
+	case urlRef.MatchString(value):
+		return statusURL, "", nil
+	case absoluteRef.MatchString(value):
+		return statusAbsolute, "", nil
+	case escapesRoot(normalizeMediaPath(value)):
+		return statusOutside, "", nil
+	}
+	rel = normalizeMediaPath(value)
+	if info = statMediaFile(root, rel); info == nil {
+		return statusMissing, rel, nil
+	}
+	return statusOK, rel, info
 }
 
 // referencedFiles is what the FILE references under a root name: their
@@ -253,5 +297,144 @@ func writeMediaCheckText(w io.Writer, report *mediaCheckReport) error {
 			}
 		}
 	}
+	for _, crop := range report.Crops {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\timage %dx%d\n", statusCrop, crop.From, crop.Media, oneLine(crop.File), crop.Crop, crop.Image.Width, crop.Image.Height); err != nil {
+			return err
+		}
+	}
+	for _, crop := range report.UncheckedCrops {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", statusCropUnchecked, crop.From, crop.Media, oneLine(crop.File), crop.Crop, crop.Reason); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// Statuses of a CROP, as media check reports them.
+const (
+	statusCrop          = "crop"
+	statusCropUnchecked = "crop-unchecked"
+)
+
+// Reasons a CROP is not checked, beside the status of a FILE that does not
+// resolve.
+const (
+	reasonNoMediaRecord = "no media record"
+	reasonNoFile        = "no file"
+	reasonNotImage      = "not an image"
+)
+
+// cropRef is a CROP on a record's media link and the file it applies to.
+type cropRef struct {
+	From  string     `json:"from"`
+	Media string     `json:"media,omitempty"`
+	File  string     `json:"file,omitempty"`
+	Crop  cropRegion `json:"crop"`
+	// Image is set on a crop that was checked.
+	Image *imageSize `json:"image,omitempty"`
+	// Reason is set on a crop that was not checked.
+	Reason string `json:"reason,omitempty"`
+}
+
+// cropRegion is a CROP's values; a width or height of 0 was not given.
+type cropRegion struct {
+	Left   int `json:"left"`
+	Top    int `json:"top"`
+	Width  int `json:"width,omitempty"`
+	Height int `json:"height,omitempty"`
+}
+
+type imageSize struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+// checkCrops checks every CROP on a record-level media link in doc against
+// the pixel size of the image it applies to, the first FILE of the linked
+// media record, resolved under root. It returns the crops that lie outside
+// their image and those it could not check.
+func checkCrops(doc *gedcom.Document, root string) (outside, unchecked []cropRef) {
+	outside, unchecked = []cropRef{}, []cropRef{}
+	for _, record := range doc.Records {
+		links, _ := record.MediaLinks()
+		for _, link := range links {
+			if link == nil || link.Crop == nil {
+				continue
+			}
+			crop := cropRegion{Left: link.Crop.Left, Top: link.Crop.Top, Width: link.Crop.Width, Height: link.Crop.Height}
+			ref := cropRef{From: record.XRef, Media: link.MediaXRef, Crop: crop}
+			files := link.Files
+			if link.MediaXRef != "" {
+				object := doc.GetMediaObject(link.MediaXRef)
+				if object == nil {
+					ref.Reason = reasonNoMediaRecord
+					unchecked = append(unchecked, ref)
+					continue
+				}
+				files = object.Files
+			}
+			if len(files) == 0 || files[0] == nil {
+				ref.Reason = reasonNoFile
+				unchecked = append(unchecked, ref)
+				continue
+			}
+			ref.File = files[0].FileRef
+			status, rel, _ := resolveMediaFile(root, ref.File)
+			if status != statusOK {
+				ref.Reason = status
+				unchecked = append(unchecked, ref)
+				continue
+			}
+			size, err := readImageSize(filepath.Join(root, filepath.FromSlash(rel)))
+			if err != nil {
+				ref.Reason = reasonNotImage
+				unchecked = append(unchecked, ref)
+				continue
+			}
+			if !ref.Crop.within(size) {
+				ref.Image = &size
+				outside = append(outside, ref)
+			}
+		}
+	}
+	return outside, unchecked
+}
+
+// within reports whether c lies inside an image of the given size. A width
+// or height not given runs to the image's edge from LEFT or TOP.
+func (c cropRegion) within(size imageSize) bool {
+	width, height := c.Width, c.Height
+	if width == 0 {
+		width = size.Width - c.Left
+	}
+	if height == 0 {
+		height = size.Height - c.Top
+	}
+	return c.Left >= 0 && c.Top >= 0 && width > 0 && height > 0 &&
+		c.Left+width <= size.Width && c.Top+height <= size.Height
+}
+
+func (c cropRegion) String() string {
+	s := fmt.Sprintf("left %d top %d", c.Left, c.Top)
+	if c.Width != 0 {
+		s += fmt.Sprintf(" width %d", c.Width)
+	}
+	if c.Height != 0 {
+		s += fmt.Sprintf(" height %d", c.Height)
+	}
+	return s
+}
+
+// readImageSize is the pixel size of the PNG, JPEG or GIF image at p.
+func readImageSize(p string) (imageSize, error) {
+	f, err := os.Open(p)
+	if err != nil {
+		return imageSize{}, err
+	}
+	defer f.Close()
+	config, _, err := image.DecodeConfig(f)
+	if err != nil {
+		return imageSize{}, err
+	}
+	return imageSize{Width: config.Width, Height: config.Height}, nil
 }

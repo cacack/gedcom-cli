@@ -53,7 +53,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
-| [`media check`](#media-check) | Report whether each `FILE` reference resolves under a media folder |
+| [`media check`](#media-check) | Report whether each `FILE` reference resolves under a media folder, and each `CROP` lies inside its image |
 | [`media add`](#media-add) | Link a media file from a record, writing a new file |
 | [`media set`](#media-set) | Set the `FILE` of an existing `OBJE` record, writing a new file |
 | [`media title`](#media-title) | Set the `TITL` of an existing `OBJE` record, writing a new file |
@@ -456,8 +456,10 @@ the help says what counts. Finding differences is not a failure: `diff` exits
 ### media check
 
 Reports whether each `FILE` reference resolves to a file under a media
-folder. It exits `1` when any reference is missing. The media files are only
-looked at, never changed:
+folder, and each 7.0 `CROP` on a record's media link that does not lie inside
+its image, read from the folder. Crops whose image cannot be read are listed
+as not checked. It exits `1` when any reference is missing or any crop lies
+outside its image. The media files are only looked at, never changed:
 
 ```sh
 gedcom media check --root media family.ged
@@ -469,6 +471,7 @@ ok	@O1@	line 812	photos/ada.jpg
 missing	@O2@	line 815	photos/ben.jpg
 url	@I4@	line 97	https://example.com/census.jpg
 unreferenced			photos/cara.jpg
+crop	@I1@	@O1@	photos/ada.jpg	left 10 top 10 width 100 height 100	image 50x50
 ```
 
 ### media add
