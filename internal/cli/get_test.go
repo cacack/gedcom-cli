@@ -188,6 +188,59 @@ func TestGetJSONUntypedRecord(t *testing.T) {
 	}
 }
 
+// TestGetJSONCitationDataExtension checks that an extension tag under a
+// citation's DATA is in that citation's object, on an event and on the
+// record, including when it is the only line under DATA.
+func TestGetJSONCitationDataExtension(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "citation.ged")
+	const data = `0 HEAD
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ann /Example/
+1 DEAT
+2 SOUR @S1@
+3 DATA
+4 _WWW https://example.com/image/1
+1 SOUR @S1@
+2 DATA
+3 _WWW https://example.com/image/2
+4 DATE 2 JAN 1900
+0 @S1@ SOUR
+1 TITL Example Gazette
+0 TRLR
+`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := run(t, "get", "--format", "json", path, "@I1@")
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got []struct {
+		SourceCitations []json.RawMessage
+		Events          []struct{ SourceCitations []json.RawMessage }
+	}
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil || len(got) != 1 {
+		t.Fatalf("stdout is not a one-element JSON array: %v\n%s", err, stdout)
+	}
+	if len(got[0].Events) != 1 || len(got[0].Events[0].SourceCitations) != 1 || len(got[0].SourceCitations) != 1 {
+		t.Fatalf("want one event citation and one record citation:\n%s", stdout)
+	}
+	for _, c := range []struct {
+		where, want string
+		citation    json.RawMessage
+	}{
+		{"event", "https://example.com/image/1", got[0].Events[0].SourceCitations[0]},
+		{"record", "https://example.com/image/2", got[0].SourceCitations[0]},
+	} {
+		if !strings.Contains(string(c.citation), c.want) {
+			t.Errorf("%s citation lacks %s:\n%s", c.where, c.want, c.citation)
+		}
+	}
+}
+
 const recordsHeader = `0 HEAD
 1 SOUR gedcom-cli-test
 1 GEDC
