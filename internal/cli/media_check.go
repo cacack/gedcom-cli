@@ -316,8 +316,10 @@ const (
 	statusCropUnchecked = "crop-unchecked"
 )
 
-// Reasons a CROP is not checked, beside the status of a FILE that does not
-// resolve.
+// Reasons a CROP is not checked. The full set a cropRef.Reason takes is these
+// and the FILE statuses other than statusOK (statusMissing, statusEmpty,
+// statusURL, statusAbsolute, statusOutside), so renaming one of those changes
+// the reason media check reports.
 const (
 	reasonNoMediaRecord = "no media record"
 	reasonNoFile        = "no file"
@@ -332,7 +334,8 @@ type cropRef struct {
 	Crop  cropRegion `json:"crop"`
 	// Image is set on a crop that was checked.
 	Image *imageSize `json:"image,omitempty"`
-	// Reason is set on a crop that was not checked.
+	// Reason is set on a crop that was not checked: a reason* constant or
+	// the status of a FILE that does not resolve.
 	Reason string `json:"reason,omitempty"`
 }
 

@@ -457,9 +457,10 @@ the help says what counts. Finding differences is not a failure: `diff` exits
 
 Reports whether each `FILE` reference resolves to a file under a media
 folder, and each 7.0 `CROP` on a record's media link that does not lie inside
-its image, read from the folder. Crops whose image cannot be read are listed
-as not checked. It exits `1` when any reference is missing or any crop lies
-outside its image. The media files are only looked at, never changed:
+its image, read from the folder. Crops whose image cannot be read (a missing
+file, a URL, or a format other than PNG, JPEG or GIF) are listed as
+`crop-unchecked` with the reason, and do not change the exit code: it exits
+`1` when any reference is missing or any crop lies outside its image. The media files are only looked at, never changed:
 
 ```sh
 gedcom media check --root media family.ged
@@ -472,6 +473,7 @@ missing	@O2@	line 815	photos/ben.jpg
 url	@I4@	line 97	https://example.com/census.jpg
 unreferenced			photos/cara.jpg
 crop	@I1@	@O1@	photos/ada.jpg	left 10 top 10 width 100 height 100	image 50x50
+crop-unchecked	@I4@	@O3@	https://example.com/census.jpg	left 0 top 0	url
 ```
 
 ### media add
