@@ -5,9 +5,11 @@ import (
 	"fmt"
 	"mime"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
+	"github.com/cacack/gedcom-go/v3/decoder"
 	"github.com/cacack/gedcom-go/v3/encoder"
 	"github.com/cacack/gedcom-go/v3/gedcom"
 	"github.com/spf13/cobra"
@@ -20,13 +22,20 @@ const (
 	actionUnchanged = "unchanged" // the record already linked the OBJE record
 )
 
-// mediaRow is one requested link: a file to attach to a record.
+// mediaRow is one requested link: a file to attach to a record, or to one
+// of its citations when source is set.
 type mediaRow struct {
 	line  int // in --batch, 0 for --to/--path
 	to    string
 	path  string
 	title string
 	form  string // the row's own FORM, "" for none
+	// source, in and page name a citation: the cited source's xref, the
+	// path of the structure holding it (see parseCitePath) and its PAGE,
+	// "" for any.
+	source string
+	in     string
+	page   string
 }
 
 // mediaAdded is what media add did for one row.
@@ -35,21 +44,39 @@ type mediaAdded struct {
 	Object string `json:"object"`
 	Path   string `json:"path"`
 	Action string `json:"action"`
+	// Source and Citation are set for a citation: the cited source and the
+	// citation's path, each tag with its position (INDI.BIRT:1.SOUR:2).
+	Source   string `json:"source,omitempty"`
+	Citation string `json:"citation,omitempty"`
 }
 
 func newMediaAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "add <file> (--to <xref> --path <path> | --batch <tsv>) -o <out>",
-		Short: "Link a media file from an individual, family or source, writing a new file",
-		Long: `Attach a media file to an individual, family or source record, and write the
-result to --output, or to stdout with -o - (the report then goes to stderr).
-The input file is never changed.
+		Use:   "add <file> (--to <xref> --path <path> [--source <xref> --in <path> [--page <text>]] | --batch <tsv>) -o <out>",
+		Short: "Link a media file from an individual, family or source, or from a citation in a record, writing a new file",
+		Long: `Attach a media file to an individual, family or source record, or to a
+citation in a record, and write the result to --output, or to stdout with
+-o - (the report then goes to stderr). The input file is never changed.
 
 The file is linked through an OBJE record: the first one with a FILE of that
 path is reused, otherwise a new one is created (FILE, with FORM and TITL
 under it, as the encoder writes them for the file's version) with the first
 free xref of the form @O1@ that no record already points at. The record then
 gets an OBJE line pointing at it, unless it already has one. Running the same command again changes nothing.
+
+--source, with --in, links the file from a citation instead: the SOUR line
+pointing at --source directly under the structure --in names, in the record
+--to names. --in is a tag path as 'gedcom list <file> tags' prints it,
+starting with the record's type, and a tag may carry its position among its
+parent's lines with that tag, counted from 1 in file order: INDI.BIRT:2 is
+the record's second BIRT, INDI.NAME any of its names, and INDI alone the
+record level. --page picks the citation whose PAGE is exactly that text. The
+OBJE line is written last under the SOUR line (3 OBJE @O1@ under
+2 SOUR @S1@) and every other line is written as read. The target must be
+exactly one citation: one that matches none, or more than one, is refused,
+the record's citations of that source are named with their paths and PAGEs,
+and nothing is written. A citation that already links the OBJE record is
+reported as unchanged.
 
 --form sets the FORM. Without it, the FORM is the file's extension for a 5.x
 file (jpg, pdf) and its media type for a 7.0 file (image/jpeg).
@@ -58,20 +85,24 @@ With --root, the path must be relative, stay inside --root and name a file
 there. The path is written as given, with \ turned into /.
 
 --batch reads rows from a tab-separated file instead of --to and --path:
-xref, path, an optional title and an optional FORM (leave the title column
-empty to give a FORM with no title). A row's FORM is its own fourth column,
-else the one its extension gives; --form with --batch only applies to rows
-that give no FORM and whose extension gives none. Blank lines and lines
-starting with # are skipped. Every row is applied or none is: any row that
-names an unknown record, a path outside --root or a file whose FORM cannot be
-told is reported, by line, and nothing is written.
+xref, path, an optional title, an optional FORM (leave the title column
+empty to give a FORM with no title), and, to name a citation, the source,
+the --in path and an optional PAGE in columns five to seven. A row's FORM
+is its own fourth column, else the one its extension gives; --form with
+--batch only applies to rows that give no FORM and whose extension gives
+none. Blank lines and lines starting with # are skipped. Every row is
+applied or none is: any row that names an unknown record, a citation it
+does not hold exactly once, a path outside --root or a file whose FORM
+cannot be told is reported, by line, and nothing is written.
 
-Text output is one tab-separated line per row: xref, object, action, path.
+Text output is one tab-separated line per row: xref, object, action, path,
+and for a citation its path with every position (INDI.BIRT:1.SOUR:1).
 The action is "created" (a new OBJE record), "linked" (an existing one, newly
 linked) or "unchanged" (already linked).
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media add family.ged --to @I1@ --path photos/ada.jpg --title "Ada, 1920" -o out.ged
+  gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/birth.jpg -o out.ged
   gedcom media add family.ged --root media --batch links.tsv -o out.ged`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -86,6 +117,9 @@ Records not involved are written exactly as they were read.`,
 			form, _ := flags.GetString("form")
 			batch, _ := flags.GetString("batch")
 			root, _ := flags.GetString("root")
+			source, _ := flags.GetString("source")
+			in, _ := flags.GetString("in")
+			page, _ := flags.GetString("page")
 
 			out, err := outputPath(cmd, args[0])
 			if err != nil {
@@ -94,8 +128,8 @@ Records not involved are written exactly as they were read.`,
 			var rows []mediaRow
 			var fallback string // with --batch, --form only fills in rows with no FORM
 			switch {
-			case batch != "" && (to != "" || mediaPath != "" || title != ""):
-				return usageError{errors.New("--batch cannot be combined with --to, --path or --title")}
+			case batch != "" && (to != "" || mediaPath != "" || title != "" || source != "" || in != "" || flags.Changed("page")):
+				return usageError{errors.New("--batch cannot be combined with --to, --path, --title, --source, --in or --page")}
 			case batch != "":
 				if rows, err = readMediaBatch(batch); err != nil {
 					return err
@@ -103,8 +137,17 @@ Records not involved are written exactly as they were read.`,
 				fallback = form
 			case to == "" || mediaPath == "":
 				return usageError{errors.New("give --to and --path, or --batch")}
+			case (source == "") != (in == ""):
+				return usageError{errors.New("give --source and --in together, to name a citation")}
+			case flags.Changed("page") && source == "":
+				return usageError{errors.New("--page needs --source and --in")}
 			default:
-				rows = []mediaRow{{to: to, path: mediaPath, title: title, form: form}}
+				if in != "" {
+					if _, _, err := parseCitePath(in); err != nil {
+						return usageError{err}
+					}
+				}
+				rows = []mediaRow{{to: to, path: mediaPath, title: title, form: form, source: source, in: in, page: page}}
 			}
 
 			res, err := decodeForWrite(args[0])
@@ -127,7 +170,11 @@ Records not involved are written exactly as they were read.`,
 				return writeJSON(w, added)
 			}
 			for _, a := range added {
-				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", a.To, a.Object, a.Action, oneLine(a.Path)); err != nil {
+				line := fmt.Sprintf("%s\t%s\t%s\t%s", a.To, a.Object, a.Action, oneLine(a.Path))
+				if a.Citation != "" {
+					line += "\t" + a.Citation
+				}
+				if _, err := fmt.Fprintln(w, line); err != nil {
 					return err
 				}
 			}
@@ -139,14 +186,17 @@ Records not involved are written exactly as they were read.`,
 	cmd.Flags().String("path", "", "the media file's path, as FILE will hold it")
 	cmd.Flags().String("title", "", "title of a new OBJE record's file (TITL)")
 	cmd.Flags().String("form", "", "FORM of a new OBJE record's file; default from the extension (with --batch, only for rows whose FORM cannot be told otherwise)")
-	cmd.Flags().String("batch", "", "tab-separated file of rows: xref, path, optional title, optional FORM")
+	cmd.Flags().String("batch", "", "tab-separated file of rows: xref, path, optional title, optional FORM, then optional source, --in path and PAGE of a citation")
+	cmd.Flags().String("source", "", "xref of the source a citation cites, to link the media from that citation (with --in)")
+	cmd.Flags().String("in", "", "tag path of the structure holding the citation, as list tags prints it, each tag with an optional :position (INDI.BIRT:2; INDI for the record level)")
+	cmd.Flags().String("page", "", "the citation's PAGE, to choose between citations of one source under one structure")
 	cmd.Flags().String("root", "", "media folder each path must name a file in")
 	return cmd
 }
 
 // readMediaBatch reads the rows of a --batch file.
 func readMediaBatch(name string) ([]mediaRow, error) {
-	batch, err := readBatch(name, 2, 4, "xref, path, an optional title and an optional FORM")
+	batch, err := readBatch(name, 2, 7, "xref, path, an optional title, an optional FORM, and a citation's source, path and optional PAGE")
 	if err != nil {
 		return nil, err
 	}
@@ -156,8 +206,17 @@ func readMediaBatch(name string) ([]mediaRow, error) {
 		if len(b.fields) >= 3 {
 			row.title = b.fields[2]
 		}
-		if len(b.fields) == 4 {
+		if len(b.fields) >= 4 {
 			row.form = b.fields[3]
+		}
+		if len(b.fields) >= 5 {
+			row.source = b.fields[4]
+		}
+		if len(b.fields) >= 6 {
+			row.in = b.fields[5]
+		}
+		if len(b.fields) == 7 {
+			row.page = b.fields[6]
 		}
 		rows = append(rows, row)
 	}
@@ -173,14 +232,15 @@ func rowError(line int, format string, a ...any) string {
 	return msg
 }
 
-// addMedia checks every row, then applies them all to doc's typed entities.
-// A row's FORM is its own, else its extension's, else fallback. When any row
-// fails, doc is left unchanged and every failure is returned.
+// addMedia checks every row, then applies them all to doc: a record's link to
+// its typed entity, a citation's to the record's Tags. A row's FORM is its
+// own, else its extension's, else fallback. When any row fails, doc is left
+// unchanged and every failure is returned.
 func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]mediaAdded, error) {
 	type target struct {
-		record *gedcom.Record
-		media  *[]*gedcom.MediaLink
-		form   string
+		record   *gedcom.Record
+		citation *citation // nil for a link from the record
+		form     string
 	}
 	targets := make([]target, len(rows))
 	var errs []string
@@ -191,8 +251,13 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 			continue
 		}
 		record := records[0]
-		media := mediaLinks(record)
-		if media == nil {
+		var cite *citation
+		if row.source != "" || row.in != "" || row.page != "" {
+			if cite, err = findCitation(record, row); err != nil {
+				errs = append(errs, rowError(row.line, "%v", err))
+				continue
+			}
+		} else if mediaLinks(record) == nil {
 			errs = append(errs, rowError(row.line, "%s is a %s record; want an individual, family or source", record.XRef, record.Type))
 			continue
 		}
@@ -216,14 +281,18 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 			errs = append(errs, rowError(row.line, "cannot tell the FORM of %s from its extension; %s", row.path, hint))
 			continue
 		}
-		targets[i] = target{record: record, media: media, form: rowForm}
+		targets[i] = target{record: record, citation: cite, form: rowForm}
 	}
 	if len(errs) > 0 {
 		return nil, errors.New(strings.Join(errs, "\n"))
 	}
 
+	// Citations are linked in the records' Tags first, and the entities
+	// rebuilt from them, so the record links added to the entities after
+	// are not overwritten.
 	pointed := pointedXRefs(doc)
-	added := make([]mediaAdded, 0, len(rows))
+	added := make([]mediaAdded, len(rows))
+	citedAny := false
 	for i, row := range rows {
 		t := targets[i]
 		filePath := strings.ReplaceAll(row.path, `\`, "/")
@@ -240,14 +309,201 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 			result.Action = actionCreated
 		}
 		result.Object = object.XRef
-		if hasMediaLink(*t.media, object.XRef) {
-			result.Action = actionUnchanged
-		} else {
-			*t.media = append(*t.media, &gedcom.MediaLink{MediaXRef: object.XRef})
+		if t.citation != nil {
+			result.Source, result.Citation = t.citation.source, t.citation.path
+			if t.citation.links(t.record, object.XRef) {
+				result.Action = actionUnchanged
+			} else {
+				t.citation.link(t.record, object.XRef)
+				citedAny = true
+			}
 		}
-		added = append(added, result)
+		added[i] = result
+	}
+	if citedAny {
+		decoder.SyncEntities(doc)
+	}
+	for i, t := range targets {
+		if t.citation != nil {
+			continue
+		}
+		media := mediaLinks(t.record)
+		if hasMediaLink(*media, added[i].Object) {
+			added[i].Action = actionUnchanged
+		} else {
+			*media = append(*media, &gedcom.MediaLink{MediaXRef: added[i].Object})
+		}
 	}
 	return added, nil
+}
+
+// citeStep is one tag of a citation's path and its position among its
+// parent's lines with that tag, from 1; 0 in an --in path matches any.
+type citeStep struct {
+	tag string
+	n   int
+}
+
+// parseCitePath splits an --in path, such as INDI.BIRT:2, into the record
+// type and the steps below it; INDI alone has none, the record level.
+func parseCitePath(in string) (string, []citeStep, error) {
+	invalid := fmt.Errorf("invalid --in %q: want a tag path from the record type, each tag with an optional :position, such as INDI.BIRT:2 or INDI", in)
+	parts := strings.Split(in, ".")
+	if parts[0] == "" || strings.Contains(parts[0], ":") {
+		return "", nil, invalid
+	}
+	steps := make([]citeStep, 0, len(parts)-1)
+	for _, part := range parts[1:] {
+		tag, pos, hasPos := strings.Cut(part, ":")
+		step := citeStep{tag: tag}
+		if hasPos {
+			n, err := strconv.Atoi(pos)
+			if err != nil || n < 1 {
+				return "", nil, invalid
+			}
+			step.n = n
+		}
+		if tag == "" {
+			return "", nil, invalid
+		}
+		steps = append(steps, step)
+	}
+	return parts[0], steps, nil
+}
+
+// citation is a SOUR line of a record pointing at source, with its path:
+// the record type and every tag down to it with its position.
+type citation struct {
+	tag    *gedcom.Tag
+	source string
+	steps  []citeStep
+	path   string
+	page   string // its PAGE, "" for none
+}
+
+// describe names c for a refusal: its path and PAGE.
+func (c citation) describe() string {
+	if c.page == "" {
+		return c.path
+	}
+	return fmt.Sprintf("%s (PAGE %s)", c.path, oneLine(c.page))
+}
+
+// at reports whether c stands directly under the structure steps name.
+func (c citation) at(steps []citeStep) bool {
+	if len(c.steps) != len(steps)+1 {
+		return false
+	}
+	for i, s := range steps {
+		if c.steps[i].tag != s.tag || (s.n != 0 && c.steps[i].n != s.n) {
+			return false
+		}
+	}
+	return true
+}
+
+// links reports whether c already has an OBJE line pointing at xref.
+func (c *citation) links(record *gedcom.Record, xref string) bool {
+	for _, sub := range record.Subtree(c.tag)[1:] {
+		if sub != nil && sub.Level == c.tag.Level+1 && sub.Tag == "OBJE" && strings.TrimSpace(sub.Value) == xref {
+			return true
+		}
+	}
+	return false
+}
+
+// link adds an OBJE line pointing at xref as c's last subordinate.
+func (c *citation) link(record *gedcom.Record, xref string) {
+	end := slices.Index(record.Tags, c.tag) + len(record.Subtree(c.tag))
+	record.Tags = slices.Insert(record.Tags, end, &gedcom.Tag{Level: c.tag.Level + 1, Tag: "OBJE", Value: xref})
+}
+
+// citationsOf returns every SOUR line of record pointing at source, in file
+// order. A line's parent is the nearest earlier line at a shallower level,
+// as gedcom-go's Record.FindAll reads nesting.
+func citationsOf(record *gedcom.Record, source string) []*citation {
+	type frame struct {
+		level  int
+		steps  []citeStep
+		counts map[string]int
+	}
+	recordType := string(record.Type)
+	stack := []frame{{counts: map[string]int{}}}
+	var found []*citation
+	for _, t := range record.Tags {
+		if t == nil || t.Level < 1 {
+			continue
+		}
+		for stack[len(stack)-1].level >= t.Level {
+			stack = stack[:len(stack)-1]
+		}
+		parent := stack[len(stack)-1]
+		parent.counts[t.Tag]++
+		steps := append(slices.Clip(parent.steps), citeStep{tag: t.Tag, n: parent.counts[t.Tag]})
+		stack = append(stack, frame{level: t.Level, steps: steps, counts: map[string]int{}})
+		if t.Tag != "SOUR" || strings.TrimSpace(t.Value) != source {
+			continue
+		}
+		path := recordType
+		for _, s := range steps {
+			path += fmt.Sprintf(".%s:%d", s.tag, s.n)
+		}
+		c := &citation{tag: t, source: source, steps: steps, path: path}
+		for _, sub := range record.Subtree(t)[1:] {
+			if sub != nil && sub.Level == t.Level+1 && sub.Tag == "PAGE" {
+				c.page = record.FullValue(sub)
+				break
+			}
+		}
+		found = append(found, c)
+	}
+	return found
+}
+
+// findCitation returns the one citation of record that row names, or an
+// error naming the record's citations of the source when row names none or
+// more than one.
+func findCitation(record *gedcom.Record, row mediaRow) (*citation, error) {
+	if row.source == "" || row.in == "" {
+		return nil, errors.New("a citation needs both a source and an --in path")
+	}
+	recordType, steps, err := parseCitePath(row.in)
+	if err != nil {
+		return nil, err
+	}
+	if recordType != string(record.Type) {
+		return nil, fmt.Errorf("--in %s starts at %s, but %s is a %s record", row.in, recordType, record.XRef, record.Type)
+	}
+	source := "@" + strings.Trim(row.source, "@") + "@"
+	all := citationsOf(record, source)
+	var matched []*citation
+	for _, c := range all {
+		if c.at(steps) && (row.page == "" || c.page == row.page) {
+			matched = append(matched, c)
+		}
+	}
+	if len(matched) == 1 {
+		return matched[0], nil
+	}
+	target := fmt.Sprintf("%s at %s", source, row.in)
+	if row.page != "" {
+		target += fmt.Sprintf(" with PAGE %s", oneLine(row.page))
+	}
+	if len(matched) > 1 {
+		return nil, fmt.Errorf("%s has %d citations of %s: %s; give the PAGE of one", record.XRef, len(matched), target, describeCitations(matched))
+	}
+	if len(all) == 0 {
+		return nil, fmt.Errorf("%s has no citation of %s, and none of %s anywhere", record.XRef, target, source)
+	}
+	return nil, fmt.Errorf("%s has no citation of %s; its citations of %s: %s", record.XRef, target, source, describeCitations(all))
+}
+
+func describeCitations(cites []*citation) string {
+	names := make([]string, len(cites))
+	for i, c := range cites {
+		names[i] = c.describe()
+	}
+	return strings.Join(names, "; ")
 }
 
 // mediaLinks returns the media links of an individual, family or source

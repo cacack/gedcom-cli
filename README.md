@@ -487,6 +487,25 @@ gedcom media add family.ged --root media --batch links.tsv -o out.ged
 @I1@	@O2@	created	photos/ada.jpg
 ```
 
+To link the file from a citation instead of the record, name the source it
+cites with `--source` and the structure that holds it with `--in`: a tag path
+as `list tags` prints it, where a tag may carry its position among its
+parent's lines with that tag (`INDI.BIRT:2` is the second birth, `INDI` the
+record level). `--page` picks between citations of one source under one
+structure by their `PAGE`. The `OBJE` line goes last under the `SOUR` line
+and every other line is written as read. A target that matches no citation,
+or more than one, is refused with the record's citations of that source
+listed, and nothing is written. In `--batch`, columns five to seven are the
+source, the `--in` path and an optional `PAGE`:
+
+```sh
+gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/birth.jpg -o out.ged
+```
+
+```text
+@I1@	@O3@	created	scans/birth.jpg	INDI.BIRT:1.SOUR:1
+```
+
 ### media set
 
 Sets the `FILE`, and with `--form` the `FORM`, of an `OBJE` record that
