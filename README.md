@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -64,6 +64,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`name`](#name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
+| [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
 | [`merge-people`](#merge-people-and-merge-families) | Fold one individual into another, writing a new file |
 | [`merge-families`](#merge-people-and-merge-families) | Fold one family into another, writing a new file |
@@ -714,6 +715,38 @@ which values are building names is the table's to say. The output is
 validated before it is written, as `retag` does, and a table with no rows
 writes the file byte-identical.
 
+### rewrite-dates
+
+Rewrites every `DATE` value that is a date into the form GEDCOM 7.0 writes it
+in: months and keywords in capitals and, in a 7.0 file, no leading zeros on a
+day or year. It is the bulk edit for a file converted from 5.5.1, or exported
+by a program that writes `7 Jun 1882`, `abt 1923` or `07 JUN 1882`:
+
+```sh
+gedcom rewrite-dates family.ged -o out.ged
+```
+
+```text
+wrote out.ged: 3 DATE rewritten, 2 skipped, 1 record changed
+  skipped	@I2@	line 18	not a date	7 June 1882
+  skipped	@I2@	line 20	not a date	about 1923
+```
+
+A value is rewritten only when gedcom-go parses it as a date and parses the
+rewritten value to the same date, so only the spelling changes. Anything else
+is left as written and listed as skipped, with its xref and line: a value that
+is not a date, such as a month spelled out, or a 5.5.1 date phrase in
+parentheses. Making a date of one is an edit for `put`. `--format json` also
+lists each rewritten line with its old and new value.
+
+A 5.5 or 5.5.1 file has its letter case rewritten and keeps its leading zeros:
+5.5.1 does not advise against them, and writes the year 96 as `096`. Only
+`DATE` lines in records are read: the header's `DATE`, `SDATE`, an extension
+tag such as `_DATE`, and the `PHRASE` and `TIME` under a `DATE` are never
+changed. Every other line is written as read, so a file already in the form
+comes back byte-identical. The specification passages are quoted in
+[docs/spec-references.md](docs/spec-references.md#date-values-letter-case-and-leading-zeros).
+
 ### convert
 
 Rewrites a file as GEDCOM 5.5.1 or 7.0 with gedcom-go's converter, to a new
@@ -988,7 +1021,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `media add`, `media set`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `rewrite-dates`, `media add`, `media set`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header

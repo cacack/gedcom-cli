@@ -108,3 +108,100 @@ with same spouses might also be the result of merging multiple files" (§3.3.4,
   report gives the replaced `SOUR` as `stamped_from`.
 - **Policy (silent spec):** `DEST`, `DATE` and `FILE` describe the input's
   export, so a new dataset drops them; an edit (`--stamp`) keeps them.
+
+## Date values: letter case and leading zeros
+
+Applied by: `rewrite-dates`.
+
+### 7.0
+
+> Double quotes delimit literal strings. Literal strings are case-insensitive
+> unless they are preceded by `%s`. (§1.1)
+
+```text
+  stdTag     = ucletter *tagchar
+```
+
+(§1.3)
+
+> An integer is a non-empty sequence of ASCII decimal digits and represents a
+> non-negative integer in base-10. Leading zeros have no semantic meaning and
+> should be omitted. (§2.2)
+
+The date grammar (§2.4):
+
+```text
+  DateValue        = [ date / DatePeriod / dateRange / dateApprox ]
+  DateExact        = day D month D year          ; in Gregorian calendar
+  DatePeriod       = [ %s"TO" D date ]
+                   / %s"FROM" D date [ D %s"TO" D date ]
+                   ; note both DateValue and DatePeriod can be the empty string
+
+  date             = [calendar D] [[day D] month D] year [D epoch]
+  dateRange        = %s"BET" D date D %s"AND" D date
+                   / %s"AFT" D date
+                   / %s"BEF" D date
+  dateApprox       = (%s"ABT" / %s"CAL" / %s"EST") D date
+
+  calendar = %s"GREGORIAN" / %s"JULIAN" / %s"FRENCH_R" / %s"HEBREW"
+               / extTag
+
+  day         = Integer
+  year        = Integer
+  month       = stdTag / extTag           ; constrained by calendar
+  epoch       = %s"BCE" / extTag ; constrained by calendar
+```
+
+### 5.5.1
+
+> All controlled line_value choices should be considered as case insensitive.
+> This means that the values should be converted to all uppercase or all
+> lowercase prior to comparing. The terms UPPERCASE and UpperCase are
+> considered equal. TAGS are always UPPERCASE. (p. 21)
+
+```text
+DATE_VALUE:=                                   {Size=1:35}
+  [
+  <DATE> |
+  <DATE_PERIOD> |
+  <DATE_RANGE>|
+  <DATE_APPROXIMATED> |
+  INT <DATE> (<DATE_PHRASE>) |
+  (<DATE_PHRASE>)
+  ]
+```
+
+(p. 47)
+
+> `DAY` {Size=1:2}: dd Day of the month, where dd is a numeric digit whose
+> value is within the valid range of the days for the associated calendar
+> month. (p. 48)
+
+```text
+MONTH:=                 {Size=3}
+ [ JAN | FEB | MAR | APR | MAY | JUN |
+   JUL | AUG | SEP | OCT | NOV | DEC ]
+```
+
+(p. 52)
+
+> `YEAR` {Size=3:4}: A numeric representation of the calendar year in which
+> an event occurred. (p. 65)
+
+### What this settles, and the policy where it does not
+
+- **Prescribed (7.0):** a keyword, a calendar and an epoch are case-sensitive
+  strings in capitals, and a month is a tag, which is capitals. `rewrite-dates`
+  writes them so.
+- **Prescribed (7.0):** a day and a year are an `Integer`, whose leading
+  zeros "should be omitted". `rewrite-dates` omits them in a 7.0 file.
+- **Policy (lenient spec):** 5.5.1 gives its months and keywords in capitals
+  and reads them in either case, so capitals are written in a 5.x file too:
+  the value means the same and matches the grammar as printed.
+- **Policy (silent spec):** 5.5.1 says nothing against a leading zero, and
+  sizes a year at three or four characters, so a year below 100 needs one. A
+  5.x file keeps its leading zeros.
+- **Policy:** what is a date is gedcom-go's `ParseDate` to say. A value it
+  does not parse, and a 5.5.1 date phrase, are left as written and reported.
+  The phrase of an interpreted date (`INT <DATE> (<DATE_PHRASE>)`) is text
+  and keeps its case.

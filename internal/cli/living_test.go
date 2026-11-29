@@ -188,6 +188,8 @@ func TestRedactLiving(t *testing.T) {
 		{"media set", []string{"media", "set", living, "--batch", writeTemp(t, "files.tsv", ""), "-o", out}, ExitOK, nil},
 		// places apply reports counts and the table's unmatched places only.
 		{"places apply", []string{"places", "apply", living, livingPlaces(t), "-o", out}, ExitOK, []string{"3 PLAC rewritten", "3 records changed"}},
+		// Cleo's (@I3@) rewritten date is hidden; Ann's (@I1@) is not.
+		{"rewrite-dates", []string{"rewrite-dates", "--format", "json", livingWithRepeats(t), "-o", out}, ExitOK, []string{`"rewritten": 2`, "\"old\": \"Living\",\n      \"new\": \"Living\"", "\"old\": \"09 Oct 1979\",\n      \"new\": \"09 OCT 1979\""}},
 		// The decode finding is on Dirk's line, the note is Cleo's and the
 		// validation issue is about Esme's birth date.
 		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  Living\n", "VERSION_UPGRADE"}},
@@ -358,6 +360,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
 		{"places", "apply", living, livingPlaces(t)},
+		{"rewrite-dates", livingWithRepeats(t)},
 		{"merge-people", living, "@I3@", "@I5@"},
 		{"merge-families", living, "@F1@", "@F2@"},
 		{"merge-sources", sources, "@S1@", "@S2@"},

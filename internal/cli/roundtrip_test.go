@@ -75,6 +75,10 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 		}
 		return []string{"move-value", in, table, "-o", out}
 	},
+	// The fixtures' dates are in the written form already.
+	"rewrite-dates": func(_ *testing.T, in, out string) []string {
+		return []string{"rewrite-dates", in, "-o", out}
+	},
 	// A path no line is at requests no change.
 	"retag": func(_ *testing.T, in, out string) []string {
 		return []string{"retag", in, "INDI._NONE", "EVEN", "-o", out}
