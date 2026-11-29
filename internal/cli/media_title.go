@@ -1,0 +1,242 @@
+package cli
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/cacack/gedcom-go/v3/encoder"
+	"github.com/cacack/gedcom-go/v3/gedcom"
+	"github.com/spf13/cobra"
+)
+
+// mediaTitleRow is one requested edit: the TITL of an OBJE record's FILE.
+type mediaTitleRow struct {
+	line   int // in --batch, 0 for the positional form
+	object string
+	title  string
+	file   string // the FILE to title, when the record has more than one
+}
+
+// mediaTitleResult is what media title did for one row.
+type mediaTitleResult struct {
+	Object string `json:"object"`
+	File   string `json:"file"`
+	Title  string `json:"title"`
+	Action string `json:"action"`
+}
+
+func newMediaTitleCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "title <file> (<xref> <title> [--file <path>] | --batch <tsv>) -o <out>",
+		Short: "Set the TITL of an existing OBJE record, writing a new file",
+		Long: `Set the title (TITL) of an OBJE record that already exists, such as one an
+import left titled with a scan number or a file name, and write the result to
+--output, or to stdout with -o - (the report then goes to stderr). The input
+file is never changed. The record keeps its xref, its other lines and every
+link to it.
+
+The title is written where the record already holds one, replacing it. A
+record with no title gets one where the file's GEDCOM version puts it: under
+the FILE (2 TITL) in 5.5.1 and 7.0, beside it (1 TITL) in 5.5.
+
+A record with more than one FILE is refused unless --file names the one to
+title, by its path as FILE holds it (\ and / read alike).
+
+--batch reads rows from a tab-separated file instead of <xref> and <title>:
+xref, title and an optional FILE path. Blank lines and lines starting with #
+are skipped. One record only one row. Every row is applied or none is: any
+row that names an unknown or non-OBJE record, or a record whose FILE it
+cannot tell, is reported, by line, and nothing is written.
+
+Text output is one tab-separated line per row: xref, action, FILE, title. The
+action is "set" (the record had no title), "replaced" (it had another) or
+"unchanged" (it already had this one).
+
+Records not involved are written exactly as they were read.`,
+		Example: `  gedcom media title family.ged @O1@ "Example portrait" -o out.ged
+  gedcom media title family.ged @O2@ "Census, 1920" --file scans/census.jpg -o out.ged
+  gedcom media title family.ged --batch titles.tsv -o out.ged`,
+		Args: func(cmd *cobra.Command, args []string) error {
+			if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
+				if len(args) != 1 {
+					return usageError{errors.New("--batch takes the titles from its file: give <file> alone, without <xref> or <title>")}
+				}
+				return nil
+			}
+			return exactArgs(3)(cmd, args)
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			format, err := outputFormat(cmd)
+			if err != nil {
+				return err
+			}
+			flags := cmd.Flags()
+			batch, _ := flags.GetString("batch")
+			file, _ := flags.GetString("file")
+
+			out, err := outputPath(cmd, args[0])
+			if err != nil {
+				return err
+			}
+			var rows []mediaTitleRow
+			switch {
+			case batch != "" && file != "":
+				return usageError{errors.New("--batch cannot be combined with --file; give the FILE as the third column")}
+			case batch != "":
+				if rows, err = readMediaTitleBatch(batch); err != nil {
+					return err
+				}
+			case args[2] == "":
+				return usageError{errors.New("give a title; an empty one is not written")}
+			default:
+				rows = []mediaTitleRow{{object: args[1], title: args[2], file: file}}
+			}
+
+			res, err := decodeForWrite(args[0])
+			if err != nil {
+				return err
+			}
+			doc := res.Document
+			results, err := titleMedia(doc, rows)
+			if err != nil {
+				return err
+			}
+			if err := encoder.SyncTags(doc); err != nil {
+				return err
+			}
+			if err := writeOutput(cmd, out, doc); err != nil {
+				return err
+			}
+			w := reportWriter(cmd, out)
+			if format == formatJSON {
+				return writeJSON(w, results)
+			}
+			for _, r := range results {
+				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File), oneLine(r.Title)); err != nil {
+					return err
+				}
+			}
+			return nil
+		},
+	}
+	addOutputFlag(cmd)
+	cmd.Flags().String("file", "", "path of the FILE to title, for a record with more than one")
+	cmd.Flags().String("batch", "", "tab-separated file of rows: xref, title, optional FILE path")
+	return cmd
+}
+
+// readMediaTitleBatch reads the rows of a media title --batch file.
+func readMediaTitleBatch(name string) ([]mediaTitleRow, error) {
+	batch, err := readBatch(name, 2, 3, "xref, title and an optional FILE path")
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]mediaTitleRow, 0, len(batch))
+	for _, b := range batch {
+		row := mediaTitleRow{line: b.line, object: b.fields[0], title: b.fields[1]}
+		if len(b.fields) == 3 {
+			row.file = b.fields[2]
+		}
+		rows = append(rows, row)
+	}
+	return rows, nil
+}
+
+// titleMedia checks every row, then applies them all to doc's typed entities.
+// When any row fails, doc is left unchanged and every failure is returned.
+func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult, error) {
+	type target struct {
+		object *gedcom.MediaObject
+		file   *gedcom.MediaFile
+		action string
+	}
+	legacy := doc.Header != nil && doc.Header.Version == gedcom.Version55
+	targets := make([]target, len(rows))
+	seen := map[string]int{} // xref to the index of the row that titles it
+	var errs []string
+	for i, row := range rows {
+		records, err := findRecords(doc, []string{row.object})
+		if err != nil {
+			errs = append(errs, rowError(row.line, "%v", err))
+			continue
+		}
+		record := records[0]
+		object, ok := record.GetMediaObject()
+		if !ok {
+			errs = append(errs, rowError(row.line, "%s is a %s record; want an OBJE record", record.XRef, record.Type))
+			continue
+		}
+		if j, ok := seen[record.XRef]; ok {
+			errs = append(errs, rowError(row.line, "%s is already titled by line %d", record.XRef, rows[j].line))
+			continue
+		}
+		seen[record.XRef] = i
+		file, msg := pickMediaFile(object, row.file)
+		if msg != "" {
+			errs = append(errs, rowError(row.line, "%s %s", record.XRef, msg))
+			continue
+		}
+		action := actionReplaced
+		switch mediaTitle(object, file) {
+		case "":
+			action = actionSet
+		case row.title:
+			action = actionUnchanged
+		}
+		targets[i] = target{object: object, file: file, action: action}
+	}
+	if len(errs) > 0 {
+		return nil, errors.New(strings.Join(errs, "\n"))
+	}
+
+	results := make([]mediaTitleResult, 0, len(rows))
+	for i, row := range rows {
+		t := targets[i]
+		if t.action != actionUnchanged {
+			setMediaTitle(t.object, t.file, row.title, legacy)
+		}
+		results = append(results, mediaTitleResult{Object: t.object.XRef, File: t.file.FileRef, Title: row.title, Action: t.action})
+	}
+	return results, nil
+}
+
+// pickMediaFile returns the FILE of object that path names, or its only FILE
+// when path is empty; otherwise a message saying why it cannot tell.
+func pickMediaFile(object *gedcom.MediaObject, path string) (*gedcom.MediaFile, string) {
+	if path == "" {
+		if len(object.Files) != 1 || object.Files[0] == nil {
+			return nil, fmt.Sprintf("has %d FILE lines; name one with --file or a third column", len(object.Files))
+		}
+		return object.Files[0], ""
+	}
+	var found []*gedcom.MediaFile
+	for _, f := range object.Files {
+		if f != nil && normalizeMediaPath(f.FileRef) == normalizeMediaPath(path) {
+			found = append(found, f)
+		}
+	}
+	if len(found) != 1 {
+		return nil, fmt.Sprintf("has %d FILE lines naming %s; want exactly one", len(found), oneLine(path))
+	}
+	return found[0], ""
+}
+
+// mediaTitle is the TITL of file in object: under FILE, or beside it in the
+// GEDCOM 5.5 record layout.
+func mediaTitle(object *gedcom.MediaObject, file *gedcom.MediaFile) string {
+	if file.Title == "" {
+		return object.Title
+	}
+	return file.Title
+}
+
+// setMediaTitle sets the TITL of file in object where mediaTitle reads it.
+// With no title yet, it goes beside FILE when legacy (GEDCOM 5.5), else under it.
+func setMediaTitle(object *gedcom.MediaObject, file *gedcom.MediaFile, title string, legacy bool) {
+	if file.Title == "" && (object.Title != "" || legacy) {
+		object.Title = title
+		return
+	}
+	file.Title = title
+}

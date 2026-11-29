@@ -56,6 +56,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`media check`](#media-check) | Report whether each `FILE` reference resolves under a media folder |
 | [`media add`](#media-add) | Link a media file from a record, writing a new file |
 | [`media set`](#media-set) | Set the `FILE` of an existing `OBJE` record, writing a new file |
+| [`media title`](#media-title) | Set the `TITL` of an existing `OBJE` record, writing a new file |
 | [`places apply`](#places-apply) | Rewrite `PLAC` values and set their coordinates from a place table, writing a new file |
 | [`extract`](#extract) | Write a branch of the tree to its own file |
 | [`put`](#put) | Replace records by xref, or add new ones, writing a new file |
@@ -528,6 +529,26 @@ gedcom media set family.ged --root media --batch files.tsv -o out.ged
 ```text
 @O1@	set	photos/ada.jpg
 @O2@	unchanged	photos/ben.jpg
+```
+
+### media title
+
+Sets the title (`TITL`) of an `OBJE` record that already exists, such as one
+an import left titled with a scan number or a file name, and writes the result
+to a new file. An existing title is replaced where it is; a record with none
+gets one where the file's version puts it: `2 TITL` under the `FILE` in 5.5.1
+and 7.0, `1 TITL` in 5.5. A record with more than one `FILE` is refused unless
+`--file` names one by its path. A tab-separated file of xref, title and an
+optional `FILE` path is applied whole or not at all:
+
+```sh
+gedcom media title family.ged @O1@ "Example portrait" -o out.ged
+gedcom media title family.ged --batch titles.tsv -o out.ged
+```
+
+```text
+@O1@	replaced	photos/scan0001.jpg	Example portrait
+@O2@	set	photos/scan0002.jpg	Census, 1920
 ```
 
 ### places apply
@@ -1060,7 +1081,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `rewrite-dates`, `media add`, `media set`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header

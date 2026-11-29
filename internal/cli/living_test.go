@@ -184,8 +184,9 @@ func TestRedactLiving(t *testing.T) {
 		// The fixture has no media, so there is nothing to report.
 		{"media check", []string{"media", "check", "--root", "testdata", living}, ExitOK, nil},
 		{"media add", []string{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
-		// The fixture has no OBJE record to set, so an empty batch.
+		// The fixture has no OBJE record to set or title, so an empty batch.
 		{"media set", []string{"media", "set", living, "--batch", writeTemp(t, "files.tsv", ""), "-o", out}, ExitOK, nil},
+		{"media title", []string{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", ""), "-o", out}, ExitOK, nil},
 		// places apply reports counts and the table's unmatched places only.
 		{"places apply", []string{"places", "apply", living, livingPlaces(t), "-o", out}, ExitOK, []string{"3 PLAC rewritten", "3 records changed"}},
 		// Cleo's (@I3@) rewritten date is hidden; Ann's (@I1@) is not.
@@ -359,6 +360,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"move-value", living, livingMoves(t)},
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
+		{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},
 		{"places", "apply", living, livingPlaces(t)},
 		{"rewrite-dates", livingWithRepeats(t)},
 		{"merge-people", living, "@I3@", "@I5@"},
