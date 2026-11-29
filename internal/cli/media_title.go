@@ -41,11 +41,13 @@ record with no title gets one where the file's GEDCOM version puts it: under
 the FILE (2 TITL) in 5.5.1 and 7.0, beside it (1 TITL) in 5.5.
 
 A record with more than one FILE is refused unless --file names the one to
-title, by its path as FILE holds it (\ and / read alike).
+title, by its path as FILE holds it (\ and / read alike). Such a record's
+title is that FILE's own: a record-level TITL is left as it is, and in 5.5,
+where a new title would go beside the FILEs and title them all, it is refused.
 
 --batch reads rows from a tab-separated file instead of <xref> and <title>:
 xref, title and an optional FILE path. Blank lines and lines starting with #
-are skipped. One record only one row. Every row is applied or none is: any
+are skipped. A record may appear in only one row. Every row is applied or none is: any
 row that names an unknown or non-OBJE record, or a record whose FILE it
 cannot tell, is reported, by line, and nothing is written.
 
@@ -177,6 +179,10 @@ func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult,
 			errs = append(errs, rowError(row.line, "%s %s", record.XRef, msg))
 			continue
 		}
+		if legacy && len(object.Files) > 1 && file.Title == "" {
+			errs = append(errs, rowError(row.line, "%s has %d FILE lines; a GEDCOM 5.5 TITL beside them would title them all", record.XRef, len(object.Files)))
+			continue
+		}
 		action := actionReplaced
 		switch mediaTitle(object, file) {
 		case "":
@@ -223,18 +229,20 @@ func pickMediaFile(object *gedcom.MediaObject, path string) (*gedcom.MediaFile, 
 }
 
 // mediaTitle is the TITL of file in object: under FILE, or beside it in the
-// GEDCOM 5.5 record layout.
+// GEDCOM 5.5 record layout. A record-level TITL counts only for a record's
+// only FILE; with several, it is shared, not the title of any one.
 func mediaTitle(object *gedcom.MediaObject, file *gedcom.MediaFile) string {
-	if file.Title == "" {
+	if file.Title == "" && len(object.Files) == 1 {
 		return object.Title
 	}
 	return file.Title
 }
 
 // setMediaTitle sets the TITL of file in object where mediaTitle reads it.
-// With no title yet, it goes beside FILE when legacy (GEDCOM 5.5), else under it.
+// With no title yet, it goes beside FILE when legacy (GEDCOM 5.5), else under
+// it. A record-level TITL is written only for a record's only FILE.
 func setMediaTitle(object *gedcom.MediaObject, file *gedcom.MediaFile, title string, legacy bool) {
-	if file.Title == "" && (object.Title != "" || legacy) {
+	if file.Title == "" && len(object.Files) == 1 && (object.Title != "" || legacy) {
 		object.Title = title
 		return
 	}

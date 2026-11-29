@@ -538,7 +538,9 @@ an import left titled with a scan number or a file name, and writes the result
 to a new file. An existing title is replaced where it is; a record with none
 gets one where the file's version puts it: `2 TITL` under the `FILE` in 5.5.1
 and 7.0, `1 TITL` in 5.5. A record with more than one `FILE` is refused unless
-`--file` names one by its path. A tab-separated file of xref, title and an
+`--file` names one by its path; that `FILE` gets its own `2 TITL`, leaving any
+record-level `TITL` alone, and a 5.5 record, whose title would be shared, is
+refused. A tab-separated file of xref, title and an
 optional `FILE` path is applied whole or not at all:
 
 ```sh

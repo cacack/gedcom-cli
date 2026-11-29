@@ -251,3 +251,62 @@ func TestMediaTitleUsage(t *testing.T) {
 		t.Error("input file changed")
 	}
 }
+
+// mediaTitleSharedGED has a record-level TITL shared by two FILE lines; VERS
+// is replaced per version.
+const mediaTitleSharedGED = `0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @O1@ OBJE
+1 TITL Shared
+1 FILE photos/a.jpg
+2 FORM image/jpeg
+1 FILE photos/b.jpg
+2 FORM image/jpeg
+0 TRLR
+`
+
+func TestMediaTitleSharedTitle(t *testing.T) {
+	// 7.0: the named FILE gets its own title; the shared one is kept.
+	file, _ := mediaFixture(t, mediaTitleSharedGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "title", file, "@O1@", "Example portrait", "--file", "photos/a.jpg", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@O1@\tset\tphotos/a.jpg\tExample portrait\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	want := replaceOnce(t, mediaTitleSharedGED, "1 FILE photos/a.jpg\n2 FORM image/jpeg\n", "1 FILE photos/a.jpg\n2 FORM image/jpeg\n2 TITL Example portrait\n")
+	if got := readFile(t, out); got != want {
+		t.Errorf("output =\n%s\nwant\n%s", got, want)
+	}
+
+	// 5.5: a new title would go beside both FILEs, so it is refused.
+	file, _ = mediaFixture(t, replaceOnce(t, mediaTitleSharedGED, "2 VERS 7.0\n", "2 VERS 5.5\n"))
+	out = filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr = run(t, "media", "title", file, "@O1@", "Example portrait", "--file", "photos/a.jpg", "-o", out)
+	if code != ExitError || stdout != "" {
+		t.Fatalf("5.5: exit = %d, stdout = %q", code, stdout)
+	}
+	if want := "@O1@ has 2 FILE lines; a GEDCOM 5.5 TITL beside them would title them all"; !strings.Contains(stderr, want) {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("output written: %v", err)
+	}
+}
+
+func TestMediaTitleSet551(t *testing.T) {
+	ged := replaceOnce(t, mediaTitle70GED, "2 VERS 7.0\n", "2 VERS 5.5.1\n")
+	file, _ := mediaFixture(t, ged)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, _, stderr := run(t, "media", "title", file, "@O2@", "Example portrait", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	want := replaceOnce(t, ged, "1 FILE photos/scan0002.jpg\n2 FORM image/jpeg\n", "1 FILE photos/scan0002.jpg\n2 FORM image/jpeg\n2 TITL Example portrait\n")
+	if got := readFile(t, out); got != want {
+		t.Errorf("output =\n%s\nwant\n%s", got, want)
+	}
+}
