@@ -179,6 +179,8 @@ func TestRedactLiving(t *testing.T) {
 		// Cleo's (@I3@) repeated name is hidden; Ann's (@I1@) is not.
 		{"repeated-names", []string{"repeated-names", livingWithRepeatedNames(t)}, ExitOK, []string{"repeated\t@I3@\tNAME\tLiving\tLiving\n", "repeated\t@I1@\tNAME\t1 NAME Ann /Example/\t1 NAME ann example\n"}},
 		{"repeated-names fold", []string{"repeated-names", "--fold", livingWithRepeatedNames(t), "-o", out}, ExitOK, []string{"folded\t@I3@\tNAME\tLiving\tLiving\n", "folded\t@I1@\tNAME\t1 NAME ann example\t1 NAME Ann /Example/\n"}},
+		// Cleo's (@I3@) folded birth is hidden; Ann's (@I1@) folded death is not.
+		{"fold-event", []string{"fold-event", livingWithRepeats(t), "--batch", writeTemp(t, "folds.tsv", "@I3@\tBIRT\t1\t2\n@I1@\tDEAT\t1\t2\n"), "--note-prefix", "Also ", "-o", out}, ExitOK, []string{"row 1\tfolded\t@I3@\tBIRT\tLiving\tLiving\n", "row 1\tnoted\t@I3@\tBIRT\tLiving\tLiving\n", "row 2\tfolded\t@I1@\tDEAT\t1 DEAT | 2 DATE 09 Oct 1979\t"}},
 		// The fixture has no media, so there is nothing to report.
 		{"media check", []string{"media", "check", "--root", "testdata", living}, ExitOK, nil},
 		{"media add", []string{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
@@ -363,6 +365,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"convert", living, "--to", "7.0"},
 		{"repeated-events", "--fold", livingWithRepeats(t)},
 		{"repeated-names", "--fold", livingWithRepeatedNames(t)},
+		{"fold-event", livingWithRepeats(t), "@I3@", "BIRT", "--keep", "1", "--drop", "2", "--note-prefix", "Also "},
 	} {
 		t.Run(args[0], func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
