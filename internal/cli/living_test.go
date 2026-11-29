@@ -171,6 +171,9 @@ func TestRedactLiving(t *testing.T) {
 		// retag reports counts; a finding the edit adds about Cleo is hidden.
 		{"retag", []string{"retag", living, "INDI.RESI", "PROP", "-o", out}, ExitOK, []string{"1 line INDI.RESI renamed PROP"}},
 		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitError, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
+		// remove reports counts; a finding the edit adds about Cleo is hidden.
+		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
+		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
 		// Cleo's (@I3@) repeated birth is hidden; Ann's (@I1@) repeated death is not.
@@ -357,6 +360,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"delete", "--force", living, "@I5@"},
 		{"name", living, "@I3@", "1", "--type", "birth"},
 		{"retag", living, "INDI.RESI", "PROP"},
+		{"remove", living, "INDI.SEX"},
 		{"move-value", living, livingMoves(t)},
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},

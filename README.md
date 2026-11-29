@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -64,6 +64,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`delete`](#delete) | Remove records by xref, writing a new file |
 | [`name`](#name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
+| [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
 | [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
@@ -737,6 +738,31 @@ written, as `name` does: an edit that adds a finding the input did not have,
 such as an `EXID` under a citation, where GEDCOM 7.0 permits none, writes
 nothing and exits `1`. A path no line is at writes the file byte-identical.
 
+### remove
+
+Removes every line at one tag path, with every line under it: the bulk edit
+for bookkeeping a record no longer needs, such as an importer's ids and
+upload metadata on a media record once its file is matched. The path is one
+`list <file> tags` prints, and only lines at exactly that path are removed:
+`OBJE._OID` leaves an `_OID` under an `INDI` as it is. `--records` (xrefs,
+comma-separated or repeated) or `--records-from` (a file of xrefs, one per
+line) limits it to the records named:
+
+```sh
+gedcom list --vendor family.ged tags
+gedcom remove family.ged OBJE._OID --records @O1@,@O2@ -o out.ged
+```
+
+```text
+wrote out.ged: 3 lines OBJE._OID removed, 1 line under them, 2 records changed
+```
+
+A named xref the file lacks, or of another record type than the path's, is
+an error. The command decides nothing: the output is validated before it is
+written, as `retag` does, and a removal that adds a finding the input did not
+have, such as a media record left with no `FILE`, writes nothing and exits
+`1`. A path no line is at writes the file byte-identical.
+
 ### move-value
 
 Moves a value written on the wrong line of an event to the line it belongs
@@ -1083,7 +1109,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header
