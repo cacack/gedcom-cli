@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.10.0](https://github.com/cacack/gedcom-cli/compare/v0.9.0...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* add fold-event, which folds one named event of a record into another ([1dfac4d](https://github.com/cacack/gedcom-cli/commit/1dfac4d621a7ad7dc904addeb71bce405c4dc451))
+
+
+### Bug Fixes
+
+* **deps:** update gedcom-go to v3.18.0 ([00c2186](https://github.com/cacack/gedcom-cli/commit/00c218663f17ba62f0a3bfeb3a2f46673aacc8e8))
+
 ## [0.9.0](https://github.com/cacack/gedcom-cli/compare/v0.8.0...v0.9.0) (2026-11-28)
 
 
