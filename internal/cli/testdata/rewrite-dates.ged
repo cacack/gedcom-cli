@@ -1,0 +1,53 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+0 @I1@ INDI
+1 NAME Test /Person/
+1 BIRT
+2 DATE 07 Jun 1882
+1 DEAT
+2 DATE abt 1923
+1 RESI
+2 DATE from 1900 to 1910
+0 @I2@ INDI
+1 NAME Ada /Example/
+1 BIRT
+2 DATE 4 MAY 1900
+1 CHR
+2 DATE 7 June 1882
+1 BAPM
+2 DATE about 1923
+1 CONF
+2 DATE bet 01 jan 0096 and 0100
+1 GRAD
+2 DATE JULIAN 5  mar  1700
+1 EMIG
+2 DATE Cal 1905
+2 _DATE 07 jun 1905
+1 IMMI
+2 DATE Est 1906
+1 NATU
+2 DATE bef 03 Feb 1910
+1 CENS
+2 DATE Aft 1911
+1 OCCU Clerk
+2 DATE to 1920
+1 RETI
+2 DATE
+3 PHRASE late in the summer of 07 jun
+1 PROB
+2 DATE (after the harvest)
+1 WILL
+2 DATE int 01 jan 1930 (new year's day)
+1 BURI
+2 DATE FROM 1 JAN 1931 TO 2 FEB 1932
+1 CHAN
+2 DATE 09 dec 2020
+3 TIME 12:30:00z
+0 @F1@ FAM
+1 WIFE @I2@
+1 MARR
+2 DATE 01 Sep 1920
+3 PHRASE the first of sep
+0 TRLR
