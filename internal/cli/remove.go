@@ -49,9 +49,10 @@ lines below the record level; a record, the header and continuation lines
 
 --records limits the edit to the records named, comma-separated or repeated;
 --records-from reads them from a file, one xref per line, skipping blank lines
-and lines starting with #. An xref may be given without its @ delimiters. An
-xref the file does not define, or that names a record of another type than
-the path's, is an error and nothing is written.
+and lines starting with #; a file that lists none is an error. An xref may be
+given without its @ delimiters. An xref the file does not define, or that
+names a record of another type than the path's, is an error and nothing is
+written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. The command decides nothing: a removal
@@ -149,6 +150,9 @@ func readRemoveRecords(cmd *cobra.Command) ([]string, error) {
 		rows, err := readBatch(from, 1, 1, "one xref")
 		if err != nil {
 			return nil, err
+		}
+		if len(rows) == 0 {
+			return nil, usageError{fmt.Errorf("%s lists no xrefs", from)}
 		}
 		xrefs = []string{}
 		for _, row := range rows {

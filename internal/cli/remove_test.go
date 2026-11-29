@@ -163,6 +163,7 @@ func TestRemoveRecordErrors(t *testing.T) {
 
 func TestRemoveUsageErrors(t *testing.T) {
 	records := writeTemp(t, "records.txt", "@O1@\n")
+	none := writeTemp(t, "none.txt", "# nothing matched\n\n")
 	for _, args := range [][]string{
 		{},                                       // no path
 		{"_OID"},                                 // no record type
@@ -173,6 +174,7 @@ func TestRemoveUsageErrors(t *testing.T) {
 		{"OBJE._OID", "--records", "@O1@,,@O2@"}, // an empty xref
 		{"OBJE._OID", "--records", ""},           // no xref
 		{"OBJE._OID", "--records-from", ""},      // no file
+		{"OBJE._OID", "--records-from", none},    // no xrefs
 		{"OBJE._OID", "--records", "@O1@", "--records-from", records}, // both
 	} {
 		code, written, _ := runRemove(t, args...)
