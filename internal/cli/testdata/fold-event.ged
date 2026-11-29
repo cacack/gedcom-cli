@@ -1,0 +1,43 @@
+0 HEAD
+1 SOUR gedcom-cli-test
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ann /Example/
+1 SEX F
+1 BIRT
+2 DATE 7 DEC 1977
+2 PLAC Ohio, USA
+2 SOUR @S1@
+1 BIRT
+2 DATE 7 DEC 1977
+2 PLAC Springfield, Example, Ohio, USA
+2 SOUR @S2@
+1 RESI
+2 ADDR 1 First Street
+1 RESI
+2 DATE 1990
+2 ADDR 1 First Street
+2 NOTE From the directory
+2 SOUR @S1@
+3 PAGE p. 7
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Bob /Example/
+1 SEX M
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 MARR
+2 PLAC Exampletown Chapel
+1 MARR
+2 DATE 12 JUN 2000
+2 SOUR @S2@
+0 @S1@ SOUR
+1 TITL Example register
+0 @S2@ SOUR
+1 TITL Example county births
+0 TRLR

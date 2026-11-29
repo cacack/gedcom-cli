@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -69,6 +69,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`merge-families`](#merge-people-and-merge-families) | Fold one family into another, writing a new file |
 | [`repeated-events`](#repeated-events) | Report events a record holds twice, and fold them into one, writing a new file |
 | [`repeated-names`](#repeated-names) | Report names a person holds twice, and fold them into one, writing a new file |
+| [`fold-event`](#fold-event) | Fold one named event of a record into another, noting the values that lose, writing a new file |
 | [`merge-sources`](#merge-sources-and-merge-repositories) | Fold one source into another, writing a new file |
 | [`merge-repositories`](#merge-sources-and-merge-repositories) | Fold one repository into another, writing a new file |
 | [`combine`](#combine) | Join files into one, writing a new file |
@@ -829,6 +830,36 @@ The first name keeps its lines and gains each line of the others it lacks,
 so a citation both hold line for line is kept once. The report and the rest
 of the file behave as for `repeated-events`.
 
+### fold-event
+
+Folds two events of one individual or family that you have decided are one
+event, whether or not `repeated-events` finds them the same: two births on
+one date, one at a state and one at a town in it, say. Name the record, the
+tag and the two events by their positions among the record's lines with that
+tag, counted from 1 in file order as `repeated-events` lists them:
+
+```sh
+gedcom fold-event family.ged @I1@ BIRT --keep 2 --drop 1 --note-prefix "Also given as " -o out.ged
+gedcom fold-event family.ged --batch folds.tsv --note-prefix "Also given as " -o out.ged
+```
+
+```text
+wrote out.ged: 1 event folded, 1 conflict noted
+folded	@I1@	BIRT	1 BIRT | 2 DATE 7 DEC 1977 | 2 PLAC Ohio, USA | 2 SOUR @S1@	1 BIRT | 2 DATE 7 DEC 1977 | 2 PLAC Springfield, Example, Ohio, USA | 2 SOUR @S2@ | 2 SOUR @S1@ | 2 NOTE Also given as PLAC Ohio, USA
+noted	@I1@	BIRT	2 PLAC Ohio, USA	2 PLAC Springfield, Example, Ohio, USA
+```
+
+Every line the kept event lacks is moved under it, and one both hold
+identically is kept once. A line the event may hold only once (`PLAC`,
+`DATE`, `TYPE`, `AGE` and the rest) that the kept event holds differently,
+or a different value of the event itself, is a conflict: with
+`--note-prefix` it is written under the kept event as
+`NOTE <prefix><TAG> <value>`; without it, nothing is written and the exit
+code is 1, so no value is dropped silently. `--batch` reads tab-separated
+rows of xref, tag, keep and drop, counted in the input as read, and applies
+every row or none. The output is validated before it is written, as for
+`retag`, and every other line of the file is written as read.
+
 ### merge-sources and merge-repositories
 
 `merge-sources` folds one source record into another: a file combined from
@@ -958,7 +989,7 @@ These hold for every command, so scripts and agents can rely on them:
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
   too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `media add`, `media set`, `places apply`,
-  the merge commands, `repeated-events`, `repeated-names` and `convert` edit or rewrite the whole tree and write
+  the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header
   (`get HEAD`): check their titles, file names and addresses yourself. `refs` prints xrefs and

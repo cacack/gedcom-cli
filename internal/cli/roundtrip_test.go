@@ -110,6 +110,7 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 // records it changes may differ.
 var changingWriteCommands = map[string]string{
 	"delete":             "TestDeleteRemovesOnlyTheRecord",
+	"fold-event":         "TestFoldEventChangesOnlyTheFoldedEvents",
 	"merge-people":       "TestMergeKeepsUninvolvedRecords",
 	"merge-families":     "TestMergeKeepsUninvolvedRecords",
 	"merge-sources":      "TestMergeSourcesKeepsUninvolvedRecords",
