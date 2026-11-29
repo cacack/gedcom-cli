@@ -1,0 +1,25 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+0 @O1@ OBJE
+1 FILE photos/ada.jpg
+2 FORM image/jpeg
+1 _OID 1001
+2 _UPD 2020-01-01
+1 _OID 1002
+0 @O2@ OBJE
+1 FILE photos/ben.jpg
+2 FORM image/jpeg
+1 _OID 2001
+0 @O3@ OBJE
+1 FILE photos/family.jpg
+2 FORM image/jpeg
+1 _OID 3001
+2 _UPD 2021-02-02
+3 _BY uploader
+0 @I1@ INDI
+1 NAME Ada /Example/
+1 OBJE @O1@
+1 _OID 9001
+0 TRLR

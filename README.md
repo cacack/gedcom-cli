@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -53,9 +53,10 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
-| [`media check`](#media-check) | Report whether each `FILE` reference resolves under a media folder |
+| [`media check`](#media-check) | Report whether each `FILE` reference resolves under a media folder, and each `CROP` lies inside its image |
 | [`media add`](#media-add) | Link a media file from a record, writing a new file |
 | [`media set`](#media-set) | Set the `FILE` of an existing `OBJE` record, writing a new file |
+| [`media title`](#media-title) | Set the `TITL` of an existing `OBJE` record, writing a new file |
 | [`places apply`](#places-apply) | Rewrite `PLAC` values and set their coordinates from a place table, writing a new file |
 | [`extract`](#extract) | Write a branch of the tree to its own file |
 | [`put`](#put) | Replace records by xref, or add new ones, writing a new file |
@@ -63,6 +64,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`delete`](#delete) | Remove records by xref, writing a new file |
 | [`name`](#name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
+| [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
 | [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
@@ -320,6 +322,14 @@ warning (1)
   @I2@ line 19	MISSING_NAME	Individual record has no NAME	validate
 ```
 
+Validation includes gedcom-go's grammar check, which holds every structure
+against the specification's tables for the version the header declares:
+substructures where that version does not permit them, structures repeated
+more often than allowed under their parent (a second `SEX` on an individual is
+`CARDINALITY_EXCEEDED`), required ones missing, and values outside an
+enumeration or datatype. Its findings are errors, except a structure 7.0
+deprecates (`DEPRECATED_STRUCTURE`), a warning.
+
 A family link only one record claims, such as a `FAMS` to a family that does
 not name the person as `HUSB` or `WIFE`, is an `UNRECIPROCATED_<tag>` warning,
 where `<tag>` is the pointer that is there. It is reported on the individual,
@@ -446,8 +456,11 @@ the help says what counts. Finding differences is not a failure: `diff` exits
 ### media check
 
 Reports whether each `FILE` reference resolves to a file under a media
-folder. It exits `1` when any reference is missing. The media files are only
-looked at, never changed:
+folder, and each 7.0 `CROP` on a record's media link that does not lie inside
+its image, read from the folder. Crops whose image cannot be read (a missing
+file, a URL, or a format other than PNG, JPEG or GIF) are listed as
+`crop-unchecked` with the reason, and do not change the exit code: it exits
+`1` when any reference is missing or any crop lies outside its image. The media files are only looked at, never changed:
 
 ```sh
 gedcom media check --root media family.ged
@@ -459,6 +472,8 @@ ok	@O1@	line 812	photos/ada.jpg
 missing	@O2@	line 815	photos/ben.jpg
 url	@I4@	line 97	https://example.com/census.jpg
 unreferenced			photos/cara.jpg
+crop	@I1@	@O1@	photos/ada.jpg	left 10 top 10 width 100 height 100	image 50x50
+crop-unchecked	@I4@	@O3@	https://example.com/census.jpg	left 0 top 0	url
 ```
 
 ### media add
@@ -479,6 +494,29 @@ gedcom media add family.ged --root media --batch links.tsv -o out.ged
 @I1@	@O2@	created	photos/ada.jpg
 ```
 
+To link the file from a citation instead of the record, name the source it
+cites with `--source` and the structure that holds it with `--in`: a tag path
+as `list tags` prints it, where a tag may carry its position among its
+parent's lines with that tag (`INDI.BIRT:2` is the second birth, `INDI` the
+record level). `--page` picks between citations of one source under one
+structure by their `PAGE`. The `OBJE` line goes last under the `SOUR` line
+and every other line is written as read. A target that matches no citation,
+or more than one, is refused with the record's citations of that source
+listed, and nothing is written. In `--batch`, columns five to seven are the
+source, the `--in` path and an optional `PAGE`:
+
+```sh
+gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/birth.jpg -o out.ged
+```
+
+```text
+@I1@	@O3@	created	scans/birth.jpg	INDI.BIRT:1.SOUR:1
+```
+
+A citation's report line carries the citation's path, with every position, as
+a fifth column; a record link's line has four. Scripts that read both kinds
+can use `--format json`, where it is the `citation` field.
+
 ### media set
 
 Sets the `FILE`, and with `--form` the `FORM`, of an `OBJE` record that
@@ -497,6 +535,28 @@ gedcom media set family.ged --root media --batch files.tsv -o out.ged
 ```text
 @O1@	set	photos/ada.jpg
 @O2@	unchanged	photos/ben.jpg
+```
+
+### media title
+
+Sets the title (`TITL`) of an `OBJE` record that already exists, such as one
+an import left titled with a scan number or a file name, and writes the result
+to a new file. An existing title is replaced where it is; a record with none
+gets one where the file's version puts it: `2 TITL` under the `FILE` in 5.5.1
+and 7.0, `1 TITL` in 5.5. A record with more than one `FILE` is refused unless
+`--file` names one by its path; that `FILE` gets its own `2 TITL`, leaving any
+record-level `TITL` alone, and a 5.5 record, whose title would be shared, is
+refused. A tab-separated file of xref, title and an
+optional `FILE` path is applied whole or not at all:
+
+```sh
+gedcom media title family.ged @O1@ "Example portrait" -o out.ged
+gedcom media title family.ged --batch titles.tsv -o out.ged
+```
+
+```text
+@O1@	replaced	photos/scan0001.jpg	Example portrait
+@O2@	set	photos/scan0002.jpg	Census, 1920
 ```
 
 ### places apply
@@ -683,6 +743,31 @@ written, as `name` does: an edit that adds a finding the input did not have,
 such as an `EXID` under a citation, where GEDCOM 7.0 permits none, writes
 nothing and exits `1`. A path no line is at writes the file byte-identical.
 
+### remove
+
+Removes every line at one tag path, with every line under it: the bulk edit
+for bookkeeping a record no longer needs, such as an importer's ids and
+upload metadata on a media record once its file is matched. The path is one
+`list <file> tags` prints, and only lines at exactly that path are removed:
+`OBJE._OID` leaves an `_OID` under an `INDI` as it is. `--records` (xrefs,
+comma-separated or repeated) or `--records-from` (a file of xrefs, one per
+line) limits it to the records named:
+
+```sh
+gedcom list --vendor family.ged tags
+gedcom remove family.ged OBJE._OID --records @O1@,@O2@ -o out.ged
+```
+
+```text
+wrote out.ged: 3 lines OBJE._OID removed, 1 line under them, 2 records changed
+```
+
+A named xref the file lacks, or of another record type than the path's, is
+an error. The command decides nothing: the output is validated before it is
+written, as `retag` does, and a removal that adds a finding the input did not
+have, such as a media record left with no `FILE`, writes nothing and exits
+`1`. A path no line is at writes the file byte-identical.
+
 ### move-value
 
 Moves a value written on the wrong line of an event to the line it belongs
@@ -803,6 +888,14 @@ was moved, but the kept record already held that tag with other lines: one
 fact stated two ways, or two facts, so check which. A `candidate` is a pair
 of families the kept person is now a spouse in with the same partner, which
 `merge-people` leaves for `merge-families`. Run `validate` on the result.
+
+A line the record may hold only once, such as `SEX`, is folded into the kept
+record's when the value is the same and no line under it that may occur once
+differs: the lines under the dropped one that the kept one lacks, such as a
+citation, are added under it, and the fold is reported as `folded`. Otherwise
+it is moved beside the kept one and reported as a `conflict` (a `CHAN` with
+another `DATE` is one), and `validate` reports the repeat as
+`CARDINALITY_EXCEEDED`.
 
 Two files rarely write one event with the same lines, so a person merged from
 several files can end up with one `BIRT` per file. `--fold-events` (on both
@@ -1021,7 +1114,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `move-value`, `rewrite-dates`, `media add`, `media set`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header

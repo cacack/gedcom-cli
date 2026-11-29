@@ -10,10 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// Actions media set reports for a row, beside actionUnchanged.
+// Actions media set and media title report for a row, beside actionUnchanged.
 const (
-	actionSet      = "set"      // an empty FILE now holds the path, or only the FORM changed
-	actionReplaced = "replaced" // a FILE with another value, replaced with --replace
+	actionSet      = "set"      // media set: an empty FILE now holds the path, or only the FORM changed; media title: the FILE had no title
+	actionReplaced = "replaced" // media set: a FILE with another value, replaced with --replace; media title: another title replaced
 )
 
 // mediaSetRow is one requested edit: the FILE, and optionally FORM, of an

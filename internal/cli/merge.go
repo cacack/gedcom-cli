@@ -115,6 +115,14 @@ keep, and one that would then repeat a line beside it (a family listing both
 as children) is removed; drop is removed. Records not involved are written
 exactly as they were read.
 
+A line an individual may hold only once (SEX, RESN and the rest the
+specification allows once) is folded into keep's when it has the same value
+and no line under it that may occur once differs: the lines under drop's that
+keep's lacks, such as a citation, are added under keep's, and the fold is
+reported as folded. Otherwise it is moved beside keep's and reported as a
+conflict, a CHAN with another DATE included; 'gedcom validate' then reports
+the repeat (CARDINALITY_EXCEEDED).
+
 With --fold-events, a substructure of drop that records the same event as
 one of keep's is folded into it instead of moved beside it: keep's lines
 stay, and each line of drop's that keep's lacks (a citation, a note, a place
@@ -133,9 +141,10 @@ The report lists, one per line and tab-separated:
                               one fact stated two ways (two births) or two
                               facts (two occupations); check which
   folded        tag, lines, into
-                              with --fold-events, a substructure of drop
-                              folded into keep's for the same event; into is
-                              keep's once every fold into it is done
+                              a line keep may hold once, with keep's value,
+                              or with --fold-events an event keep records
+                              too, folded into keep's; into is keep's once
+                              every fold into it is done
   deduplicated  tag, lines    not moved, keep already held the same lines
   repointed     xref, path    a pointer that named drop and now names keep
   collapsed     xref, path    a pointer to drop removed as a repeat
@@ -171,9 +180,11 @@ drop (the spouses' FAMS, the children's FAMC) is rewritten to name keep, and
 one that would then repeat a line beside it is removed; drop is removed.
 Records not involved are written exactly as they were read.
 
-With --fold-events, an event of drop (a marriage, say) that records the same
-event as one of keep's is folded into it, by the rule merge-people's help
-gives.
+A line a family may hold only once (RESN and the rest the specification
+allows once) is folded into keep's, or reported as a conflict, by the rule
+merge-people's help gives. With --fold-events, an event of drop (a
+marriage, say) that records the same event as one of keep's is folded into
+it, by the rule merge-people's help gives.
 
 The report is merge-people's, without candidates: moved, conflict, folded,
 deduplicated, repointed and collapsed lines. A HUSB or WIFE that differs from

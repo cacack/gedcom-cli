@@ -54,6 +54,14 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 		}
 		return []string{"media", "set", in, "--batch", batch, "-o", out}
 	},
+	// An empty batch requests no change.
+	"media title": func(t *testing.T, in, out string) []string {
+		batch := filepath.Join(filepath.Dir(out), "empty.tsv")
+		if err := os.WriteFile(batch, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return []string{"media", "title", in, "--batch", batch, "-o", out}
+	},
 	"extract": extractEveryone,
 	// Moving a name to where it is changes nothing.
 	"name": func(_ *testing.T, in, out string) []string {
@@ -82,6 +90,10 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 	// A path no line is at requests no change.
 	"retag": func(_ *testing.T, in, out string) []string {
 		return []string{"retag", in, "INDI._NONE", "EVEN", "-o", out}
+	},
+	// A path no line is at requests no change.
+	"remove": func(_ *testing.T, in, out string) []string {
+		return []string{"remove", in, "INDI._NONE", "-o", out}
 	},
 	// A file with no repeated events has nothing to fold.
 	"repeated-events": func(_ *testing.T, in, out string) []string {

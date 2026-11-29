@@ -70,6 +70,14 @@ about, or the record a decode finding's line is in, for 'gedcom get' and
 'gedcom put'; a decode finding in the header or outside any record has none.
 The text format starts each line with the xref and the line number.
 
+Validation includes the library's grammar check, which holds every structure
+against the specification's tables for the version the header declares: a
+substructure where the version does not permit it (UNEXPECTED_SUBSTRUCTURE),
+one that appears more often than allowed under its parent, such as a second
+SEX on an individual (CARDINALITY_EXCEEDED), a required one that is missing,
+and values outside an enumeration or datatype. Its findings are errors,
+except a structure 7.0 deprecates (DEPRECATED_STRUCTURE), a warning.
+
 Findings are the library's, as reported. The decoder and the validator both
 report a duplicated xref, so DUPLICATE_XREF appears once per source. A family
 link only one record claims (a FAMS, FAMC, HUSB, WIFE or CHIL the other
@@ -214,6 +222,7 @@ func findings(path string, withDuplicates bool, style []string, living livingOpt
 	issues := gedcomgo.ValidateAllWithOptions(res.Document, &validator.ValidateOptions{
 		Strictness:             validator.StrictnessStrict,
 		SkipDuplicateDetection: !withDuplicates,
+		CheckGrammar:           true,
 		StyleChecks:            style,
 	})
 

@@ -127,7 +127,8 @@ func TestMergePeopleJSON(t *testing.T) {
 
 // TestMergePeopleConflicts merges two different people: the differing name
 // and sex are conflicts, a second family link is not, and with no shared
-// partner there are no candidates.
+// partner there are no candidates. The second SEX is left for validate to
+// report, not made valid.
 func TestMergePeopleConflicts(t *testing.T) {
 	out, stdout := runMerge(t, "merge-people", mergeFixture, "I1", "I3")
 	want := "conflict\tNAME\t1 NAME Carl /Example/\n" +
@@ -139,7 +140,37 @@ func TestMergePeopleConflicts(t *testing.T) {
 	if stdout != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
 	}
-	assertValid(t, out)
+	code, stdout, _ := run(t, "validate", "--min-severity", "error", out)
+	if want := "error (1)\n  @I1@ line 14\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitError || stdout != want {
+		t.Errorf("validate: exit = %d, stdout = %q, want %q", code, stdout, want)
+	}
+}
+
+// onceOnlyFixture holds Ann twice, each SEX F, the second with a citation
+// under it.
+const onceOnlyFixture = "0 HEAD\n1 GEDC\n2 VERS 7.0\n" +
+	"0 @I1@ INDI\n1 NAME Ann /Example/\n1 SEX F\n" +
+	"0 @I2@ INDI\n1 NAME Ann /Exampel/\n1 SEX F\n2 SOUR @S1@\n" +
+	"0 @S1@ SOUR\n1 TITL Made-up register\n0 TRLR\n"
+
+// TestMergePeopleFoldsOnceOnlyLine pins that a line an individual may hold
+// once, with the kept record's value, is folded into it, keeping the
+// citation under the dropped one, and is not a conflict.
+func TestMergePeopleFoldsOnceOnlyLine(t *testing.T) {
+	in := writeTemp(t, "once.ged", onceOnlyFixture)
+	out, stdout := runMerge(t, "merge-people", in, "I1", "I2")
+	want := "conflict\tNAME\t1 NAME Ann /Exampel/\n" +
+		"folded\tSEX\t1 SEX F | 2 SOUR @S1@\t1 SEX F | 2 SOUR @S1@\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	code, stdout, _ := run(t, "get", out, "@I1@")
+	if want := "0 @I1@ INDI\n1 NAME Ann /Example/\n1 NAME Ann /Exampel/\n1 SEX F\n2 SOUR @S1@\n"; code != ExitOK || stdout != want {
+		t.Errorf("get @I1@ = %q, want %q", stdout, want)
+	}
+	if _, report, _, _ := validateJSON(t, out); slices.ContainsFunc(report.Findings, func(f finding) bool { return f.Code == "CARDINALITY_EXCEEDED" }) {
+		t.Errorf("validate: %+v", report.Findings)
+	}
 }
 
 // TestMergePeopleRepeatableConflict pins that a tag which may repeat is a
@@ -165,7 +196,7 @@ func TestMergePeopleRepeatableConflict(t *testing.T) {
 // foldFixture holds Ida twice. Both births are 7 Dec 1977, written two ways,
 // with a place in one and a citation in each; the christenings differ in
 // date.
-const foldFixture = "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n" +
+const foldFixture = "0 HEAD\n1 SOUR Test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n" +
 	"1 SUBM @U1@\n0 @U1@ SUBM\n1 NAME Test Submitter\n" +
 	"0 @I1@ INDI\n1 NAME Ida /Example/\n1 SEX F\n1 BIRT\n2 DATE 7 DEC 1977\n2 PLAC Oldtown\n2 SOUR @S1@\n1 CHR\n2 DATE 1 JAN 1978\n" +
 	"0 @I2@ INDI\n1 NAME Ida /Example/\n1 SEX F\n1 BIRT\n2 DATE 07 Dec 1977\n2 SOUR @S2@\n2 NOTE Baptism register\n1 CHR\n2 DATE 8 JAN 1978\n" +
@@ -266,6 +297,51 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 		"folded\tMARR\t1 MARR | 2 DATE 05 May 2000 | 2 NOTE two\t1 MARR | 2 DATE 5 MAY 2000 | 2 NOTE one | 2 NOTE two\n"
 	if stdout != want {
 		t.Errorf("two folds, stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+}
+
+// TestMergeFamiliesOnceOnlyLines pins merge-families' rule for a line a
+// family may hold once: a CHAN with keep's DATE is folded, its note added
+// under keep's; a RESN with another value, or a CHAN with another DATE, is a
+// conflict that validate then reports as a repeat.
+func TestMergeFamiliesOnceOnlyLines(t *testing.T) {
+	const head = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Hal /Example/\n1 FAMS @F1@\n1 FAMS @F2@\n"
+	in := writeTemp(t, "once-fam.ged", head+
+		"0 @F1@ FAM\n1 HUSB @I1@\n1 RESN PRIVACY\n1 CHAN\n2 DATE 1 JAN 2000\n"+
+		"0 @F2@ FAM\n1 HUSB @I1@\n1 RESN CONFIDENTIAL\n1 CHAN\n2 DATE 1 JAN 2000\n2 NOTE Checked\n0 TRLR\n")
+	out, stdout := runMerge(t, "merge-families", in, "F1", "F2")
+	want := "conflict\tRESN\t1 RESN CONFIDENTIAL\n" +
+		"folded\tCHAN\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\n" +
+		"deduplicated\tHUSB\t1 HUSB @I1@\n" +
+		"collapsed\t@I1@\tINDI.FAMS\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertRepeated(t, out, "RESN appears more than 1 time(s) under FAM")
+
+	dates := writeTemp(t, "chan-fam.ged", head+
+		"0 @F1@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 1 JAN 2000\n"+
+		"0 @F2@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 2 JAN 2000\n0 TRLR\n")
+	out, stdout = runMerge(t, "merge-families", dates, "F1", "F2")
+	if !strings.HasPrefix(stdout, "conflict\tCHAN\t1 CHAN | 2 DATE 2 JAN 2000\n") {
+		t.Errorf("CHAN with another DATE, stdout:\n%s", stdout)
+	}
+	assertRepeated(t, out, "CHAN appears more than 1 time(s) under FAM")
+}
+
+// assertRepeated runs validate on path and expects exactly the given
+// CARDINALITY_EXCEEDED messages.
+func assertRepeated(t *testing.T, path string, want ...string) {
+	t.Helper()
+	_, report, _, _ := validateJSON(t, path)
+	var got []string
+	for _, f := range report.Findings {
+		if f.Code == "CARDINALITY_EXCEEDED" {
+			got = append(got, f.Message)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("CARDINALITY_EXCEEDED = %q, want %q", got, want)
 	}
 }
 

@@ -171,6 +171,9 @@ func TestRedactLiving(t *testing.T) {
 		// retag reports counts; a finding the edit adds about Cleo is hidden.
 		{"retag", []string{"retag", living, "INDI.RESI", "PROP", "-o", out}, ExitOK, []string{"1 line INDI.RESI renamed PROP"}},
 		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitError, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
+		// remove reports counts; a finding the edit adds about Cleo is hidden.
+		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
+		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
 		// Cleo's (@I3@) repeated birth is hidden; Ann's (@I1@) repeated death is not.
@@ -184,8 +187,9 @@ func TestRedactLiving(t *testing.T) {
 		// The fixture has no media, so there is nothing to report.
 		{"media check", []string{"media", "check", "--root", "testdata", living}, ExitOK, nil},
 		{"media add", []string{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
-		// The fixture has no OBJE record to set, so an empty batch.
+		// The fixture has no OBJE record to set or title, so an empty batch.
 		{"media set", []string{"media", "set", living, "--batch", writeTemp(t, "files.tsv", ""), "-o", out}, ExitOK, nil},
+		{"media title", []string{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", ""), "-o", out}, ExitOK, nil},
 		// places apply reports counts and the table's unmatched places only.
 		{"places apply", []string{"places", "apply", living, livingPlaces(t), "-o", out}, ExitOK, []string{"3 PLAC rewritten", "3 records changed"}},
 		// Cleo's (@I3@) rewritten date is hidden; Ann's (@I1@) is not.
@@ -356,9 +360,11 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"delete", "--force", living, "@I5@"},
 		{"name", living, "@I3@", "1", "--type", "birth"},
 		{"retag", living, "INDI.RESI", "PROP"},
+		{"remove", living, "INDI.SEX"},
 		{"move-value", living, livingMoves(t)},
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
+		{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},
 		{"places", "apply", living, livingPlaces(t)},
 		{"rewrite-dates", livingWithRepeats(t)},
 		{"merge-people", living, "@I3@", "@I5@"},

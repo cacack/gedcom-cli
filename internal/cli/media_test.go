@@ -610,3 +610,259 @@ func TestMediaAddReplacesExistingOutput(t *testing.T) {
 		t.Errorf("want only out.ged in the directory, got %v", entries)
 	}
 }
+
+// citeGED has citations of @S1@ under a NAME, two BIRTs and the record, two
+// of them under one BIRT told apart by PAGE, one already linking @O9@.
+const citeGED = `0 HEAD
+1 SOUR gedcom-cli-test
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ada /Example/
+2 SOUR @S1@
+3 PAGE p. 1
+1 BIRT
+2 DATE 1 JAN 1900
+2 SOUR @S1@
+3 PAGE p. 12
+2 SOUR @S2@
+1 BIRT
+2 SOUR @S1@
+3 PAGE Entry 3
+3 OBJE @O9@
+2 SOUR @S1@
+3 PAGE Entry 4
+1 SOUR @S1@
+2 NOTE Record level
+0 @S1@ SOUR
+1 TITL Example Parish Register
+0 @S2@ SOUR
+1 TITL Example Census
+0 @O9@ OBJE
+1 FILE scans/entry3.jpg
+2 FORM jpg
+0 TRLR
+`
+
+func TestMediaAddCitation(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", file, "--to", "@I1@", "--source", "@S1@", "--in", "INDI.BIRT:1", "--path", "scans/birth.jpg", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@I1@\t@O1@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	got := readFile(t, out)
+	added := addedLines(t, got, citeGED)
+	want := []string{"3 OBJE @O1@", "0 @O1@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg"}
+	if strings.Join(added, "\n") != strings.Join(want, "\n") {
+		t.Errorf("added lines = %q, want %q", added, want)
+	}
+	if !strings.Contains(got, "2 SOUR @S1@\n3 PAGE p. 12\n3 OBJE @O1@\n2 SOUR @S2@\n") {
+		t.Errorf("link is not under the BIRT's citation of @S1@:\n%s", got)
+	}
+	if code, stdout, _ := run(t, "validate", out); code != ExitOK {
+		t.Errorf("output does not validate:\n%s", stdout)
+	}
+
+	// Again, on the output: nothing changes.
+	again := filepath.Join(t.TempDir(), "again.ged")
+	code, stdout, stderr = run(t, "media", "add", out, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:1", "--path", "scans/birth.jpg", "-o", again)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@I1@\t@O1@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
+		t.Errorf("second run stdout = %q, want %q", stdout, want)
+	}
+	if readFile(t, again) != got {
+		t.Errorf("second run changed the file:\n%s", readFile(t, again))
+	}
+}
+
+func TestMediaAddCitationRecordLevel(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", "--format", "json", file, "--to", "I1", "--source", "S1", "--in", "INDI", "--path", "scans/entry3.jpg", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got []mediaAdded
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	want := mediaAdded{To: "@I1@", Object: "@O9@", Path: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("result = %+v, want %+v", got, want)
+	}
+	written := readFile(t, out)
+	if added := addedLines(t, written, citeGED); len(added) != 1 || added[0] != "2 OBJE @O9@" {
+		t.Errorf("added lines = %q, want only the link", added)
+	}
+	if !strings.Contains(written, "1 SOUR @S1@\n2 NOTE Record level\n2 OBJE @O9@\n0 @S1@ SOUR") {
+		t.Errorf("link is not under the record's citation:\n%s", written)
+	}
+}
+
+func TestMediaAddCitationPage(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+
+	// Two citations of @S1@ under the second BIRT: refused, both named.
+	code, stdout, stderr := run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--path", "scans/entry4.jpg", "-o", out)
+	if code != ExitError || stdout != "" {
+		t.Fatalf("exit = %d, stdout = %q", code, stdout)
+	}
+	for _, want := range []string{"INDI.BIRT:2.SOUR:1 (PAGE Entry 3)", "INDI.BIRT:2.SOUR:2 (PAGE Entry 4)"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr missing %q:\n%s", want, stderr)
+		}
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Fatalf("output written despite an ambiguous citation: %v", err)
+	}
+
+	// With the PAGE, only that one.
+	code, stdout, stderr = run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 4", "--path", "scans/entry4.jpg", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@I1@\t@O1@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	if !strings.Contains(readFile(t, out), "3 PAGE Entry 4\n3 OBJE @O1@\n1 SOUR @S1@") {
+		t.Errorf("link is not under the citation with PAGE Entry 4:\n%s", readFile(t, out))
+	}
+}
+
+func TestMediaAddCitationAlreadyLinked(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 3", "--path", "scans/entry3.jpg", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@I1@\t@O9@\tunchanged\tscans/entry3.jpg\tINDI.BIRT:2.SOUR:1\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+	if readFile(t, out) != citeGED {
+		t.Errorf("an existing link was doubled:\n%s", readFile(t, out))
+	}
+}
+
+func TestMediaAddCitationNotFound(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	tests := []struct {
+		name string
+		args []string
+		want []string
+	}{
+		{"other structure", []string{"--source", "S2", "--in", "INDI.NAME"}, []string{"@I1@ has no citation of @S2@ at INDI.NAME", "INDI.BIRT:1.SOUR:2"}},
+		{"no such page", []string{"--source", "S1", "--in", "INDI.BIRT", "--page", "p. 99"}, []string{"with PAGE p. 99", "INDI.NAME:1.SOUR:1 (PAGE p. 1)", "INDI.SOUR:1"}},
+		{"any BIRT", []string{"--source", "S1", "--in", "INDI.BIRT"}, []string{"has 3 citations", "INDI.BIRT:1.SOUR:1 (PAGE p. 12)"}},
+		{"never cited", []string{"--source", "S9", "--in", "INDI"}, []string{"none of @S9@ anywhere"}},
+		{"other record type", []string{"--source", "S1", "--in", "FAM.MARR"}, []string{"@I1@ is a INDI record"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"media", "add", file, "--to", "I1", "--path", "scans/x.jpg", "-o", out}, tt.args...)
+			code, stdout, stderr := run(t, args...)
+			if code != ExitError || stdout != "" {
+				t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+			}
+			for _, want := range tt.want {
+				if !strings.Contains(stderr, want) {
+					t.Errorf("stderr missing %q:\n%s", want, stderr)
+				}
+			}
+			if _, err := os.Stat(out); !os.IsNotExist(err) {
+				t.Errorf("output written: %v", err)
+			}
+		})
+	}
+}
+
+func TestMediaAddCitationBatch(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	batch := writeTemp(t, "links.tsv", "I1\tscans/birth.jpg\t\t\t@S1@\tINDI.BIRT:1\n"+
+		"I1\tscans/birth.jpg\n"+
+		"I1\tscans/entry4.jpg\tEntry 4\t\tS1\tINDI.BIRT:2\tEntry 4\n"+
+		"I1\tscans/birth.jpg\t\t\t@S1@\tINDI.BIRT:1\n")
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", file, "--batch", batch, "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	want := "@I1@\t@O1@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n" +
+		"@I1@\t@O1@\tlinked\tscans/birth.jpg\n" +
+		"@I1@\t@O2@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n" +
+		"@I1@\t@O1@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"
+	if stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
+	}
+	got := readFile(t, out)
+	added := addedLines(t, got, citeGED)
+	wantAdded := []string{"3 OBJE @O1@", "3 OBJE @O2@", "1 OBJE @O1@",
+		"0 @O1@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg",
+		"0 @O2@ OBJE", "1 FILE scans/entry4.jpg", "2 FORM jpg", "2 TITL Entry 4"}
+	if strings.Join(added, "\n") != strings.Join(wantAdded, "\n") {
+		t.Errorf("added lines = %q, want %q", added, wantAdded)
+	}
+	if !strings.Contains(got, "3 PAGE p. 12\n3 OBJE @O1@\n") || !strings.Contains(got, "3 PAGE Entry 4\n3 OBJE @O2@\n") {
+		t.Errorf("links are not under their citations:\n%s", got)
+	}
+}
+
+func TestMediaAddCitationBatchAllOrNone(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	batch := writeTemp(t, "links.tsv", "I1\tscans/birth.jpg\t\t\tS1\tINDI.BIRT:1\n"+
+		"I1\tscans/birth.jpg\t\t\tS1\tINDI.BIRT:x\n"+
+		"I1\tscans/birth.jpg\t\t\tS1\n"+
+		"I1\tscans/birth.jpg\t\t\tS1\tINDI.BIRT:2\n")
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", file, "--batch", batch, "-o", out)
+	if code != ExitError || stdout != "" {
+		t.Fatalf("exit = %d, stdout = %q", code, stdout)
+	}
+	for _, want := range []string{"line 2: invalid --in", "line 3: a citation needs", "line 4: @I1@ has 2 citations"} {
+		if !strings.Contains(stderr, want) {
+			t.Errorf("stderr missing %q:\n%s", want, stderr)
+		}
+	}
+	if strings.Contains(stderr, "line 1:") {
+		t.Errorf("stderr reports the good row:\n%s", stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("output written despite failed rows: %v", err)
+	}
+}
+
+func TestMediaAddCitationUsage(t *testing.T) {
+	file, _ := mediaFixture(t, citeGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"source without in", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1"}},
+		{"in without source", []string{"--to", "I1", "--path", "a.jpg", "--in", "INDI"}},
+		{"page without source", []string{"--to", "I1", "--path", "a.jpg", "--page", "p. 1"}},
+		{"bad position", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.BIRT:0"}},
+		{"empty tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI..SOUR"}},
+		{"not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.bi rt"}},
+		{"record type not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "indi"}},
+		{"batch and source", []string{"--batch", "x.tsv", "--source", "S1", "--in", "INDI"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, _, stderr := run(t, append([]string{"media", "add", file, "-o", out}, tt.args...)...)
+			if code != ExitUsage {
+				t.Errorf("exit = %d, want %d (stderr %q)", code, ExitUsage, stderr)
+			}
+		})
+	}
+}
