@@ -506,6 +506,10 @@ gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/
 @I1@	@O3@	created	scans/birth.jpg	INDI.BIRT:1.SOUR:1
 ```
 
+A citation's report line carries the citation's path, with every position, as
+a fifth column; a record link's line has four. Scripts that read both kinds
+can use `--format json`, where it is the `citation` field.
+
 ### media set
 
 Sets the `FILE`, and with `--form` the `FORM`, of an `OBJE` record that

@@ -853,6 +853,8 @@ func TestMediaAddCitationUsage(t *testing.T) {
 		{"page without source", []string{"--to", "I1", "--path", "a.jpg", "--page", "p. 1"}},
 		{"bad position", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.BIRT:0"}},
 		{"empty tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI..SOUR"}},
+		{"not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.bi rt"}},
+		{"record type not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "indi"}},
 		{"batch and source", []string{"--batch", "x.tsv", "--source", "S1", "--in", "INDI"}},
 	}
 	for _, tt := range tests {

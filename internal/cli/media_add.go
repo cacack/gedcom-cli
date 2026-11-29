@@ -345,11 +345,13 @@ type citeStep struct {
 }
 
 // parseCitePath splits an --in path, such as INDI.BIRT:2, into the record
-// type and the steps below it; INDI alone has none, the record level.
+// type and the steps below it; INDI alone has none, the record level. Like
+// retagPath and movePath, every tag must be a GEDCOM tag; unlike them, a tag
+// may carry a :position.
 func parseCitePath(in string) (string, []citeStep, error) {
 	invalid := fmt.Errorf("invalid --in %q: want a tag path from the record type, each tag with an optional :position, such as INDI.BIRT:2 or INDI", in)
 	parts := strings.Split(in, ".")
-	if parts[0] == "" || strings.Contains(parts[0], ":") {
+	if !tagPattern.MatchString(parts[0]) {
 		return "", nil, invalid
 	}
 	steps := make([]citeStep, 0, len(parts)-1)
@@ -363,7 +365,7 @@ func parseCitePath(in string) (string, []citeStep, error) {
 			}
 			step.n = n
 		}
-		if tag == "" {
+		if !tagPattern.MatchString(tag) || isContinuation(tag) {
 			return "", nil, invalid
 		}
 		steps = append(steps, step)
