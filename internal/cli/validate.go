@@ -75,7 +75,8 @@ against the specification's tables for the version the header declares: a
 substructure where the version does not permit it (UNEXPECTED_SUBSTRUCTURE),
 one that appears more often than allowed under its parent, such as a second
 SEX on an individual (CARDINALITY_EXCEEDED), a required one that is missing,
-and values outside an enumeration or datatype. Its findings are errors.
+and values outside an enumeration or datatype. Its findings are errors,
+except a structure 7.0 deprecates (DEPRECATED_STRUCTURE), a warning.
 
 Findings are the library's, as reported. The decoder and the validator both
 report a duplicated xref, so DUPLICATE_XREF appears once per source. A family

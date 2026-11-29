@@ -115,11 +115,12 @@ keep, and one that would then repeat a line beside it (a family listing both
 as children) is removed; drop is removed. Records not involved are written
 exactly as they were read.
 
-A line an individual may hold only once (SEX, RESN, CHAN and the rest the
-specification allows once) is folded into keep's when it has the same value:
-the lines under drop's that keep's lacks, such as a citation, are added under
-keep's, and the fold is reported as folded. One with a different value is
-moved beside keep's and reported as a conflict; 'gedcom validate' then reports
+A line an individual may hold only once (SEX, RESN and the rest the
+specification allows once) is folded into keep's when it has the same value
+and no line under it that may occur once differs: the lines under drop's that
+keep's lacks, such as a citation, are added under keep's, and the fold is
+reported as folded. Otherwise it is moved beside keep's and reported as a
+conflict, a CHAN with another DATE included; 'gedcom validate' then reports
 the repeat (CARDINALITY_EXCEEDED).
 
 With --fold-events, a substructure of drop that records the same event as
@@ -179,9 +180,9 @@ drop (the spouses' FAMS, the children's FAMC) is rewritten to name keep, and
 one that would then repeat a line beside it is removed; drop is removed.
 Records not involved are written exactly as they were read.
 
-A line a family may hold only once (RESN, CHAN and the rest the
-specification allows once) is folded into keep's when it has the same value,
-as merge-people's help describes. With --fold-events, an event of drop (a
+A line a family may hold only once (RESN and the rest the specification
+allows once) is folded into keep's, or reported as a conflict, by the rule
+merge-people's help gives. With --fold-events, an event of drop (a
 marriage, say) that records the same event as one of keep's is folded into
 it, by the rule merge-people's help gives.
 

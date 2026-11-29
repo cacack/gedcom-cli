@@ -325,7 +325,8 @@ against the specification's tables for the version the header declares:
 substructures where that version does not permit them, structures repeated
 more often than allowed under their parent (a second `SEX` on an individual is
 `CARDINALITY_EXCEEDED`), required ones missing, and values outside an
-enumeration or datatype. Its findings are errors.
+enumeration or datatype. Its findings are errors, except a structure 7.0
+deprecates (`DEPRECATED_STRUCTURE`), a warning.
 
 A family link only one record claims, such as a `FAMS` to a family that does
 not name the person as `HUSB` or `WIFE`, is an `UNRECIPROCATED_<tag>` warning,
@@ -812,10 +813,11 @@ of families the kept person is now a spouse in with the same partner, which
 `merge-people` leaves for `merge-families`. Run `validate` on the result.
 
 A line the record may hold only once, such as `SEX`, is folded into the kept
-record's when the value is the same: the lines under the dropped one that the
-kept one lacks, such as a citation, are added under it, and the fold is
-reported as `folded`. With a different value it is moved beside the kept one
-and reported as a `conflict`, and `validate` reports the repeat as
+record's when the value is the same and no line under it that may occur once
+differs: the lines under the dropped one that the kept one lacks, such as a
+citation, are added under it, and the fold is reported as `folded`. Otherwise
+it is moved beside the kept one and reported as a `conflict` (a `CHAN` with
+another `DATE` is one), and `validate` reports the repeat as
 `CARDINALITY_EXCEEDED`.
 
 Two files rarely write one event with the same lines, so a person merged from

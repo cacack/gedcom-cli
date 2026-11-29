@@ -300,6 +300,51 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 	}
 }
 
+// TestMergeFamiliesOnceOnlyLines pins merge-families' rule for a line a
+// family may hold once: a CHAN with keep's DATE is folded, its note added
+// under keep's; a RESN with another value, or a CHAN with another DATE, is a
+// conflict that validate then reports as a repeat.
+func TestMergeFamiliesOnceOnlyLines(t *testing.T) {
+	const head = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Hal /Example/\n1 FAMS @F1@\n1 FAMS @F2@\n"
+	in := writeTemp(t, "once-fam.ged", head+
+		"0 @F1@ FAM\n1 HUSB @I1@\n1 RESN PRIVACY\n1 CHAN\n2 DATE 1 JAN 2000\n"+
+		"0 @F2@ FAM\n1 HUSB @I1@\n1 RESN CONFIDENTIAL\n1 CHAN\n2 DATE 1 JAN 2000\n2 NOTE Checked\n0 TRLR\n")
+	out, stdout := runMerge(t, "merge-families", in, "F1", "F2")
+	want := "conflict\tRESN\t1 RESN CONFIDENTIAL\n" +
+		"folded\tCHAN\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\n" +
+		"deduplicated\tHUSB\t1 HUSB @I1@\n" +
+		"collapsed\t@I1@\tINDI.FAMS\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertRepeated(t, out, "RESN appears more than 1 time(s) under FAM")
+
+	dates := writeTemp(t, "chan-fam.ged", head+
+		"0 @F1@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 1 JAN 2000\n"+
+		"0 @F2@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 2 JAN 2000\n0 TRLR\n")
+	out, stdout = runMerge(t, "merge-families", dates, "F1", "F2")
+	if !strings.HasPrefix(stdout, "conflict\tCHAN\t1 CHAN | 2 DATE 2 JAN 2000\n") {
+		t.Errorf("CHAN with another DATE, stdout:\n%s", stdout)
+	}
+	assertRepeated(t, out, "CHAN appears more than 1 time(s) under FAM")
+}
+
+// assertRepeated runs validate on path and expects exactly the given
+// CARDINALITY_EXCEEDED messages.
+func assertRepeated(t *testing.T, path string, want ...string) {
+	t.Helper()
+	_, report, _, _ := validateJSON(t, path)
+	var got []string
+	for _, f := range report.Findings {
+		if f.Code == "CARDINALITY_EXCEEDED" {
+			got = append(got, f.Message)
+		}
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("CARDINALITY_EXCEEDED = %q, want %q", got, want)
+	}
+}
+
 func TestMergeFamilies(t *testing.T) {
 	people, _ := runMerge(t, "merge-people", mergeFixture, "I1", "I2")
 	out, stdout := runMerge(t, "merge-families", people, "F1", "F2")
