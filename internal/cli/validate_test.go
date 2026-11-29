@@ -296,9 +296,21 @@ func TestValidateUnreciprocatedLinks(t *testing.T) {
 	}
 }
 
+// TestValidateCardinality pins that a structure repeated more often than the
+// specification allows under its parent, here a second SEX, is an error
+// naming the record and the repeated line.
+func TestValidateCardinality(t *testing.T) {
+	path := writeTemp(t, "sex.ged", "0 HEAD\n1 GEDC\n2 VERS 7.0\n"+
+		"0 @I1@ INDI\n1 NAME Ann /Example/\n1 NAME Ann /Exampel/\n1 SEX F\n1 SEX F\n0 TRLR\n")
+	code, stdout, _ := run(t, "validate", "--min-severity", "error", path)
+	if want := "error (1)\n  @I1@ line 8\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitError || stdout != want {
+		t.Errorf("exit = %d, stdout = %q, want %q", code, stdout, want)
+	}
+}
+
 func TestValidateSingleErrorSummary(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "one.ged")
-	data := "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n1 SUBM @U1@\n0 @U1@ SUBM\n1 NAME Test Submitter\n" +
+	data := "0 HEAD\n1 SOUR Test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n1 SUBM @U1@\n0 @U1@ SUBM\n1 NAME Test Submitter\n" +
 		"0 @I1@ INDI\n1 NAME Hal /Mock/\n1 FAMS @F9@\n0 TRLR\n"
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatal(err)

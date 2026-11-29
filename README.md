@@ -320,6 +320,13 @@ warning (1)
   @I2@ line 19	MISSING_NAME	Individual record has no NAME	validate
 ```
 
+Validation includes gedcom-go's grammar check, which holds every structure
+against the specification's tables for the version the header declares:
+substructures where that version does not permit them, structures repeated
+more often than allowed under their parent (a second `SEX` on an individual is
+`CARDINALITY_EXCEEDED`), required ones missing, and values outside an
+enumeration or datatype. Its findings are errors.
+
 A family link only one record claims, such as a `FAMS` to a family that does
 not name the person as `HUSB` or `WIFE`, is an `UNRECIPROCATED_<tag>` warning,
 where `<tag>` is the pointer that is there. It is reported on the individual,
@@ -803,6 +810,13 @@ was moved, but the kept record already held that tag with other lines: one
 fact stated two ways, or two facts, so check which. A `candidate` is a pair
 of families the kept person is now a spouse in with the same partner, which
 `merge-people` leaves for `merge-families`. Run `validate` on the result.
+
+A line the record may hold only once, such as `SEX`, is folded into the kept
+record's when the value is the same: the lines under the dropped one that the
+kept one lacks, such as a citation, are added under it, and the fold is
+reported as `folded`. With a different value it is moved beside the kept one
+and reported as a `conflict`, and `validate` reports the repeat as
+`CARDINALITY_EXCEEDED`.
 
 Two files rarely write one event with the same lines, so a person merged from
 several files can end up with one `BIRT` per file. `--fold-events` (on both
