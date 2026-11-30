@@ -1,0 +1,27 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+0 @S1@ SOUR
+1 TITL Example County Marriages, 1850-1950
+1 PUBL Example Publishing, Inc
+2 DATE 2010
+2 PLAC Springfield, Example County, Ohio, USA
+1 NOTE Kept as read
+0 @S2@ SOUR
+1 TITL Example Parish Register
+1 PUBL Example Press
+2 DATE 1901
+0 @S3@ SOUR
+1 TITL Example Directory
+1 PUBL Example Directory Company
+2 PLAC Shelbyville, Example County, Ohio, USA
+0 @S4@ SOUR
+1 TITL Example Census
+1 PUBL Example Census Office
+0 @S5@ SOUR
+1 TITL Example Letters
+0 @I1@ INDI
+1 NAME Ada /Example/
+1 SOUR @S1@
+0 TRLR

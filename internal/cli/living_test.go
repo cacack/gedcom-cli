@@ -180,6 +180,10 @@ func TestRedactLiving(t *testing.T) {
 		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
+		// Cleo's (@I3@) CHAN dates and note are hidden; Ann's (@I1@) are not.
+		{"keep-latest-chan", []string{"keep-latest-chan", livingWithChans(t), "-o", out}, ExitOK, []string{"kept\t@I3@\tline 44\tLiving\n", "note\t@I3@\tline 41\tLiving\n", "kept\t@I1@\tline 21\t2 FEB 2002\n"}},
+		// fold-publ reports source records, which are not redacted.
+		{"fold-publ", []string{"fold-publ", livingWithPubl(t), "-o", out}, ExitOK, []string{"folded\t@S1@\tExample Press\tExample Press, 1901\n"}},
 		// add-event hides the date and page of Cleo's (@I3@) burial, not Ann's (@I1@).
 		{"add-event", []string{"add-event", sources, livingEvents(t), "-o", out}, ExitOK, []string{"added\t@I3@\tBURI\tLiving\t1 citation\trow 2\n", "added\t@I1@\tBURI\t1979\t1 citation\trow 3\n"}},
 		{"add-event json", []string{"add-event", "--format", "json", sources, livingEvents(t), "-o", out}, ExitOK, []string{`"page": "Living"`, `"page": "Grave 12"`}},
@@ -300,6 +304,32 @@ func livingWithSources(t *testing.T) string {
 	return writeTemp(t, "living-sources.ged", s)
 }
 
+// livingWithPubl is livingWithSources with a DATE under @S1@'s PUBL, for
+// the fold-publ rows.
+func livingWithPubl(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(livingWithSources(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(b), "1 TITL Example register\n1 REPO @R1@\n", "1 TITL Example register\n1 PUBL Example Press\n2 DATE 1901\n1 REPO @R1@\n", 1)
+	return writeTemp(t, "living-publ.ged", s)
+}
+
+// livingWithChans is the living fixture with two CHAN lines on Ann (@I1@)
+// and on Cleo (@I3@), Cleo's first with a NOTE, for the keep-latest-chan
+// rows.
+func livingWithChans(t *testing.T) string {
+	t.Helper()
+	b, err := os.ReadFile(living)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := strings.Replace(string(b), "1 FAMS @F1@\n0 @I2@", "1 FAMS @F1@\n1 CHAN\n2 DATE 1 JAN 2001\n1 CHAN\n2 DATE 2 FEB 2002\n0 @I2@", 1)
+	s = strings.Replace(s, "1 FAMS @F2@\n0 @I4@", "1 FAMS @F2@\n1 CHAN\n2 DATE 3 MAR 2003\n2 NOTE Moved to Hiddenvale\n1 CHAN\n2 DATE 4 APR 2004\n0 @I4@", 1)
+	return writeTemp(t, "living-chan.ged", s)
+}
+
 // livingWithMedia is the living fixture with two copies of one photo (@O1@,
 // @O2@), linked from Cleo by links, for the merge-media rows.
 func livingWithMedia(t *testing.T, links string) string {
@@ -391,6 +421,8 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"retag", living, "INDI.RESI", "PROP"},
 		{"remove", living, "INDI.SEX"},
 		{"move-value", living, livingMoves(t)},
+		{"fold-publ", livingWithPubl(t)},
+		{"keep-latest-chan", livingWithChans(t)},
 		{"add-event", livingWithSources(t), livingEvents(t)},
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
