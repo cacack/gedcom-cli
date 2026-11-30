@@ -52,8 +52,9 @@ SEX: INDI.SEX.SOUR becomes INDI.SOUR.
 and the tags down to the line, joined by dots, such as INDI.SEX.SOUR, at
 least two tags below the record. Only lines at exactly that path are moved.
 Each keeps its tag and value; its level becomes 1, and the lines under it
-move with it, each up by as many levels. A moved line goes after the
-record's last line. A continuation line (CONC, CONT) cannot be moved this way.
+move with it, each up by as many levels. A deeper path still goes to the
+record, not to the line's parent: INDI.BIRT.SOUR.PAGE puts PAGE at level 1
+of the INDI. A moved line goes after the record's last line. A continuation line (CONC, CONT) cannot be moved this way.
 
 A moved structure equal to one already at the record, with the same tag,
 value and lines under it, line for line, is dropped rather than repeated, as

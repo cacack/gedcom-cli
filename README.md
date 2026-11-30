@@ -834,7 +834,9 @@ as a citation of a person's sex from a vendor export, which `validate`
 reports as not permitted under `SEX` in GEDCOM 7.0. Each line keeps its tag
 and value and goes after the record's last line at level 1, its
 substructures each up by as many levels: `INDI.SEX.SOUR` becomes
-`INDI.SOUR`. A moved structure equal to one already at the record, with the
+`INDI.SOUR`. A deeper path still goes to the record, not to the line's
+parent: `INDI.BIRT.SOUR.PAGE` puts `PAGE` at level 1 of the `INDI`. A moved
+structure equal to one already at the record, with the
 same lines under it, is dropped rather than repeated. `--records` or
 `--records-from` limits it to the records named, as `remove` does:
 
