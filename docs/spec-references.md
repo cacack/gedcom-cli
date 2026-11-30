@@ -111,7 +111,7 @@ with same spouses might also be the result of merging multiple files" (§3.3.4,
 
 ## Date values: letter case and leading zeros
 
-Applied by: `rewrite-dates`.
+Applied by: `rewrite-dates`, and `validate` (`DATE_CASE`, `DATE_LEADING_ZERO`).
 
 ### 7.0
 
@@ -205,3 +205,10 @@ MONTH:=                 {Size=3}
   does not parse, and a 5.5.1 date phrase, are left as written and reported.
   The phrase of an interpreted date (`INT <DATE> (<DATE_PHRASE>)`) is text
   and keeps its case.
+- **Prescribed (7.0), reported:** `validate` reports a 7.0 date not in
+  capitals as a `DATE_CASE` warning, since case is a grammar rule (§1.1,
+  §1.3, §2.4), and a leading zero as a `DATE_LEADING_ZERO` info, since §2.2
+  says only "should". The severities are gedcom-go's.
+- **Policy:** neither is an error, so neither sets `validate`'s exit code: the
+  value parses and means the same, and `rewrite-dates` fixes it in bulk. A 5.x
+  file draws neither, for the reasons above.

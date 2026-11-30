@@ -501,3 +501,129 @@ func TestValidateStyleHelp(t *testing.T) {
 		}
 	}
 }
+
+// dateFixture is a file of the given version whose individual is born, dies
+// and is buried on the three dates.
+func dateFixture(version, birth, death, burial string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "0 HEAD\n1 GEDC\n2 VERS %s\n0 @I1@ INDI\n1 NAME Test /Person/\n", version)
+	fmt.Fprintf(&b, "1 BIRT\n2 DATE %s\n1 DEAT\n2 DATE %s\n1 BURI\n2 DATE %s\n", birth, death, burial)
+	b.WriteString("0 TRLR\n")
+	return b.String()
+}
+
+// dateFormFindings is the DATE_CASE and DATE_LEADING_ZERO findings validate
+// reports on the file at path, with the exit code.
+func dateFormFindings(t *testing.T, path string) (int, []finding) {
+	t.Helper()
+	code, report, _, _ := validateJSON(t, "--min-severity", "info", path)
+	var out []finding
+	for _, f := range report.Findings {
+		if f.Code == validator.CodeDateCase || f.Code == validator.CodeDateLeadingZero {
+			out = append(out, f)
+		}
+	}
+	return code, out
+}
+
+// TestValidateDateWrittenForm checks that a 7.0 date not in capitals, or with
+// a leading zero, is reported on its record and line, quoting the value as
+// written, and does not change the exit code.
+func TestValidateDateWrittenForm(t *testing.T) {
+	path := writeTemp(t, "dates.ged", `0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Test /Person/
+1 BIRT
+2 DATE 07 Jun 1882
+1 DEAT
+2 DATE abt 1923
+1 BURI
+2 DATE 12 Foo 1923
+0 TRLR
+`)
+	code, got := dateFormFindings(t, path)
+	// Line 11's date is not a date, a warning: the file has no error.
+	if code != ExitOK {
+		t.Errorf("exit = %d, want %d: these findings are not errors", code, ExitOK)
+	}
+	want := []struct {
+		severity, code string
+		line           int
+	}{
+		{"warning", validator.CodeDateCase, 7},
+		{"info", validator.CodeDateLeadingZero, 7},
+		{"warning", validator.CodeDateCase, 9},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("findings = %+v, want %d", got, len(want))
+	}
+	values := map[int]string{7: `"07 Jun 1882"`, 9: `"abt 1923"`}
+	for i, w := range want {
+		f := got[i]
+		if f.Source != sourceValidate || f.Severity != w.severity || f.Code != w.code || f.Line != w.line || f.XRef != "@I1@" {
+			t.Errorf("finding %d = %+v, want %s %s on @I1@ line %d", i, f, w.severity, w.code, w.line)
+		}
+		if !strings.Contains(f.Message, values[w.line]) {
+			t.Errorf("finding %d message %q does not quote %s", i, f.Message, values[w.line])
+		}
+	}
+
+	// The text report shows the same, with the xref and line first.
+	_, stdout, _ := run(t, "validate", path)
+	for _, line := range []string{
+		"  @I1@ line 7\tDATE_CASE\t",
+		"  @I1@ line 9\tDATE_CASE\t",
+	} {
+		if !strings.Contains(stdout, line) {
+			t.Errorf("stdout lacks %q:\n%s", line, stdout)
+		}
+	}
+}
+
+// TestValidateDateTitleCaseExitCode checks that a 7.0 file whose only
+// findings are title-case months exits 0, as the help says.
+func TestValidateDateTitleCaseExitCode(t *testing.T) {
+	path := writeTemp(t, "dates.ged", dateFixture("7.0", "7 Jun 1882", "1 Feb 1923", "Mar 1923"))
+	code, report, _, stderr := validateJSON(t, "--min-severity", "info", path)
+	if code != ExitOK || stderr != "" {
+		t.Errorf("exit = %d, stderr = %q, want %d and none", code, stderr, ExitOK)
+	}
+	for _, f := range report.Findings {
+		if f.Code != validator.CodeDateCase {
+			t.Errorf("unexpected finding %+v", f)
+		}
+	}
+	if report.Counts.Warning != 3 {
+		t.Errorf("counts = %+v, want 3 warnings", report.Counts)
+	}
+}
+
+// TestValidateDateWrittenFormClean checks that dates in their written form,
+// and 5.5.1 dates in any case or with leading zeros, draw no such finding.
+func TestValidateDateWrittenFormClean(t *testing.T) {
+	for _, tc := range []struct{ name, content string }{
+		{"7.0 written form", dateFixture("7.0", "7 JUN 1882", "ABT 1923", "FROM 1900 TO 1910")},
+		{"5.5.1", dateFixture("5.5.1", "07 Jun 1882", "abt 1923", "from 1900 to 1910")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, got := dateFormFindings(t, writeTemp(t, "dates.ged", tc.content)); len(got) != 0 {
+				t.Errorf("findings = %+v, want none", got)
+			}
+		})
+	}
+}
+
+func TestValidateDateWrittenFormHelp(t *testing.T) {
+	_, stdout, _ := run(t, "validate", "--help")
+	for _, want := range []string{
+		"DATE_CASE          warning",
+		"DATE_LEADING_ZERO  info",
+		"a 7.0 file whose only findings are these exits 0",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("help lacks %q", want)
+		}
+	}
+}
