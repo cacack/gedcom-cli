@@ -195,7 +195,8 @@ func TestWalkErrors(t *testing.T) {
 // pedigree is a synthetic file where John (@I1@) is a birth child of Richard
 // and Mary (@F1@, PEDI BIRTH) and a stepchild of Peter and Mary (@F2@, PEDI
 // OTHER). Peter, ten years old at John's birth, has a father Otto and a son
-// Paul by another wife; Richard has a son Hal by another wife.
+// Paul by another wife (no PEDI); Richard has a son Hal by another wife; John
+// has a daughter Kim.
 const pedigree = "testdata/pedigree.ged"
 
 // TestAncestorsBirthLinks checks that ancestors follows birth links only, so
@@ -240,6 +241,72 @@ func TestAncestorsBirthLinks(t *testing.T) {
 
 	_, help, _ := run(t, "ancestors", "--help")
 	for _, want := range []string{"Only birth links are followed", "--all-links"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help does not say %q:\n%s", want, help)
+		}
+	}
+}
+
+// TestDescendantsBirthLinks checks that descendants follows birth links only,
+// so a stepchild and everyone reached only through him are left out, unless
+// --all-links is given; that a PEDI BIRTH or un-PEDI'd child is listed either
+// way; and that the help says so.
+func TestDescendantsBirthLinks(t *testing.T) {
+	const (
+		john = "1\t@I1@\tJohn /Example/\t1950\t\ttrue\n"
+		paul = "1\t@I7@\tPaul /Placeholder/\t\t\ttrue\n"
+		kim  = "2\t@I10@\tKim /Example/\t\t\ttrue\n"
+	)
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"stepchild left out by default", []string{"descendants", pedigree, "@I4@"}, paul},
+		{"stepchild with all links", []string{"descendants", "--all-links", pedigree, "@I4@"}, john + paul + kim},
+		{"birth child by default", []string{"descendants", pedigree, "@I3@"}, john + kim},
+		{"birth child with all links", []string{"descendants", "--all-links", pedigree, "@I3@"}, john + kim},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := run(t, append(tt.args, "--reference-year", referenceYear)...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			if stdout != tt.want {
+				t.Errorf("stdout =\n%s\nwant\n%s", stdout, tt.want)
+			}
+		})
+	}
+
+	for _, tt := range []struct {
+		flags []string
+		want  []string
+	}{
+		{nil, []string{"@I7@"}},
+		{[]string{"--all-links"}, []string{"@I1@", "@I7@", "@I10@"}},
+	} {
+		args := append([]string{"descendants", "--format", "json", "--reference-year", referenceYear}, tt.flags...)
+		code, stdout, stderr := run(t, append(args, pedigree, "@I4@")...)
+		if code != ExitOK || stderr != "" {
+			t.Fatalf("json %v: exit = %d, stderr = %q", tt.flags, code, stderr)
+		}
+		var got []map[string]any
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+		}
+		var xrefs []string
+		for _, r := range got {
+			xref, _ := r["xref"].(string)
+			xrefs = append(xrefs, xref)
+		}
+		if !reflect.DeepEqual(xrefs, tt.want) {
+			t.Errorf("json %v xrefs = %v, want %v", tt.flags, xrefs, tt.want)
+		}
+	}
+
+	_, help, _ := run(t, "descendants", "--help")
+	for _, want := range []string{"Only birth links are followed", "such as a stepchild", "--all-links"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help does not say %q:\n%s", want, help)
 		}

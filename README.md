@@ -287,15 +287,17 @@ Walk one person's line by generation (1 is parents or children, 2
 grandparents or grandchildren), one row per relative in `list indi`'s fields
 with the generation first. These and [`relatives`](#relatives) follow a
 family link only when both sides record it: a `FAMS` or `FAMC` on the person,
-and a `HUSB`, `WIFE` or `CHIL` naming them on the family. `ancestors` follows
-birth links only (`PEDI BIRTH` or no `PEDI`), so a step-parent, adoptive or
-foster parent and their ancestors are left out; `--all-links` follows every
-parent family.
+and a `HUSB`, `WIFE` or `CHIL` naming them on the family. Both follow birth
+links only (`PEDI BIRTH` or no `PEDI`): `ancestors` leaves out a step-parent,
+adoptive or foster parent and their ancestors, and `descendants` leaves out a
+stepchild, adoptive or foster child and everyone reached only through them.
+`--all-links` follows every link, whatever its `PEDI`.
 
 ```sh
 gedcom ancestors family.ged @I1@
 gedcom descendants --generations 2 family.ged I1
 gedcom ancestors --all-links family.ged @I1@
+gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
 ```
 

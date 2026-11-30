@@ -12,6 +12,7 @@
 1 FAMC @F2@
 2 PEDI OTHER
 3 PHRASE Stepchild
+1 FAMS @F6@
 0 @I2@ INDI
 1 NAME Richard /Example/
 1 SEX M
@@ -73,4 +74,11 @@
 1 HUSB @I2@
 1 WIFE @I8@
 1 CHIL @I9@
+0 @I10@ INDI
+1 NAME Kim /Example/
+1 SEX F
+1 FAMC @F6@
+0 @F6@ FAM
+1 HUSB @I1@
+1 CHIL @I10@
 0 TRLR
