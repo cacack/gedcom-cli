@@ -59,7 +59,7 @@ func TestRelativesJSON(t *testing.T) {
 	if len(got.Relatives) != len(lines) {
 		t.Fatalf("%d relatives, want %d:\n%s", len(got.Relatives), len(lines), stdout)
 	}
-	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree", "own_pedigree"}
+	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree", "via_pedigree"}
 	for n, line := range lines {
 		want := map[string]any{}
 		for k, field := range strings.Split(line, "\t") {
@@ -291,7 +291,7 @@ func TestRelativesFromDuplicates(t *testing.T) {
 }
 
 // TestRelativesStepHalfSibling checks that a half-sibling reached only through
-// a step-parent (PEDI OTHER) is marked with that PEDI in own_pedigree, and a
+// a step-parent (PEDI OTHER) is marked with that PEDI in via_pedigree, and a
 // half-sibling by birth is not, in text and JSON.
 func TestRelativesStepHalfSibling(t *testing.T) {
 	code, stdout, stderr := run(t, "relatives", pedigree, "@I1@")
@@ -319,10 +319,10 @@ func TestRelativesStepHalfSibling(t *testing.T) {
 	marks := map[string]string{}
 	for _, r := range got.Relatives {
 		if r.Relationship == relHalfSibling {
-			marks[r.XRef] = r.OwnPedigree
+			marks[r.XRef] = r.ViaPedigree
 		}
 	}
 	if want := map[string]string{"@I9@": "", "@I7@": "OTHER"}; !reflect.DeepEqual(marks, want) {
-		t.Errorf("half-sibling own_pedigree = %v, want %v", marks, want)
+		t.Errorf("half-sibling via_pedigree = %v, want %v", marks, want)
 	}
 }
