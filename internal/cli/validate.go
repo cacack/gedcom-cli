@@ -78,6 +78,23 @@ SEX on an individual (CARDINALITY_EXCEEDED), a required one that is missing,
 and values outside an enumeration or datatype. Its findings are errors,
 except a structure 7.0 deprecates (DEPRECATED_STRUCTURE), a warning.
 
+In a 7.0 file, a DATE that is a date but is not written as the specification
+writes it is reported, quoting the value as written and its written form:
+
+  DATE_CASE          warning: a month, keyword, calendar or epoch not in
+                     capitals, such as "7 Jun 1882" or "abt 1923" (7.0.18
+                     sections 1.1, 1.3 and 2.4: a grammar rule)
+  DATE_LEADING_ZERO  info: a day or year with a leading zero, such as
+                     "07 JUN 1882" (section 2.2: leading zeros "should be
+                     omitted")
+
+Neither is an error, so a 7.0 file whose only findings are these exits 0.
+A DATE that must be an exact date (under CHAN, CREA or HEAD) and is not in
+capitals is also an INVALID_PAYLOAD error, which does set the exit code.
+'gedcom rewrite-dates' writes such dates in their written form. A 5.5 or
+5.5.1 file is not checked: 5.5.1 reads its dates in either case and permits
+leading zeros. docs/spec-references.md quotes the passages.
+
 Findings are the library's, as reported. The decoder and the validator both
 report a duplicated xref, so DUPLICATE_XREF appears once per source. A family
 link only one record claims (a FAMS, FAMC, HUSB, WIFE or CHIL the other

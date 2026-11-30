@@ -144,8 +144,30 @@ gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs famil
 A record nothing points at lists nothing and exits `0`; an xref the file does
 not define exits `1`. `-` reads xrefs from stdin as for `get`. With
 `--format json` each pointer has the keys `delete` reports: `from`, `path`,
-`to`. The output is xrefs and tag paths only, so `--redact-living` does not
-change it.
+`to`. The output is xrefs and tag paths only, so without `--media`,
+`--redact-living` does not change it.
+
+`--media` takes source xrefs and lists the media links under their citations
+instead: one line per `OBJE` pointer under a `SOUR` line citing the source,
+with the record holding the citation, the tag path to the `OBJE`, the source,
+the media record and the citation's `PAGE` (empty when it has none), `-` standing
+for the header or a record with no xref (in JSON, a `from` of `""`). Which
+media hang on citations of this source, on which record and structure:
+
+```sh
+gedcom refs --media family.ged @S1@
+```
+
+```text
+@I1@	INDI.DEAT.SOUR.OBJE	@S1@	@O1@	p. 4
+@I1@	INDI.SOUR.OBJE	@S1@	@O2@	
+```
+
+A source cited with no `OBJE` under its citations lists nothing; an inline
+media link is not listed; an xref that is not a source exits `1`. With
+`--format json` each link has the keys `from`, `path`, `source`, `media`,
+`page`. With `--redact-living`, the `PAGE` of a citation a living person or
+their family holds reads `Living`.
 
 ### list
 
@@ -329,6 +351,17 @@ more often than allowed under their parent (a second `SEX` on an individual is
 `CARDINALITY_EXCEEDED`), required ones missing, and values outside an
 enumeration or datatype. Its findings are errors, except a structure 7.0
 deprecates (`DEPRECATED_STRUCTURE`), a warning.
+
+In a 7.0 file, a `DATE` that is a date but is not written as the specification
+writes it is reported with the value as written and its written form: a month
+or keyword not in capitals (`7 Jun 1882`, `abt 1923`) is a `DATE_CASE`
+warning, and a day or year with a leading zero (`07 JUN 1882`) a
+`DATE_LEADING_ZERO` info. Neither changes the exit code, but a date that must
+be an exact date (under `CHAN`, `CREA` or `HEAD`) and is not in capitals is
+also an `INVALID_PAYLOAD` error, which does. [`rewrite-dates`](#rewrite-dates)
+fixes both. 5.x files are not checked; the
+specification's wording is quoted in
+[docs/spec-references.md](docs/spec-references.md#date-values-letter-case-and-leading-zeros).
 
 A family link only one record claims, such as a `FAMS` to a family that does
 not name the person as `HUSB` or `WIFE`, is an `UNRECIPROCATED_<tag>` warning,
