@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `fold-publ`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -66,6 +66,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
 | [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
+| [`fold-publ`](#fold-publ) | Fold a source's `PUBL` `DATE` and `PLAC` into the `PUBL` text, writing a new file |
 | [`add-event`](#add-event) | Add dated, cited events to records from a table, writing a new file |
 | [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
@@ -855,6 +856,32 @@ which values are building names is the table's to say. The output is
 validated before it is written, as `retag` does, and a table with no rows
 writes the file byte-identical.
 
+### fold-publ
+
+Folds the `DATE` and `PLAC` that vendor exports, such as Ancestry's, write
+under a source's `PUBL` into the `PUBL` text, where GEDCOM 5.5.1 and 7.0 can
+hold them; `validate` reports them as not permitted under `PUBL`. The value
+is written in citation order, `<place>: <publisher>, <date>`, leaving out a
+part that is missing, and the `DATE` and `PLAC` lines are removed.
+`--records` or `--records-from` limits it to the source records named, as
+`remove` does:
+
+```sh
+gedcom fold-publ family.ged -o out.ged
+```
+
+```text
+wrote out.ged: 2 PUBL folded
+  folded	@S1@	Example Publishing, Inc	Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010
+  folded	@S2@	Example Press	Example Press, 1901
+```
+
+A `PUBL` with two `DATE` or two `PLAC` lines, or a `DATE` or `PLAC` with
+lines under it other than its continuation lines, such as a `MAP`, is
+reported with its record and line, and nothing is written. The output is
+validated before it is written, as `retag` does, and a file with no `PUBL`
+to fold is written byte-identical.
+
 ### add-event
 
 Adds an event, with its `DATE` and source citations, to each record a table
@@ -1232,7 +1259,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `add-event`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `fold-publ`, `add-event`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header

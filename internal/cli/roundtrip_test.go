@@ -99,6 +99,10 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 	"retag": func(_ *testing.T, in, out string) []string {
 		return []string{"retag", in, "INDI._NONE", "EVEN", "-o", out}
 	},
+	// The fixtures have no DATE or PLAC under a PUBL to fold.
+	"fold-publ": func(_ *testing.T, in, out string) []string {
+		return []string{"fold-publ", in, "-o", out}
+	},
 	// A path no line is at requests no change.
 	"remove": func(_ *testing.T, in, out string) []string {
 		return []string{"remove", in, "INDI._NONE", "-o", out}
