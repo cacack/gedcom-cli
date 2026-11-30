@@ -12,6 +12,8 @@
 1 NAME Bert /Example/
 1 BIRT
 2 DATE 1801
+2 SOUR @S1@
+3 OBJE @O2@
 2 OBJE @O2@
 0 @S1@ SOUR
 1 TITL Example parish register

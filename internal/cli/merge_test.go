@@ -678,6 +678,7 @@ func TestMergeMedia(t *testing.T) {
 	want := "moved\tNOTE\t1 NOTE Scanned from the family album\n" +
 		"folded\tFILE\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\n" +
 		"dropped\tTITL\t2 TITL Ada, 1820\t2 TITL Portrait\n" +
+		"repointed\t@I2@\tINDI.BIRT.SOUR.OBJE\n" +
 		"repointed\t@I2@\tINDI.BIRT.OBJE\n" +
 		"collapsed\t@I1@\tINDI.OBJE\n"
 	if stdout != want {
@@ -694,7 +695,7 @@ func TestMergeMedia(t *testing.T) {
 	code, stdout, _ := run(t, "get", out, "@I1@", "@I2@", "@O1@")
 	for _, want := range []string{
 		"0 @I1@ INDI\n1 NAME Ada /Example/\n1 OBJE @O1@\n2 TITL Portrait\n0 @I2@",
-		"2 DATE 1801\n2 OBJE @O1@\n",
+		"2 DATE 1801\n2 SOUR @S1@\n3 OBJE @O1@\n2 OBJE @O1@\n",
 		"0 @O1@ OBJE\n1 RESN PRIVACY\n1 FILE photos/ada.jpg\n2 FORM image/jpeg\n2 TITL Ada Example, about 1820\n1 NOTE Scanned from the family album\n",
 	} {
 		if code != ExitOK || !strings.Contains(stdout, want) {

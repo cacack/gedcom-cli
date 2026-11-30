@@ -1103,6 +1103,7 @@ gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
 moved	NOTE	1 NOTE Scanned from the family album
 folded	FILE	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820
 dropped	TITL	2 TITL Ada, 1820	2 TITL Portrait
+repointed	@I2@	INDI.BIRT.SOUR.OBJE
 repointed	@I2@	INDI.BIRT.OBJE
 collapsed	@I1@	INDI.OBJE
 ```
