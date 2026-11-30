@@ -1,0 +1,35 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+0 @I1@ INDI
+1 NAME John /Example/
+2 SOUR @S1@
+3 PAGE p. 4
+1 SEX M
+2 SOUR @S1@
+3 PAGE p. 4
+2 SOUR @S2@
+0 @I2@ INDI
+1 NAME Mary /Example/
+1 SEX F
+2 SOUR @S1@
+3 PAGE p. 9
+3 DATA
+4 DATE 1 JAN 1900
+3 NOTE Read at the archive
+3 _APID 1,7602::1
+1 SOUR @S1@
+2 PAGE p. 2
+1 BIRT
+2 DATE 1900
+0 @I3@ INDI
+1 NAME Ann /Example/
+1 SOUR @S2@
+1 SEX F
+2 SOUR @S2@
+0 @S1@ SOUR
+1 TITL Parish register
+0 @S2@ SOUR
+1 TITL Census
+0 TRLR

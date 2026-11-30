@@ -111,6 +111,10 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 	"remove": func(_ *testing.T, in, out string) []string {
 		return []string{"remove", in, "INDI._NONE", "-o", out}
 	},
+	// A path no line is at requests no change.
+	"hoist": func(_ *testing.T, in, out string) []string {
+		return []string{"hoist", in, "INDI.SEX._NONE", "-o", out}
+	},
 	// A file with no repeated events has nothing to fold.
 	"repeated-events": func(_ *testing.T, in, out string) []string {
 		return []string{"repeated-events", "--fold", in, "-o", out}

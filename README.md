@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `fold-publ`, `keep-latest-chan`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `hoist`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `fold-publ`, `keep-latest-chan`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -65,6 +65,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`name`](#name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
 | [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
+| [`hoist`](#hoist) | Move every line at one tag path up to its record, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
 | [`fold-publ`](#fold-publ) | Fold a source's `PUBL` `DATE` and `PLAC` into the `PUBL` text, writing a new file |
 | [`keep-latest-chan`](#keep-latest-chan) | Keep each record's latest `CHAN` and remove the repeated ones, writing a new file |
@@ -824,6 +825,34 @@ an error. The command decides nothing: the output is validated before it is
 written, as `retag` does, and a removal that adds a finding the input did not
 have, such as a media record left with no `FILE`, writes nothing and exits
 `1`. A path no line is at writes the file byte-identical.
+
+### hoist
+
+Moves every line at one tag path up to its record, with every line under
+it: the bulk edit for a structure written under a line that takes none, such
+as a citation of a person's sex from a vendor export, which `validate`
+reports as not permitted under `SEX` in GEDCOM 7.0. Each line keeps its tag
+and value and goes after the record's last line at level 1, its
+substructures each up by as many levels: `INDI.SEX.SOUR` becomes
+`INDI.SOUR`. A moved structure equal to one already at the record, with the
+same lines under it, is dropped rather than repeated. `--records` or
+`--records-from` limits it to the records named, as `remove` does:
+
+```sh
+gedcom hoist family.ged INDI.SEX.SOUR -o out.ged
+```
+
+```text
+wrote out.ged: 3 lines INDI.SEX.SOUR moved to the record, 1 dropped as repeats, 3 records changed
+  @I1@	2 moved	0 dropped
+  @I2@	1 moved	0 dropped
+  @I3@	0 moved	1 dropped
+```
+
+The command decides nothing: the output is validated before it is written,
+as `retag` does, and a move that adds a finding the input did not have, such
+as a `DATE` moved to an `INDI`, writes nothing and exits `1`. A path no line
+is at writes the file byte-identical.
 
 ### move-value
 
