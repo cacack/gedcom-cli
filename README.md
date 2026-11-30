@@ -147,6 +147,27 @@ not define exits `1`. `-` reads xrefs from stdin as for `get`. With
 `to`. The output is xrefs and tag paths only, so `--redact-living` does not
 change it.
 
+`--media` takes source xrefs and lists the media links under their citations
+instead: one line per `OBJE` pointer under a `SOUR` line citing the source,
+with the record holding the citation, the tag path to the `OBJE`, the source,
+the media record and the citation's `PAGE` (empty when it has none). Which
+media hang on citations of this source, on which record and structure:
+
+```sh
+gedcom refs --media family.ged @S1@
+```
+
+```text
+@I1@	INDI.DEAT.SOUR.OBJE	@S1@	@O1@	p. 4
+@I1@	INDI.SOUR.OBJE	@S1@	@O2@	
+```
+
+A source cited with no `OBJE` under its citations lists nothing; an inline
+media link is not listed; an xref that is not a source exits `1`. With
+`--format json` each link has the keys `from`, `path`, `source`, `media`,
+`page`. With `--redact-living`, the `PAGE` of a citation a living person or
+their family holds reads `Living`.
+
 ### list
 
 Prints one line per record of a type (`indi`, `fam`, `sour`, `repo`, `obje`,

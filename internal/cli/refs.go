@@ -12,7 +12,7 @@ import (
 )
 
 func newRefsCmd() *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use:   "refs <file> <xref|->...",
 		Short: "List the pointers to records by xref: who uses this source, media record or person",
 		Long: `List every pointer to the records given by xref, one per line: the record
@@ -33,11 +33,24 @@ listed.
 
 --format json prints an array of objects with the keys 'gedcom delete' uses:
 from, path and to. --redact-living does not change the output: it is xrefs
-and tag paths only.`,
+and tag paths only.
+
+--media takes source xrefs and lists, instead, the media links under their
+citations: one line per OBJE pointer under a SOUR line citing the source,
+with the record holding the citation, the tag path to the OBJE line, the
+source, the media record and the citation's PAGE (empty when it has none),
+tab-separated. The PAGE is its first, with CONT and CONC folded in, as written
+in the file ("@@" stays escaped). An OBJE that is no pointer (an inline media
+link, or 7.0's @VOID@) is not listed; a source cited with no OBJE under its
+citations lists nothing. An xref that is not a source is an error. --format
+json gives the keys from, path, source, media and page. With --redact-living,
+the PAGE of a citation a living person or their family holds reads
+Living.`,
 		Example: `  gedcom refs family.ged @O1@
   gedcom refs family.ged S1 R1
   gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs family.ged -
-  gedcom refs --format json family.ged @S1@ | jq -r '.[].from'`,
+  gedcom refs --format json family.ged @S1@ | jq -r '.[].from'
+  gedcom refs --media family.ged @S1@`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -48,11 +61,29 @@ and tag paths only.`,
 			if err != nil {
 				return err
 			}
+			media, err := cmd.Flags().GetBool("media")
+			if err != nil {
+				return err
+			}
 			// Decoded unredacted, like delete: the output is xrefs and tag
 			// paths, which redaction would only cut short.
 			doc, err := decodeFile(args[0])
 			if err != nil {
 				return err
+			}
+			if media {
+				opts, err := readLivingOptions(cmd)
+				if err != nil {
+					return err
+				}
+				links, err := findCitationMedia(doc, args[0], xrefs, opts)
+				if err != nil {
+					return err
+				}
+				if format == formatJSON {
+					return writeJSON(cmd.OutOrStdout(), links)
+				}
+				return writeCitationMediaText(cmd.OutOrStdout(), links)
 			}
 			pointers, err := findPointers(doc, args[0], xrefs)
 			if err != nil {
@@ -64,6 +95,91 @@ and tag paths only.`,
 			return writeRefsText(cmd.OutOrStdout(), pointers)
 		},
 	}
+	cmd.Flags().Bool("media", false, "for source xrefs, list the media links under their citations, with each citation's PAGE")
+	return cmd
+}
+
+// citationMedia is one media link under a citation of a source.
+type citationMedia struct {
+	// From is the record holding the citation, or "" for the header.
+	From string `json:"from"`
+	// Path is the tag path to the OBJE line, such as INDI.DEAT.SOUR.OBJE.
+	Path   string `json:"path"`
+	Source string `json:"source"`
+	Media  string `json:"media"`
+	// Page is the citation's PAGE, "" when it has none.
+	Page string `json:"page"`
+}
+
+// findCitationMedia is every media link under a citation of the sources named
+// by xrefs in doc, read from the file at in, by source in the order given,
+// each once, then in file order. With --redact-living, the PAGE of a citation
+// a hidden record holds is replaced.
+func findCitationMedia(doc *gedcom.Document, in string, xrefs []string, opts livingOptions) ([]citationMedia, error) {
+	records, err := findRecords(doc, xrefs)
+	if err != nil {
+		return nil, err
+	}
+	for _, record := range records {
+		if record.Type != gedcom.RecordTypeSource {
+			return nil, fmt.Errorf("--media takes source records: %s is %s", record.XRef, record.Type)
+		}
+		// The library indexes one record per xref; another with the same
+		// xref would make the source ambiguous.
+		if n := countXRef(doc, record.XRef); n > 1 {
+			return nil, fmt.Errorf("%s defines %s more than once", inputName(in), record.XRef)
+		}
+	}
+	var hidden map[*gedcom.Record]bool
+	if opts.redact {
+		hidden = hiddenRecords(doc, presumedLiving(doc, opts.cfg))
+	}
+	links := []citationMedia{}
+	seen := make(map[string]bool, len(records))
+	for _, record := range records {
+		source := record.XRef
+		if seen[source] {
+			continue
+		}
+		seen[source] = true
+		for _, citation := range doc.Citations(source) {
+			page := citation.Page
+			if holder := doc.GetRecord(citation.XRef); holder != nil && hidden[holder] {
+				page = redactedValue
+			}
+			path := strings.Join(append(slices.Clone(citation.Path), "OBJE"), ".")
+			for _, media := range citation.MediaXRefs {
+				links = append(links, citationMedia{From: citation.XRef, Path: path, Source: source, Media: media, Page: page})
+			}
+		}
+	}
+	return links, nil
+}
+
+// countXRef is how many of doc's records carry xref.
+func countXRef(doc *gedcom.Document, xref string) int {
+	n := 0
+	for _, record := range doc.Records {
+		if record.XRef == xref {
+			n++
+		}
+	}
+	return n
+}
+
+// writeCitationMediaText writes one media link per line: holder ("-" for the
+// header), tag path, source, media record and PAGE, tab-separated.
+func writeCitationMediaText(w io.Writer, links []citationMedia) error {
+	var b strings.Builder
+	for _, l := range links {
+		from := l.From
+		if from == "" {
+			from = "-"
+		}
+		fmt.Fprintln(&b, strings.Join([]string{oneLine(from), oneLine(l.Path), oneLine(l.Source), oneLine(l.Media), oneLine(l.Page)}, "\t"))
+	}
+	_, err := io.WriteString(w, b.String())
+	return err
 }
 
 // findPointers is every pointer to the records named by xrefs in doc, read
