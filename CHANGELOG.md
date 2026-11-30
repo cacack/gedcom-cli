@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.11.0](https://github.com/cacack/gedcom-cli/compare/v0.10.0...v0.11.0) (2026-11-30)
+
+
+### Features
+
+* add rewrite-dates, which writes DATE values in the GEDCOM 7.0 form ([5106e48](https://github.com/cacack/gedcom-cli/commit/5106e489b3d91988bf7d3f6813bc28d1de7bac28))
+* **add-event:** add dated, cited events to records from a table ([ed95c25](https://github.com/cacack/gedcom-cli/commit/ed95c25424d66eb7824d40d72aa06f34b0195531))
+* **descendants:** follow birth links only by default, with --all-links ([e8afa13](https://github.com/cacack/gedcom-cli/commit/e8afa134586cf44236eeadb7133bb14e468725ac))
+* **list:** add --living-reason to name the rule and event that decide living ([ccddd3e](https://github.com/cacack/gedcom-cli/commit/ccddd3e6370d872cf4564cb7a1a7dbfe56c2b897))
+* **media:** link a media file from a citation inside a record ([3e2d1e3](https://github.com/cacack/gedcom-cli/commit/3e2d1e3685517ffae9b0f315e7159db22038f3cc))
+* **media:** report a CROP that lies outside its image ([af3a54b](https://github.com/cacack/gedcom-cli/commit/af3a54b2db996b4c6d8413c7f59a66f0e8157aea))
+* **media:** set the title of an existing OBJE record ([5210c5e](https://github.com/cacack/gedcom-cli/commit/5210c5ec0a13769277ab084794fc2ff9e0d38dd0))
+* **merge-media:** fold one multimedia record into another ([4224a23](https://github.com/cacack/gedcom-cli/commit/4224a23950a42ec0016107b3551a7051e4ee7418))
+* **refs:** list the media links under a source's citations with --media ([f150984](https://github.com/cacack/gedcom-cli/commit/f150984c20570e638dc76fee3a620c4d5cbc94fa))
+* **remove:** delete every structure at one tag path ([17dc270](https://github.com/cacack/gedcom-cli/commit/17dc2706a1a47cea2a3963deab0303e07bf9c89e))
+
+
+### Bug Fixes
+
+* **add-event:** always report a refused event's existing line in JSON ([756edad](https://github.com/cacack/gedcom-cli/commit/756edadf515dbba8cf06f0ac4033f6ab21a7ce3a))
+* **deps:** update gedcom-go to v3.19.0 ([dd10dea](https://github.com/cacack/gedcom-cli/commit/dd10deaa95c4eb38a296cbfa014ea1e6460c8842))
+* follow birth links only in ancestors and mark step half-siblings ([aadb5ad](https://github.com/cacack/gedcom-cli/commit/aadb5ad7570037beef61f6d40ea3c1772388bd95))
+* **media:** keep media title to the named FILE of a multi-file record ([10983a3](https://github.com/cacack/gedcom-cli/commit/10983a334c70c4d729edc6cddf5995f1d9705eca))
+* **media:** refuse an --in path whose tags are not GEDCOM tags ([a9b8f30](https://github.com/cacack/gedcom-cli/commit/a9b8f30dcda605083f8c5a2d91379172a80142f9))
+* **merge-media:** redact dropped link lines of a living person's collapsed link ([4c59f3d](https://github.com/cacack/gedcom-cli/commit/4c59f3db93f724fc59d73224fdc6fdb31eb5eca9))
+* **refs:** redact a --media PAGE by the record the citation sits in ([d8c1ddc](https://github.com/cacack/gedcom-cli/commit/d8c1ddcfcd4217d8694bb8225758a0e90fd65bb1))
+* **remove:** reject a --records-from file that lists no xrefs ([5e79ecc](https://github.com/cacack/gedcom-cli/commit/5e79eccb878b3457bdcae4b18363be6dd92c64c3))
+* **validate:** run the library's grammar check ([220bee3](https://github.com/cacack/gedcom-cli/commit/220bee3e65edaf54d24668eeecc03a81e75b648d))
+
 ## [0.10.0](https://github.com/cacack/gedcom-cli/compare/v0.9.0...v0.10.0) (2026-11-29)
 
 
