@@ -103,6 +103,10 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 	"fold-publ": func(_ *testing.T, in, out string) []string {
 		return []string{"fold-publ", in, "-o", out}
 	},
+	// The fixtures have no record with two CHAN lines.
+	"keep-latest-chan": func(_ *testing.T, in, out string) []string {
+		return []string{"keep-latest-chan", in, "-o", out}
+	},
 	// A path no line is at requests no change.
 	"remove": func(_ *testing.T, in, out string) []string {
 		return []string{"remove", in, "INDI._NONE", "-o", out}
