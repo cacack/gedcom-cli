@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -149,7 +150,7 @@ func TestKeepLatestChanJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(report.Records) != 2 || report.Records[0] != "@I1@" || len(report.Changed) != 1 || len(report.Skipped) != 1 {
+	if !slices.Equal(report.Records, []string{"@I1@", "@S1@"}) || len(report.Changed) != 1 || len(report.Skipped) != 1 {
 		t.Fatalf("report = %+v", report)
 	}
 	c := report.Changed[0]
@@ -164,6 +165,35 @@ func TestKeepLatestChanJSON(t *testing.T) {
 	_, stdout, _ = run(t, "keep-latest-chan", "--format", "json", keepLatestChanGED, "-o", out)
 	if !strings.Contains(stdout, `"records": []`) {
 		t.Errorf("stdout = %s", stdout)
+	}
+}
+
+// TestKeepLatestChanNotes checks that a removed CHAN's NOTE and 7.0 SNOTE
+// are reported, a pointer by its xref, and the kept CHAN's NOTE is not.
+func TestKeepLatestChanNotes(t *testing.T) {
+	input := "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @N1@ SNOTE Shared\n0 @I1@ INDI\n" +
+		"1 CHAN\n2 DATE 1 JAN 2000\n2 SNOTE @N1@\n2 NOTE Merged\n" +
+		"1 CHAN\n2 DATE 2 JAN 2000\n2 NOTE Current\n0 TRLR\n"
+	in := writeTemp(t, "in.ged", input)
+	code, got, stdout, stderr := runKeepLatestChan(t, in)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := replaceOnce(t, input, "1 CHAN\n2 DATE 1 JAN 2000\n2 SNOTE @N1@\n2 NOTE Merged\n", ""); got != want {
+		t.Errorf("output:\n%s\nwant:\n%s", got, want)
+	}
+	if want := "  note\t@I1@\tline 6\t@N1@\n  note\t@I1@\tline 6\tMerged\n"; !strings.Contains(stdout, want) || strings.Contains(stdout, "Current") {
+		t.Errorf("stdout = %q, want it to hold %q and not the kept note", stdout, want)
+	}
+	out := filepath.Join(t.TempDir(), "out.ged")
+	_, stdout, _ = run(t, "keep-latest-chan", "--format", "json", in, "-o", out)
+	var report keepLatestChanReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(report.Changed) != 1 || report.Changed[0].Kept.Notes != nil ||
+		!slices.Equal(report.Changed[0].Removed[0].Notes, []string{"@N1@", "Merged"}) {
+		t.Errorf("changed = %+v", report.Changed)
 	}
 }
 

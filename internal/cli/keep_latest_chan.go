@@ -34,8 +34,8 @@ type chanChange struct {
 }
 
 // chanLine is one CHAN: its input line, its DATE and TIME as written, and,
-// for one removed, the NOTE values under it, which may say what the kept one
-// does not.
+// for one removed, the NOTE and SNOTE values under it, which may say what the
+// kept one does not.
 type chanLine struct {
 	Line  int      `json:"line"`
 	Date  string   `json:"date"`
@@ -107,8 +107,9 @@ The report starts with a summary line, then lists, tab-separated:
   removed  xref, line, date and time
                           a CHAN removed from that record
   note     xref, line, note
-                          a NOTE of the CHAN removed at line, which may say
-                          what the kept one does not
+                          a NOTE or SNOTE of the CHAN removed at line, its
+                          text or pointer, which may say what the kept one
+                          does not
   skipped  xref, lines, reason
                           a record left as read
 
@@ -201,7 +202,9 @@ func keepLatestChan(doc *gedcom.Document, xrefs []string, opts livingOptions) (*
 		if skip == nil {
 			var latest *chanStamp
 			if latest, skip = latestChan(stamps); latest != nil {
-				change := chanChange{XRef: record.XRef, Kept: latest.line, Removed: []chanLine{}}
+				kept := latest.line
+				kept.Notes = nil // only a removed CHAN's notes are reported
+				change := chanChange{XRef: record.XRef, Kept: kept, Removed: []chanLine{}}
 				for _, s := range stamps {
 					if s == latest {
 						continue
@@ -242,7 +245,7 @@ func readChanStamps(record *gedcom.Record, chans []*gedcom.Tag) ([]*chanStamp, *
 			}
 		}
 		for _, note := range record.Subtree(c)[1:] {
-			if note != nil && note.Level == c.Level+1 && note.Tag == "NOTE" {
+			if note != nil && note.Level == c.Level+1 && (note.Tag == "NOTE" || note.Tag == "SNOTE") {
 				s.line.Notes = append(s.line.Notes, record.FullValue(note))
 			}
 		}

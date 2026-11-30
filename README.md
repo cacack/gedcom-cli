@@ -890,8 +890,8 @@ lines under them. A record holds one `CHAN` in GEDCOM 5.5.1 and 7.0, but
 merged files and vendor exports can hold several, which `validate` reports
 as `CARDINALITY_EXCEEDED`; only the latest says when the record last
 changed. The latest is decided by `DATE`, then `TIME`, in every record type.
-A removed `CHAN`'s `NOTE` lines are reported, since they may say what the
-kept one does not. `--records` or `--records-from` limits it to the records
+A removed `CHAN`'s `NOTE` and `SNOTE` lines are reported, a pointer by its
+xref, since they may say what the kept one does not. `--records` or `--records-from` limits it to the records
 named, as `remove` does:
 
 ```sh
