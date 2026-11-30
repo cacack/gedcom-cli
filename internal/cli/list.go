@@ -28,13 +28,15 @@ const withSeparator = " | "
 
 // listOptions are list's flags beyond --format: limit for every type, vendor
 // for tags, path, the --tag of values split at its dots, repeated for names,
-// and with, the --with paths of the record types, as given.
+// livingReason for indi, and with, the --with paths of the record types, as
+// given.
 type listOptions struct {
-	limit    int
-	vendor   bool
-	path     []string
-	repeated bool
-	with     []string
+	limit        int
+	vendor       bool
+	path         []string
+	repeated     bool
+	livingReason bool
+	with         []string
 }
 
 // row is one listed record, place, tag path or value. Its JSON form is the
@@ -49,6 +51,16 @@ type indiRow struct {
 	Birth  string `json:"birth"`
 	Death  string `json:"death"`
 	Living bool   `json:"living"`
+}
+
+// indiReasonRow is an indiRow with, from --living-reason, the rule that
+// decided living and the event it went by.
+type indiReasonRow struct {
+	indiRow
+	LivingReason  string `json:"living_reason"`
+	LivingEvent   string `json:"living_event"`
+	LivingDate    string `json:"living_date"`
+	LivingEventOf string `json:"living_event_of"`
 }
 
 type famRow struct {
@@ -164,6 +176,9 @@ func (r withRow) MarshalJSON() ([]byte, error) {
 func (r indiRow) fields() []string {
 	return []string{r.XRef, r.Name, r.Birth, r.Death, strconv.FormatBool(r.Living)}
 }
+func (r indiReasonRow) fields() []string {
+	return append(r.indiRow.fields(), r.LivingReason, r.LivingEvent, r.LivingDate, r.LivingEventOf)
+}
 func (r famRow) fields() []string {
 	return []string{r.XRef, r.Husband, r.Wife, r.Marriage, strconv.Itoa(r.Children)}
 }
@@ -277,7 +292,19 @@ left out.
 living is whether gedcom-go presumes the person living: no death, burial or
 cremation, and no date of theirs, of a family they are a spouse in or of
 their children, more than --living-years before --reference-year. A person
-with no dates at all is presumed living.`,
+with no dates at all is presumed living.
+
+--living-reason adds, for indi, four fields after living, before any --with
+columns: living_reason, the rule gedcom-go decided by (death, old-event,
+old-family-event, old-child-event, within-threshold or no-dates);
+living_event, the tag of the event that decided; living_date, its DATE as
+written; and living_event_of, the xref of the record it is on (the person
+for death and old-event, the family for old-family-event, the child for
+old-child-event). For death the event is the person's DEAT, or failing one
+their BURI or CREM, so a person dead by burial or cremation only has
+living_event BURI or CREM. The event fields are empty for within-threshold and
+no-dates. With --redact-living, an event on a hidden record has no tag or
+date.`,
 		Example: `  gedcom list family.ged indi
   gedcom list --limit 20 family.ged fam
   gedcom list family.ged names
@@ -287,7 +314,8 @@ with no dates at all is presumed living.`,
   gedcom list --tag INDI.EVEN.TYPE family.ged values
   gedcom list --with OBJE.FILE.FORM._SIZE --with OBJE._OID family.ged obje
   gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
-  gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'`,
+  gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
+  gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -317,6 +345,12 @@ with no dates at all is presumed living.`,
 			}
 			if opts.repeated && kind != "names" {
 				return usageError{fmt.Errorf("--repeated applies only to names, not %s", kind)}
+			}
+			if opts.livingReason, err = cmd.Flags().GetBool("living-reason"); err != nil {
+				return err
+			}
+			if opts.livingReason && kind != "indi" {
+				return usageError{fmt.Errorf("--living-reason applies only to indi, not %s", kind)}
 			}
 			tag, err := cmd.Flags().GetString("tag")
 			if err != nil {
@@ -350,11 +384,11 @@ with no dates at all is presumed living.`,
 					return usageError{fmt.Errorf("--with %q is given more than once", with)}
 				}
 			}
-			doc, living, err := openDocument(cmd, args[0])
+			doc, decisions, err := openDocumentDecisions(cmd, args[0])
 			if err != nil {
 				return err
 			}
-			rows := listRows(doc, living, kind, opts)
+			rows := listRows(doc, decisions, kind, opts)
 			if format == formatJSON {
 				return writeJSON(cmd.OutOrStdout(), rows)
 			}
@@ -364,18 +398,26 @@ with no dates at all is presumed living.`,
 	cmd.Flags().Int("limit", 0, "print at most this many rows; 0 means no limit")
 	cmd.Flags().Bool("vendor", false, "for tags, list only the paths with an extension tag (starting with _)")
 	cmd.Flags().Bool("repeated", false, "for names, list only the names equal to an earlier name of the same person")
+	cmd.Flags().Bool("living-reason", false, "for indi, add the rule and the event that decided living: living_reason, living_event, living_date, living_event_of")
 	cmd.Flags().String("tag", "", "for values, the tag path whose values to list, such as INDI.SEX")
 	cmd.Flags().StringArray("with", nil, "for a record type, add a column with each record's values at this tag path, such as OBJE._OID; repeatable")
 	return cmd
 }
 
 // listRows builds the rows for kind, which must be one of listTypes.
-// living is the set of individuals presumed living.
-func listRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, kind string, opts listOptions) []row {
+// decisions are the individuals' living decisions.
+func listRows(doc *gedcom.Document, decisions map[*gedcom.Individual]gedcom.LivingDecision, kind string, opts listOptions) []row {
 	limit := opts.limit
 	switch kind {
 	case "indi":
-		return recordRows(doc, (*gedcom.Record).GetIndividual, func(i *gedcom.Individual) row { return indiRowOf(i, living[i]) }, opts)
+		return recordRows(doc, (*gedcom.Record).GetIndividual, func(i *gedcom.Individual) row {
+			d := decisions[i]
+			r := indiRowOf(i, d.Living)
+			if !opts.livingReason {
+				return r
+			}
+			return indiReasonRow{indiRow: r, LivingReason: string(d.Reason), LivingEvent: d.Tag, LivingDate: d.Date, LivingEventOf: d.XRef}
+		}, opts)
 	case "fam":
 		return recordRows(doc, (*gedcom.Record).GetFamily, newFamRow, opts)
 	case "sour":

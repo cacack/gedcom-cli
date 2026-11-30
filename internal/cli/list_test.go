@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/cacack/gedcom-go/v3/gedcom"
 )
 
 // listCases is what each record type lists from the records fixture, in file
@@ -731,6 +733,104 @@ func TestListNamesRedactLiving(t *testing.T) {
 	}
 }
 
+// livingReasons has a person decided by each rule, made up: dead by DEAT, by
+// burial only and by cremation only; born long ago; married long ago; with a
+// child born long ago; born recently; and with no dates.
+const livingReasons = "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n" +
+	"0 @I1@ INDI\n1 NAME Ann /Example/\n1 DEAT\n2 DATE 4 MAY 1990\n" +
+	"0 @I2@ INDI\n1 NAME Bea /Example/\n1 BURI\n2 DATE 1 JAN 1995\n" +
+	"0 @I3@ INDI\n1 NAME Cal /Example/\n1 CREM\n" +
+	"0 @I4@ INDI\n1 NAME Dan /Example/\n1 BIRT\n2 DATE 1850\n" +
+	"0 @I5@ INDI\n1 NAME Eve /Example/\n1 FAMS @F1@\n" +
+	"0 @I6@ INDI\n1 NAME John /Example/\n1 FAMS @F2@\n" +
+	"0 @I7@ INDI\n1 NAME Kit /Example/\n1 FAMC @F2@\n1 BIRT\n2 DATE 3 MAR 1901\n" +
+	"0 @I8@ INDI\n1 NAME Lee /Example/\n1 BIRT\n2 DATE 1990\n" +
+	"0 @I9@ INDI\n1 NAME May /Example/\n" +
+	"0 @F1@ FAM\n1 WIFE @I5@\n1 MARR\n2 DATE 1880\n" +
+	"0 @F2@ FAM\n1 HUSB @I6@\n1 CHIL @I7@\n0 TRLR\n"
+
+func TestListLivingReason(t *testing.T) {
+	path := writeTemp(t, "reasons.ged", livingReasons)
+	code, stdout, stderr := run(t, "list", "--living-reason", "--reference-year", referenceYear, path, "indi")
+	want := "@I1@\tAnn /Example/\t\t4 MAY 1990\tfalse\tdeath\tDEAT\t4 MAY 1990\t@I1@\n" +
+		"@I2@\tBea /Example/\t\t\tfalse\tdeath\tBURI\t1 JAN 1995\t@I2@\n" +
+		"@I3@\tCal /Example/\t\t\tfalse\tdeath\tCREM\t\t@I3@\n" +
+		"@I4@\tDan /Example/\t1850\t\tfalse\told-event\tBIRT\t1850\t@I4@\n" +
+		"@I5@\tEve /Example/\t\t\tfalse\told-family-event\tMARR\t1880\t@F1@\n" +
+		"@I6@\tJohn /Example/\t\t\tfalse\told-child-event\tBIRT\t3 MAR 1901\t@I7@\n" +
+		"@I7@\tKit /Example/\t3 MAR 1901\t\tfalse\told-event\tBIRT\t3 MAR 1901\t@I7@\n" +
+		"@I8@\tLee /Example/\t1990\t\ttrue\twithin-threshold\t\t\t\n" +
+		"@I9@\tMay /Example/\t\t\ttrue\tno-dates\t\t\t\n"
+	if code != ExitOK || stderr != "" || stdout != want {
+		t.Errorf("exit = %d, stderr = %q, stdout:\n%q\nwant:\n%q", code, stderr, stdout, want)
+	}
+
+	// The fields follow living and come before the --with columns.
+	code, stdout, stderr = run(t, "list", "--living-reason", "--with", "INDI.NAME", "--limit", "1", "--reference-year", referenceYear, path, "indi")
+	if want := "@I1@\tAnn /Example/\t\t4 MAY 1990\tfalse\tdeath\tDEAT\t4 MAY 1990\t@I1@\tAnn /Example/\n"; code != ExitOK || stderr != "" || stdout != want {
+		t.Errorf("with: exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
+	}
+
+	// In JSON, living_reason is what gedcom-go returns at the same settings.
+	doc, err := decodeFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, years := range []int{110, 50, 200} {
+		code, stdout, stderr = run(t, "list", "--living-reason", "--format", "json", "--living-years", strconv.Itoa(years), "--reference-year", referenceYear, path, "indi")
+		if code != ExitOK || stderr != "" {
+			t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
+		}
+		var got []map[string]any
+		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+		}
+		inds := doc.Individuals()
+		if len(got) != len(inds) {
+			t.Fatalf("years %d: %d rows, want %d", years, len(got), len(inds))
+		}
+		for i, ind := range inds {
+			d := ind.PresumedLivingDecision(doc, gedcom.LivingConfig{MaxAge: years, ReferenceYear: 2026})
+			want := map[string]any{"living": d.Living, "living_reason": string(d.Reason), "living_event": d.Tag, "living_date": d.Date, "living_event_of": d.XRef}
+			for key, value := range want {
+				if got[i][key] != value {
+					t.Errorf("years %d, %s: %s = %v, want %v", years, ind.XRef, key, got[i][key], value)
+				}
+			}
+		}
+	}
+
+	// Without the option, neither text nor JSON has the fields.
+	_, stdout, _ = run(t, "list", "--format", "json", "--reference-year", referenceYear, path, "indi")
+	if strings.Contains(stdout, "living_reason") {
+		t.Errorf("json without --living-reason has living_reason:\n%s", stdout)
+	}
+	_, stdout, _ = run(t, "list", "--limit", "1", "--reference-year", referenceYear, path, "indi")
+	if want := "@I1@\tAnn /Example/\t\t4 MAY 1990\tfalse\n"; stdout != want {
+		t.Errorf("text without --living-reason = %q, want %q", stdout, want)
+	}
+}
+
+func TestListLivingReasonRedactLiving(t *testing.T) {
+	// @F1@ names @I1@, who has no dates and does not link back, as husband,
+	// so @I1@ is presumed living and @F1@ is hidden. @I2@ links back and is
+	// decided by @F1@'s MARR, whose date --redact-living hides.
+	path := writeTemp(t, "hidden.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Abe /Example/\n"+
+		"0 @I2@ INDI\n1 NAME Ida /Example/\n1 FAMS @F1@\n"+
+		"0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 MARR\n2 DATE 1880\n0 TRLR\n")
+	code, stdout, stderr := run(t, "list", "--living-reason", "--redact-living", "--reference-year", referenceYear, path, "indi")
+	want := "@I1@\tLiving\t\t\ttrue\tno-dates\t\t\t\n" +
+		"@I2@\tIda /Example/\t\t\tfalse\told-family-event\t\t\t@F1@\n"
+	if code != ExitOK || stderr != "" || stdout != want {
+		t.Errorf("exit = %d, stderr = %q, stdout:\n%q\nwant:\n%q", code, stderr, stdout, want)
+	}
+	code, stdout, stderr = run(t, "list", "--living-reason", "--reference-year", referenceYear, path, "indi")
+	if want := "@I2@\tIda /Example/\t\t\tfalse\told-family-event\tMARR\t1880\t@F1@\n"; code != ExitOK || stderr != "" || !strings.HasSuffix(stdout, want) {
+		t.Errorf("unredacted: exit = %d, stderr = %q, stdout = %q, want it to end %q", code, stderr, stdout, want)
+	}
+}
+
 func TestListUnknownType(t *testing.T) {
 	code, stdout, stderr := run(t, "list", records, "people")
 	if code != ExitUsage {
@@ -767,6 +867,7 @@ func TestListExitCodes(t *testing.T) {
 		{"--tag on another type", []string{"list", "--tag", "INDI.SEX", records, "tags"}, ExitUsage},
 		{"--vendor on another type", []string{"list", "--vendor", records, "plac"}, ExitUsage},
 		{"--repeated on another type", []string{"list", "--repeated", records, "indi"}, ExitUsage},
+		{"--living-reason on another type", []string{"list", "--living-reason", records, "fam"}, ExitUsage},
 		{"missing file for tags", []string{"list", "testdata/does-not-exist.ged", "tags"}, ExitError},
 	}
 	for _, tt := range tests {

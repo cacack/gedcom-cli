@@ -59,6 +59,17 @@ func readLivingOptions(cmd *cobra.Command) (livingOptions, error) {
 // living. With --redact-living, the document is redacted before it is
 // returned, so a command cannot print what it hides.
 func openDocument(cmd *cobra.Command, path string) (*gedcom.Document, map[*gedcom.Individual]bool, error) {
+	doc, decisions, err := openDocumentDecisions(cmd, path)
+	if err != nil {
+		return nil, nil, err
+	}
+	return doc, livingSet(decisions), nil
+}
+
+// openDocumentDecisions is openDocument with each individual's living
+// decision, made on the file as written. With --redact-living, a decision
+// whose deciding event is on a hidden record has no tag or date.
+func openDocumentDecisions(cmd *cobra.Command, path string) (*gedcom.Document, map[*gedcom.Individual]gedcom.LivingDecision, error) {
 	opts, err := readLivingOptions(cmd)
 	if err != nil {
 		return nil, nil, err
@@ -67,13 +78,34 @@ func openDocument(cmd *cobra.Command, path string) (*gedcom.Document, map[*gedco
 	if err != nil {
 		return nil, nil, err
 	}
-	living := presumedLiving(doc, opts.cfg)
+	decisions := make(map[*gedcom.Individual]gedcom.LivingDecision)
+	for _, ind := range doc.Individuals() {
+		decisions[ind] = ind.PresumedLivingDecision(doc, opts.cfg)
+	}
 	if opts.redact {
-		if err := redactDocument(hiddenRecords(doc, living)); err != nil {
+		hidden := hiddenRecords(doc, livingSet(decisions))
+		for ind, d := range decisions {
+			if hidden[doc.GetRecord(d.XRef)] {
+				d.Tag, d.Date = "", ""
+				decisions[ind] = d
+			}
+		}
+		if err := redactDocument(hidden); err != nil {
 			return nil, nil, err
 		}
 	}
-	return doc, living, nil
+	return doc, decisions, nil
+}
+
+// livingSet is the set of individuals the decisions presume living.
+func livingSet(decisions map[*gedcom.Individual]gedcom.LivingDecision) map[*gedcom.Individual]bool {
+	living := make(map[*gedcom.Individual]bool)
+	for ind, d := range decisions {
+		if d.Living {
+			living[ind] = true
+		}
+	}
+	return living
 }
 
 // presumedLiving is the set of individuals the library presumes living.

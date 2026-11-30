@@ -198,6 +198,17 @@ gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
 gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
 ```
 
+`--living-reason` adds why: `living_reason`, the rule that decided (`death`,
+`old-event`, `old-family-event`, `old-child-event`, `within-threshold` or
+`no-dates`), and the event it went by: `living_event` (its tag),
+`living_date` (as written) and `living_event_of` (the person, the family or
+the child it is on). For `death` the event is the `DEAT`, or failing one the
+`BURI` or `CREM`, so the people dead by burial or cremation only are:
+
+```sh
+gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'
+```
+
 `list <file> names` lists each `NAME` line of each individual, one per row in
 file order, so a person's later names show too: xref, the name's position
 among the person's names, the value, the `GIVN`, `SURN`, `NSFX`, `NICK` and
