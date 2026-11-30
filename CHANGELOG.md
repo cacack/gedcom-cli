@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.12.0](https://github.com/cacack/gedcom-cli/compare/v0.11.0...v0.12.0) (2026-11-30)
+
+
+### Features
+
+* **fold-publ:** fold a source's PUBL DATE and PLAC into the PUBL text ([1acddbb](https://github.com/cacack/gedcom-cli/commit/1acddbbec371a770aa1ad5631f02d73cebf9629b))
+* **hoist:** move the lines at a tag path up to their record ([3ad5f3b](https://github.com/cacack/gedcom-cli/commit/3ad5f3b8b15129c4b66eea4567078a669e3f973a))
+* **keep-latest-chan:** keep a record's latest CHAN and remove the rest ([16e43fc](https://github.com/cacack/gedcom-cli/commit/16e43fc7a7eb60ee674df303f98ac8208d31c47b))
+
+
+### Bug Fixes
+
+* **keep-latest-chan:** report a removed CHAN's SNOTE and only removed notes ([9af6ad5](https://github.com/cacack/gedcom-cli/commit/9af6ad5d6b2603f9c1173471a89fdf58ac90d121))
+
 ## [0.11.0](https://github.com/cacack/gedcom-cli/compare/v0.10.0...v0.11.0) (2026-11-30)
 
 
