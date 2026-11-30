@@ -176,6 +176,9 @@ func TestRedactLiving(t *testing.T) {
 		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
+		// add-event hides the date and page of Cleo's (@I3@) burial, not Ann's (@I1@).
+		{"add-event", []string{"add-event", sources, livingEvents(t), "-o", out}, ExitOK, []string{"added\t@I3@\tBURI\tLiving\t1 citation\trow 2\n", "added\t@I1@\tBURI\t1979\t1 citation\trow 3\n"}},
+		{"add-event json", []string{"add-event", "--format", "json", sources, livingEvents(t), "-o", out}, ExitOK, []string{`"page": "Living"`, `"page": "Grave 12"`}},
 		// Cleo's (@I3@) repeated birth is hidden; Ann's (@I1@) repeated death is not.
 		{"repeated-events", []string{"repeated-events", livingWithRepeats(t)}, ExitOK, []string{"repeated\t@I3@\tBIRT\tLiving\tLiving\n", "repeated\t@I1@\tDEAT\t1 DEAT | 2 DATE 9 OCT 1979\t"}},
 		{"repeated-events fold", []string{"repeated-events", "--fold", livingWithRepeats(t), "-o", out}, ExitOK, []string{"folded\t@I3@\tBIRT\tLiving\tLiving\n", "folded\t@I1@\tDEAT\t1 DEAT | 2 DATE 09 Oct 1979"}},
@@ -347,6 +350,14 @@ func livingMoves(t *testing.T) string {
 	return writeTemp(t, "moves.tsv", "path\tvalue\taction\nINDI.RESI.ADDR\t12 Secret Lane\tto PLAC\n*.PLAC\tNowhere\tto NOTE\n")
 }
 
+// livingEvents is an add-event table for livingWithSources that gives Cleo
+// and Ann a burial, each cited to @S1@.
+func livingEvents(t *testing.T) string {
+	t.Helper()
+	src := "xref\ttag\tdate\tsource\tpage\n@I3@\tBURI\t1990\t@S1@\tHiddenvale plot\n@I1@\tBURI\t1979\t@S1@\tGrave 12\n"
+	return writeTemp(t, "events.tsv", src)
+}
+
 // TestRedactLivingWholeFiles checks the README's rule for the files written
 // with --redact-living: extract and combine redact theirs (TestRedactLiving
 // and TestCombineRedactLiving), and every other write command writes the
@@ -362,6 +373,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"retag", living, "INDI.RESI", "PROP"},
 		{"remove", living, "INDI.SEX"},
 		{"move-value", living, livingMoves(t)},
+		{"add-event", livingWithSources(t), livingEvents(t)},
 		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
 		{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},

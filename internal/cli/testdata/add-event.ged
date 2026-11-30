@@ -1,0 +1,29 @@
+0 HEAD
+1 SOUR gedcom-cli-test
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ada /Example/
+1 SEX F
+1 BIRT
+2 DATE 1 JAN 1880
+1 FAMS @F12@
+0 @I2@ INDI
+1 NAME Ben /Example/
+1 SEX M
+1 FAMS @F12@
+0 @F12@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 CHAN
+2 DATE 1 JAN 2020
+0 @F30@ FAM
+1 MARR
+2 DATE 1920
+0 @S4@ SOUR
+1 TITL Example parish ledger
+0 @S5@ SOUR
+1 TITL Example civil register
+0 TRLR

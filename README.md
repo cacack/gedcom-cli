@@ -66,6 +66,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
 | [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
+| [`add-event`](#add-event) | Add dated, cited events to records from a table, writing a new file |
 | [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
 | [`merge-people`](#merge-people-and-merge-families) | Fold one individual into another, writing a new file |
@@ -833,6 +834,45 @@ which values are building names is the table's to say. The output is
 validated before it is written, as `retag` does, and a table with no rows
 writes the file byte-identical.
 
+### add-event
+
+Adds an event, with its `DATE` and source citations, to each record a table
+names: the bulk edit for marriages, divorces or burials read off a register.
+The table is tab-separated with a header row: `xref`, `tag` (such as `BIRT`
+or `MARR`), `date`, and optionally `source` (a `SOUR` record's xref) and
+`page`. Rows with the same xref, tag and date become one event, with a
+citation per row:
+
+```text
+xref	tag	date	source	page
+@F12@	MARR	3 MAY 1901	@S4@	Ledger, row 17
+@F30@	MARR	JUN 1922	@S4@	Ledger, rows 40 and 41
+@F30@	MARR	JUN 1922	@S5@	Ledger, row 8
+```
+
+```sh
+gedcom add-event family.ged events.tsv -o out.ged
+```
+
+```text
+wrote out.ged: 1 event added, 1 citation, 1 record changed, 1 refused
+  added	@F12@	MARR	3 MAY 1901	1 citation	row 2
+  refused	@F30@	MARR	JUN 1922	has MARR at line 212	rows 3, 4
+```
+
+Each event goes at the end of its record as `1 MARR`, `2 DATE`, `2 SOUR` and
+`3 PAGE` lines, the date written as `rewrite-dates` writes it. A record that
+already has an event of that tag is refused and named in the report, and the
+other events are still added; `--repeat` adds a second one anyway. In JSON,
+a refused event's `existing` is the input line of the event already there,
+or `0` when an earlier event of the table added it. An xref
+the file lacks, a source that is not a `SOUR` record, a date gedcom-go does
+not parse or a malformed row is reported with its table line, and nothing is
+written. The command decides nothing: the output is validated before it is
+written, as `retag` does, so a tag the record cannot hold (`MARR` on an
+individual, `BIRT` on a family) writes nothing and exits `1`. A table with
+no rows writes the file byte-identical.
+
 ### rewrite-dates
 
 Rewrites every `DATE` value that is a date into the form GEDCOM 7.0 writes it
@@ -1147,7 +1187,7 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
+  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `add-event`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
   the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
   it unredacted. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header

@@ -83,6 +83,14 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 		}
 		return []string{"move-value", in, table, "-o", out}
 	},
+	// A table with no rows requests no change.
+	"add-event": func(t *testing.T, in, out string) []string {
+		table := filepath.Join(filepath.Dir(out), "events.tsv")
+		if err := os.WriteFile(table, []byte("xref\ttag\tdate\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return []string{"add-event", in, table, "-o", out}
+	},
 	// The fixtures' dates are in the written form already.
 	"rewrite-dates": func(_ *testing.T, in, out string) []string {
 		return []string{"rewrite-dates", in, "-o", out}
