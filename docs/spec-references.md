@@ -211,4 +211,6 @@ MONTH:=                 {Size=3}
   says only "should". The severities are gedcom-go's.
 - **Policy:** neither is an error, so neither sets `validate`'s exit code: the
   value parses and means the same, and `rewrite-dates` fixes it in bulk. A 5.x
-  file draws neither, for the reasons above.
+  file draws neither, for the reasons above. An exact date (`CHAN`, `CREA`,
+  `HEAD` `DATE`) not in capitals also fails the grammar check's payload type,
+  an `INVALID_PAYLOAD` error, so that file does exit 1.

@@ -600,6 +600,36 @@ func TestValidateDateTitleCaseExitCode(t *testing.T) {
 	}
 }
 
+// TestValidateDateExactSlotExitCode checks that a 7.0 date not in capitals
+// where an exact date is required (CHAN) is also an INVALID_PAYLOAD error and
+// exits 1, as the help says.
+func TestValidateDateExactSlotExitCode(t *testing.T) {
+	path := writeTemp(t, "chan.ged", `0 HEAD
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Test /Person/
+1 CHAN
+2 DATE 1 jan 2000
+0 TRLR
+`)
+	code, report, _, _ := validateJSON(t, "--min-severity", "info", path)
+	if code != ExitError {
+		t.Errorf("exit = %d, want %d: an exact date not in capitals is an error", code, ExitError)
+	}
+	var codes []string
+	for _, f := range report.Findings {
+		if f.Line == 7 {
+			codes = append(codes, f.Severity+" "+f.Code)
+		}
+	}
+	slices.Sort(codes)
+	want := []string{"error " + validator.CodeInvalidPayload, "warning " + validator.CodeDateCase}
+	if !slices.Equal(codes, want) {
+		t.Errorf("line 7 findings = %v, want %v", codes, want)
+	}
+}
+
 // TestValidateDateWrittenFormClean checks that dates in their written form,
 // and 5.5.1 dates in any case or with leading zeros, draw no such finding.
 func TestValidateDateWrittenFormClean(t *testing.T) {
@@ -621,6 +651,7 @@ func TestValidateDateWrittenFormHelp(t *testing.T) {
 		"DATE_CASE          warning",
 		"DATE_LEADING_ZERO  info",
 		"a 7.0 file whose only findings are these exits 0",
+		"also an INVALID_PAYLOAD error",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("help lacks %q", want)

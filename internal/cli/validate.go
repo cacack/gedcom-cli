@@ -89,6 +89,8 @@ writes it is reported, quoting the value as written and its written form:
                      omitted")
 
 Neither is an error, so a 7.0 file whose only findings are these exits 0.
+A DATE that must be an exact date (under CHAN, CREA or HEAD) and is not in
+capitals is also an INVALID_PAYLOAD error, which does set the exit code.
 'gedcom rewrite-dates' writes such dates in their written form. A 5.5 or
 5.5.1 file is not checked: 5.5.1 reads its dates in either case and permits
 leading zeros. docs/spec-references.md quotes the passages.

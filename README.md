@@ -334,8 +334,10 @@ In a 7.0 file, a `DATE` that is a date but is not written as the specification
 writes it is reported with the value as written and its written form: a month
 or keyword not in capitals (`7 Jun 1882`, `abt 1923`) is a `DATE_CASE`
 warning, and a day or year with a leading zero (`07 JUN 1882`) a
-`DATE_LEADING_ZERO` info. Neither changes the exit code, and
-[`rewrite-dates`](#rewrite-dates) fixes both. 5.x files are not checked; the
+`DATE_LEADING_ZERO` info. Neither changes the exit code, but a date that must
+be an exact date (under `CHAN`, `CREA` or `HEAD`) and is not in capitals is
+also an `INVALID_PAYLOAD` error, which does. [`rewrite-dates`](#rewrite-dates)
+fixes both. 5.x files are not checked; the
 specification's wording is quoted in
 [docs/spec-references.md](docs/spec-references.md#date-values-letter-case-and-leading-zeros).
 
