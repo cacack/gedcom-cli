@@ -32,6 +32,7 @@ var (
 	mergeFamilies     = mergeKind{recordType: gedcom.RecordTypeFamily, noun: "a family", merge: merge.Families, onePointer: map[string]bool{"HUSB": true, "WIFE": true}, foldEvents: true}
 	mergeSources      = mergeKind{recordType: gedcom.RecordTypeSource, noun: "a source", merge: merge.Sources, dropped: true}
 	mergeRepositories = mergeKind{recordType: gedcom.RecordTypeRepository, noun: "a repository", merge: merge.Repositories, dropped: true}
+	mergeMedia        = mergeKind{recordType: gedcom.RecordTypeMedia, noun: "a multimedia record", merge: merge.Media, dropped: true}
 )
 
 // mergedPart is one level-1 substructure of the dropped record, as its lines.
@@ -95,7 +96,8 @@ type mergeReport struct {
 	StampedFrom string `json:"stamped_from,omitempty"`
 	// Candidates is set by merge-people only.
 	Candidates *[]familyCandidate `json:"candidates,omitempty"`
-	// Dropped is set by merge-sources and merge-repositories only.
+	// Dropped is set by merge-sources, merge-repositories and merge-media
+	// only.
 	Dropped *[]mergedConflict `json:"dropped,omitempty"`
 }
 
@@ -268,6 +270,65 @@ Run 'gedcom validate' on the output to check the result.`,
   gedcom merge-repositories family.ged @R1@ @R2@ @R5@ -o merged.ged
   gedcom merge-repositories family.ged --batch pairs.tsv -o merged.ged
   gedcom merge-repositories --format json family.ged R1 R2 -o merged.ged`,
+	})
+}
+
+func newMergeMediaCmd() *cobra.Command {
+	return newMergeCmd(mergeMedia, &cobra.Command{
+		Use:   "merge-media <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Short: "Fold one multimedia record into another, writing a new file",
+		Long: `Merge the multimedia (OBJE) record <drop> into the multimedia record <keep>,
+and write the result to --output. The input file is never changed. Deciding
+that the two are one object is yours: a file combined from two exports often
+holds the same photo twice, under two xrefs.
+
+gedcom-go does the merge, by merge-sources' rule, with two differences:
+
+  - a FILE of drop with the same value as one of keep's is folded into it,
+    when each line under it that may occur only once (FORM, TITL) is one
+    keep's lacks or holds the same: the lines keep's lacks are added under
+    it, and the fold is reported as folded. Any other FILE of drop is added
+    beside keep's, and reported as a conflict when keep has a FILE, since
+    the record then names two files; choosing between them is yours
+  - every OBJE link to drop, from a record, an event, a citation or
+    anywhere else, is rewritten to name keep. One beside a link that already
+    names keep, under the same line, is removed and reported as collapsed;
+    the lines under it that the link to keep lacks are added under that
+    link, except a line a link may hold only once (TITL, and CROP in GEDCOM
+    7.0) that it holds with another value: that one is reported as dropped,
+    beside the link's own
+
+A line the record may hold only once (RESN, CHAN, and the others the file's
+GEDCOM version allows once) is carried when keep has none, deduplicated when
+keep's is the same, and otherwise reported as dropped; every other line
+(NOTE, SOUR, REFN, vendor tags) is carried unless keep holds the same lines.
+drop is removed. Records not involved are written exactly as they were read.
+
+The report lists, one per line and tab-separated:
+
+  moved         tag, lines    a substructure of drop now under keep
+  conflict      tag, lines    moved, but keep already held that tag, with
+                              other lines (a second FILE, two NOTE); check
+                              which
+  folded        tag, lines, into
+                              a FILE of drop folded into keep's for the
+                              same file; into is keep's once every fold into
+                              it is done
+  dropped       tag, lines, kept
+                              not carried: the tag may occur once and keep,
+                              or the link to keep, holds other lines, kept;
+                              the output lacks drop's lines, so copy what
+                              you need from here
+  deduplicated  tag, lines    not moved, keep already held the same lines
+  repointed     xref, path    a link that named drop and now names keep
+  collapsed     xref, path    a link to drop removed as a repeat
+
+A substructure's lines are joined with " | ". Run 'gedcom validate' on the
+output to check the result.`,
+		Example: `  gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
+  gedcom merge-media family.ged @O1@ @O2@ @O5@ -o merged.ged
+  gedcom merge-media family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge-media --format json family.ged O1 O2 -o merged.ged | jq '.dropped'`,
 	})
 }
 
@@ -564,6 +625,11 @@ func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r
 	if kind.dropped {
 		dropped := make([]mergedConflict, 0, len(r.Conflicts))
 		for _, c := range r.Conflicts {
+			// A carried conflict (a second FILE) is in the output, and in
+			// Moved as a conflict.
+			if c.Carried {
+				continue
+			}
 			dropped = append(dropped, mergedConflict{
 				Tag:   c.Drop.Tags[0].Tag,
 				Lines: newMergedPart(c.Drop, redact).Lines,

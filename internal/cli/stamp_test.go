@@ -287,6 +287,7 @@ func TestStampHelp(t *testing.T) {
 		{"merge-families", []string{"--stamp", "The header is written as read"}},
 		{"merge-sources", []string{"--stamp", "The header is written as read"}},
 		{"merge-repositories", []string{"--stamp", "The header is written as read"}},
+		{"merge-media", []string{"--stamp", "The header is written as read"}},
 	} {
 		_, stdout, _ := run(t, tt.cmd, "--help")
 		for _, want := range tt.says {

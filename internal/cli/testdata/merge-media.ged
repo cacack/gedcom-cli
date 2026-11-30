@@ -1,0 +1,32 @@
+0 HEAD
+1 SOUR gedcom-cli-test
+1 GEDC
+2 VERS 7.0
+0 @I1@ INDI
+1 NAME Ada /Example/
+1 OBJE @O1@
+2 TITL Portrait
+1 OBJE @O2@
+2 TITL Ada, 1820
+0 @I2@ INDI
+1 NAME Bert /Example/
+1 BIRT
+2 DATE 1801
+2 OBJE @O2@
+0 @S1@ SOUR
+1 TITL Example parish register
+1 OBJE @O3@
+0 @O1@ OBJE
+1 RESN PRIVACY
+1 FILE photos/ada.jpg
+2 FORM image/jpeg
+0 @O2@ OBJE
+1 FILE photos/ada.jpg
+2 FORM image/jpeg
+2 TITL Ada Example, about 1820
+1 NOTE Scanned from the family album
+0 @O3@ OBJE
+1 RESN CONFIDENTIAL
+1 FILE scans/register-p12.tif
+2 FORM image/tiff
+0 TRLR
