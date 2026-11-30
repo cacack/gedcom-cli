@@ -192,6 +192,59 @@ func TestRefsMediaRedactLiving(t *testing.T) {
 	}
 }
 
+// TestRefsMediaRedactLivingFamily checks that a citation a living person's
+// family holds loses its PAGE, in JSON too.
+func TestRefsMediaRedactLivingFamily(t *testing.T) {
+	living := writeTemp(t, "refs-media-fam.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Cleo /Example/\n1 BIRT\n2 DATE 1 JAN 1990\n1 FAMS @F1@\n"+
+		"0 @F1@ FAM\n1 WIFE @I1@\n1 MARR\n2 SOUR @S1@\n3 PAGE Marriage of Cleo\n3 OBJE @O1@\n"+
+		"0 @S1@ SOUR\n1 TITL Example register\n0 @O1@ OBJE\n1 FILE photos/a.jpg\n0 TRLR\n")
+	code, stdout, stderr := run(t, "refs", "--media", "--redact-living", "--format", "json", living, "S1")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got []map[string]string
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	want := []map[string]string{{"from": "@F1@", "path": "FAM.MARR.SOUR.OBJE", "source": "@S1@", "media": "@O1@", "page": "Living"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestRefsMediaRedactLivingDuplicateHolder checks that a living person whose
+// xref an earlier, dead person also carries still loses the PAGE: the
+// citation is hidden by the record it sits in, not by its holder's xref.
+func TestRefsMediaRedactLivingDuplicateHolder(t *testing.T) {
+	living := writeTemp(t, "refs-media-dup-holder.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Ann /Example/\n1 DEAT\n2 DATE 1 JAN 1890\n2 SOUR @S1@\n3 PAGE p. 4\n3 OBJE @O1@\n"+
+		"0 @I1@ INDI\n1 NAME Cleo /Example/\n1 BIRT\n2 DATE 1 JAN 1990\n2 SOUR @S1@\n3 PAGE Birth entry of Cleo\n3 OBJE @O1@\n"+
+		"0 @S1@ SOUR\n1 TITL Example register\n0 @O1@ OBJE\n1 FILE photos/a.jpg\n0 TRLR\n")
+	code, stdout, stderr := run(t, "refs", "--media", "--redact-living", living, "S1")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if strings.Contains(stdout, "Cleo") {
+		t.Errorf("a living person's PAGE leaked:\n%s", stdout)
+	}
+}
+
+// TestRefsMediaHeader checks that a citation in the header is held by "-" in
+// text and "" in JSON.
+func TestRefsMediaHeader(t *testing.T) {
+	path := writeTemp(t, "refs-media-head.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n1 NOTE Compiled\n2 SOUR @S1@\n3 PAGE p. 1\n3 OBJE @O1@\n"+
+		"0 @S1@ SOUR\n1 TITL Example register\n0 @O1@ OBJE\n1 FILE photos/a.jpg\n0 TRLR\n")
+	code, stdout, stderr := run(t, "refs", "--media", "--redact-living", path, "S1")
+	if want := "-\tHEAD.NOTE.SOUR.OBJE\t@S1@\t@O1@\tp. 1\n"; code != ExitOK || stdout != want {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q; want %q", code, stdout, stderr, want)
+	}
+	code, stdout, stderr = run(t, "refs", "--media", "--format", "json", path, "S1")
+	if code != ExitOK || !strings.Contains(stdout, `"from": ""`) {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q; want a from of \"\"", code, stdout, stderr)
+	}
+}
+
 func TestRefsMediaExitCodes(t *testing.T) {
 	path := writeTemp(t, "refs-media.ged", refsMediaFixture)
 	dup := writeTemp(t, "dup.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+

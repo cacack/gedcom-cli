@@ -32,14 +32,15 @@ does not define, or defines more than once, is an error, and nothing is
 listed.
 
 --format json prints an array of objects with the keys 'gedcom delete' uses:
-from, path and to. --redact-living does not change the output: it is xrefs
-and tag paths only.
+from, path and to. Without --media, --redact-living does not change the
+output: it is xrefs and tag paths only.
 
 --media takes source xrefs and lists, instead, the media links under their
 citations: one line per OBJE pointer under a SOUR line citing the source,
 with the record holding the citation, the tag path to the OBJE line, the
 source, the media record and the citation's PAGE (empty when it has none),
-tab-separated. The PAGE is its first, with CONT and CONC folded in, as written
+tab-separated; "-" stands for the header or a record with no xref (in --format
+json, a "from" of ""). The PAGE is its first, with CONT and CONC folded in, as written
 in the file ("@@" stays escaped). An OBJE that is no pointer (an inline media
 link, or 7.0's @VOID@) is not listed; a source cited with no OBJE under its
 citations lists nothing. An xref that is not a source is an error. --format
@@ -101,7 +102,8 @@ Living.`,
 
 // citationMedia is one media link under a citation of a source.
 type citationMedia struct {
-	// From is the record holding the citation, or "" for the header.
+	// From is the record holding the citation, or "" for the header or a
+	// record with no xref.
 	From string `json:"from"`
 	// Path is the tag path to the OBJE line, such as INDI.DEAT.SOUR.OBJE.
 	Path   string `json:"path"`
@@ -130,9 +132,15 @@ func findCitationMedia(doc *gedcom.Document, in string, xrefs []string, opts liv
 			return nil, fmt.Errorf("%s defines %s more than once", inputName(in), record.XRef)
 		}
 	}
-	var hidden map[*gedcom.Record]bool
+	// A citation is hidden by the record its line falls in, not only by its
+	// holder's xref, which may be missing or name another record.
+	inHidden := func(gedcom.CitationRef) bool { return false }
 	if opts.redact {
-		hidden = hiddenRecords(doc, presumedLiving(doc, opts.cfg))
+		hidden := hiddenRecords(doc, presumedLiving(doc, opts.cfg))
+		inLines := hiddenLines(doc, hidden)
+		inHidden = func(c gedcom.CitationRef) bool {
+			return hidden[doc.GetRecord(c.XRef)] || inLines(c.Tag.LineNumber)
+		}
 	}
 	links := []citationMedia{}
 	seen := make(map[string]bool, len(records))
@@ -144,7 +152,7 @@ func findCitationMedia(doc *gedcom.Document, in string, xrefs []string, opts liv
 		seen[source] = true
 		for _, citation := range doc.Citations(source) {
 			page := citation.Page
-			if holder := doc.GetRecord(citation.XRef); holder != nil && hidden[holder] {
+			if inHidden(citation) {
 				page = redactedValue
 			}
 			path := strings.Join(append(slices.Clone(citation.Path), "OBJE"), ".")
@@ -168,7 +176,7 @@ func countXRef(doc *gedcom.Document, xref string) int {
 }
 
 // writeCitationMediaText writes one media link per line: holder ("-" for the
-// header), tag path, source, media record and PAGE, tab-separated.
+// header or a record with no xref), tag path, source, media record and PAGE, tab-separated.
 func writeCitationMediaText(w io.Writer, links []citationMedia) error {
 	var b strings.Builder
 	for _, l := range links {

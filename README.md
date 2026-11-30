@@ -144,13 +144,14 @@ gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs famil
 A record nothing points at lists nothing and exits `0`; an xref the file does
 not define exits `1`. `-` reads xrefs from stdin as for `get`. With
 `--format json` each pointer has the keys `delete` reports: `from`, `path`,
-`to`. The output is xrefs and tag paths only, so `--redact-living` does not
-change it.
+`to`. The output is xrefs and tag paths only, so without `--media`,
+`--redact-living` does not change it.
 
 `--media` takes source xrefs and lists the media links under their citations
 instead: one line per `OBJE` pointer under a `SOUR` line citing the source,
 with the record holding the citation, the tag path to the `OBJE`, the source,
-the media record and the citation's `PAGE` (empty when it has none). Which
+the media record and the citation's `PAGE` (empty when it has none), `-` standing
+for the header or a record with no xref (in JSON, a `from` of `""`). Which
 media hang on citations of this source, on which record and structure:
 
 ```sh
