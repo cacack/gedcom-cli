@@ -178,6 +178,9 @@ func TestRedactLiving(t *testing.T) {
 		// remove reports counts; a finding the edit adds about Cleo is hidden.
 		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
 		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
+		// hoist reports xrefs and counts; a finding the edit adds about Cleo is hidden.
+		{"hoist", []string{"hoist", living, "INDI.BIRT._NONE", "-o", out}, ExitOK, []string{"0 lines INDI.BIRT._NONE moved"}},
+		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "--records", "@I3@", "-o", out}, ExitError, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
 		// Cleo's (@I3@) CHAN dates and note are hidden; Ann's (@I1@) are not.
@@ -420,6 +423,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"name", living, "@I3@", "1", "--type", "birth"},
 		{"retag", living, "INDI.RESI", "PROP"},
 		{"remove", living, "INDI.SEX"},
+		{"hoist", living, "INDI.SEX._NONE"},
 		{"move-value", living, livingMoves(t)},
 		{"fold-publ", livingWithPubl(t)},
 		{"keep-latest-chan", livingWithChans(t)},
