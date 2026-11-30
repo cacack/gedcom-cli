@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -323,8 +324,10 @@ The report lists, one per line and tab-separated:
   repointed     xref, path    a link that named drop and now names keep
   collapsed     xref, path    a link to drop removed as a repeat
 
-A substructure's lines are joined with " | ". Run 'gedcom validate' on the
-output to check the result.`,
+A substructure's lines are joined with " | ". With --redact-living, the
+dropped lines under links read Living when a presumed-living person's link
+was collapsed; the file written is not redacted. Run 'gedcom validate' on
+the output to check the result.`,
 		Example: `  gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
   gedcom merge-media family.ged @O1@ @O2@ @O5@ -o merged.ged
   gedcom merge-media family.ged --batch pairs.tsv -o merged.ged
@@ -535,7 +538,10 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 				return err
 			}
 			hidden := hiddenRecords(doc, presumedLiving(doc, opts.cfg))
-			report := newMergeReport(doc, kind, keep, libReport, opts.redact && (hidden[keep] || hidden[drop]))
+			// The lines under a collapsed link are its record's, which the
+			// library's report does not name: any hidden one hides them all.
+			hiddenLink := slices.ContainsFunc(libReport.Collapsed, func(ref gedcom.Reference) bool { return hidden[doc.GetRecord(ref.XRef)] })
+			report := newMergeReport(doc, kind, keep, libReport, opts.redact && (hidden[keep] || hidden[drop]), opts.redact && hiddenLink)
 			if kind.recordType == gedcom.RecordTypeIndividual {
 				candidates := familyCandidates(merged, keep.XRef)
 				report.Candidates = &candidates
@@ -589,8 +595,9 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 // newMergeReport is the library's report as the merge commands print it.
 // keep is the kept record as it was before the merge, in doc: the merge
 // functions never modify doc, they merge a copy. With redact, the
-// substructures' lines are hidden.
-func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r *merge.RecordMergeReport, redact bool) *mergeReport {
+// substructures' lines are hidden; with redactLinks, those of the dropped
+// lines under a collapsed link (merge-media's, below level 1).
+func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r *merge.RecordMergeReport, redact, redactLinks bool) *mergeReport {
 	held := map[string]bool{}
 	for _, tag := range keep.Tags {
 		if tag.Level == 1 {
@@ -630,10 +637,11 @@ func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r
 			if c.Carried {
 				continue
 			}
+			hide := redact || redactLinks && c.Drop.Tags[0].Level > 1
 			dropped = append(dropped, mergedConflict{
 				Tag:   c.Drop.Tags[0].Tag,
-				Lines: newMergedPart(c.Drop, redact).Lines,
-				Kept:  newMergedPart(c.Keep, redact).Lines,
+				Lines: newMergedPart(c.Drop, hide).Lines,
+				Kept:  newMergedPart(c.Keep, hide).Lines,
 			})
 		}
 		report.Dropped = &dropped

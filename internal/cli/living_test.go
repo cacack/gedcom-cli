@@ -143,7 +143,9 @@ func TestRedactLiving(t *testing.T) {
 		{"merge-sources", []string{"merge-sources", sources, "@S1@", "@S2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.BIRT.SOUR", "1 TITL Example register"}},
 		{"merge-repositories", []string{"merge-repositories", sources, "@R1@", "@R2@", "-o", out}, ExitOK, []string{"repointed\t@S2@\tSOUR.REPO"}},
 		// Multimedia records are not redacted either.
-		{"merge-media", []string{"merge-media", livingWithMedia(t), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.OBJE", "moved\tNOTE\t1 NOTE Family album"}},
+		{"merge-media", []string{"merge-media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.OBJE", "moved\tNOTE\t1 NOTE Family album"}},
+		// A title under Cleo's collapsed link is hers, so it is hidden.
+		{"merge-media collapsed", []string{"merge-media", livingWithMedia(t, "1 OBJE @O1@\n2 TITL Cleo in Hiddenvale\n1 OBJE @O2@\n2 TITL Cleo at Secret Lane\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"collapsed\t@I3@\tINDI.OBJE", "dropped\tTITL\tLiving\tLiving", "moved\tNOTE\t1 NOTE Family album"}},
 		// living-changed.ged changes Ann's (@I1@) death date and Cleo's (@I3@)
 		// birthplace; living-died.ged also gives Cleo a death, so she is living
 		// in one file only and must still be hidden whichever side that is.
@@ -299,14 +301,14 @@ func livingWithSources(t *testing.T) string {
 }
 
 // livingWithMedia is the living fixture with two copies of one photo (@O1@,
-// @O2@), the second linked from Cleo, for the merge-media rows.
-func livingWithMedia(t *testing.T) string {
+// @O2@), linked from Cleo by links, for the merge-media rows.
+func livingWithMedia(t *testing.T, links string) string {
 	t.Helper()
 	b, err := os.ReadFile(living)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := strings.Replace(string(b), "1 RESI\n2 ADDR 12 Secret Lane\n", "1 RESI\n2 ADDR 12 Secret Lane\n1 OBJE @O2@\n", 1)
+	s := strings.Replace(string(b), "1 RESI\n2 ADDR 12 Secret Lane\n", "1 RESI\n2 ADDR 12 Secret Lane\n"+links, 1)
 	s = strings.Replace(s, "0 TRLR\n", "0 @O1@ OBJE\n1 FILE photos/family.jpg\n2 FORM jpg\n"+
 		"0 @O2@ OBJE\n1 FILE photos/family.jpg\n2 FORM jpg\n1 NOTE Family album\n0 TRLR\n", 1)
 	return writeTemp(t, "living-media.ged", s)
@@ -399,7 +401,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"merge-families", living, "@F1@", "@F2@"},
 		{"merge-sources", sources, "@S1@", "@S2@"},
 		{"merge-repositories", sources, "@R1@", "@R2@"},
-		{"merge-media", livingWithMedia(t), "@O1@", "@O2@"},
+		{"merge-media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@"},
 		{"convert", living, "--to", "7.0"},
 		{"repeated-events", "--fold", livingWithRepeats(t)},
 		{"repeated-names", "--fold", livingWithRepeatedNames(t)},
