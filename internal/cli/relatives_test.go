@@ -14,17 +14,17 @@ import (
 const families = "testdata/families.ged"
 
 // relativesI1 is the text output for @I1@.
-const relativesI1 = "self\t\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\t\n" +
-	"parent\t@F1@\t@I2@\tBert /Example/\t1890\t\tbirth\n" +
-	"parent\t@F1@\t@I3@\tClara /Sample/\t\t\tbirth\n" +
-	"parent\t@F2@\t@I5@\tEarl /Placeholder/\t\t\tadopted\n" +
-	"parent\t@F2@\t@I6@\tFaye /Placeholder/\t\t\tadopted\n" +
-	"sibling\t@F1@\t@I4@\tDora /Example/\t1922\t\t\n" +
-	"half-sibling\t@F5@\t@I8@\tHal /Example/\t1930\t\t\n" +
-	"spouse\t@F3@\t@I9@\tIvan /Sample/\t\t\t\n" +
-	"spouse\t@F4@\t@I11@\tKarl /Placeholder/\t\t\t\n" +
-	"child\t@F3@\t@I10@\tJill /Sample/\t1945\t\tbirth\n" +
-	"child\t@F4@\t@I12@\tLena /Placeholder/\t\t\tfoster\n"
+const relativesI1 = "self\t\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\t\t\n" +
+	"parent\t@F1@\t@I2@\tBert /Example/\t1890\t\tbirth\t\n" +
+	"parent\t@F1@\t@I3@\tClara /Sample/\t\t\tbirth\t\n" +
+	"parent\t@F2@\t@I5@\tEarl /Placeholder/\t\t\tadopted\t\n" +
+	"parent\t@F2@\t@I6@\tFaye /Placeholder/\t\t\tadopted\t\n" +
+	"sibling\t@F1@\t@I4@\tDora /Example/\t1922\t\t\t\n" +
+	"half-sibling\t@F5@\t@I8@\tHal /Example/\t1930\t\t\t\n" +
+	"spouse\t@F3@\t@I9@\tIvan /Sample/\t\t\t\t\n" +
+	"spouse\t@F4@\t@I11@\tKarl /Placeholder/\t\t\t\t\n" +
+	"child\t@F3@\t@I10@\tJill /Sample/\t1945\t\tbirth\t\n" +
+	"child\t@F4@\t@I12@\tLena /Placeholder/\t\t\tfoster\t\n"
 
 func TestRelativesText(t *testing.T) {
 	for _, xref := range []string{"@I1@", "I1"} {
@@ -59,7 +59,7 @@ func TestRelativesJSON(t *testing.T) {
 	if len(got.Relatives) != len(lines) {
 		t.Fatalf("%d relatives, want %d:\n%s", len(got.Relatives), len(lines), stdout)
 	}
-	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree"}
+	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree", "via_pedigree"}
 	for n, line := range lines {
 		want := map[string]any{}
 		for k, field := range strings.Split(line, "\t") {
@@ -80,8 +80,8 @@ func TestRelativesJSON(t *testing.T) {
 func TestRelativesSeveralFamilies(t *testing.T) {
 	_, stdout, _ := run(t, "relatives", families, "@I1@")
 	for _, want := range []string{
-		"parent\t@F1@\t@I2@\tBert /Example/\t1890\t\tbirth\n",
-		"parent\t@F2@\t@I5@\tEarl /Placeholder/\t\t\tadopted\n",
+		"parent\t@F1@\t@I2@\tBert /Example/\t1890\t\tbirth\t\n",
+		"parent\t@F2@\t@I5@\tEarl /Placeholder/\t\t\tadopted\t\n",
 		"spouse\t@F3@\t@I9@",
 		"spouse\t@F4@\t@I11@",
 	} {
@@ -102,12 +102,12 @@ func TestRelativesFromAnotherSide(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	want := "self\t\t@I2@\tBert /Example/\t1890\t\t\n" +
-		"spouse\t@F1@\t@I3@\tClara /Sample/\t\t\t\n" +
-		"spouse\t@F5@\t@I7@\tGwen /Sample/\t\t\t\n" +
-		"child\t@F1@\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\tbirth\n" +
-		"child\t@F1@\t@I4@\tDora /Example/\t1922\t\t\n" +
-		"child\t@F5@\t@I8@\tHal /Example/\t1930\t\t\n"
+	want := "self\t\t@I2@\tBert /Example/\t1890\t\t\t\n" +
+		"spouse\t@F1@\t@I3@\tClara /Sample/\t\t\t\t\n" +
+		"spouse\t@F5@\t@I7@\tGwen /Sample/\t\t\t\t\n" +
+		"child\t@F1@\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\tbirth\t\n" +
+		"child\t@F1@\t@I4@\tDora /Example/\t1922\t\t\t\n" +
+		"child\t@F5@\t@I8@\tHal /Example/\t1930\t\t\t\n"
 	if stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
 	}
@@ -115,7 +115,7 @@ func TestRelativesFromAnotherSide(t *testing.T) {
 
 func TestRelativesNone(t *testing.T) {
 	code, stdout, stderr := run(t, "relatives", families, "@I13@")
-	if code != ExitOK || stderr != "" || stdout != "self\t\t@I13@\tMoss /Example/\t\t\t\n" {
+	if code != ExitOK || stderr != "" || stdout != "self\t\t@I13@\tMoss /Example/\t\t\t\t\n" {
 		t.Errorf("text: exit = %d, stderr = %q, stdout = %q", code, stderr, stdout)
 	}
 	code, stdout, stderr = run(t, "relatives", "--format", "json", families, "@I13@")
@@ -128,7 +128,7 @@ func TestRelativesNone(t *testing.T) {
 // return reports neither the family's spouses nor its children.
 func TestRelativesOneSidedSpouseLink(t *testing.T) {
 	code, stdout, stderr := run(t, "relatives", families, "@I14@")
-	if code != ExitOK || stderr != "" || stdout != "self\t\t@I14@\tNell /Example/\t\t\t\n" {
+	if code != ExitOK || stderr != "" || stdout != "self\t\t@I14@\tNell /Example/\t\t\t\t\n" {
 		t.Errorf("exit = %d, stderr = %q, stdout = %q", code, stderr, stdout)
 	}
 }
@@ -184,12 +184,12 @@ func TestRelativesRedactLiving(t *testing.T) {
 }
 
 // relativesI2 is the text output for @I2@.
-const relativesI2 = "self\t\t@I2@\tBert /Example/\t1890\t\t\n" +
-	"spouse\t@F1@\t@I3@\tClara /Sample/\t\t\t\n" +
-	"spouse\t@F5@\t@I7@\tGwen /Sample/\t\t\t\n" +
-	"child\t@F1@\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\tbirth\n" +
-	"child\t@F1@\t@I4@\tDora /Example/\t1922\t\t\n" +
-	"child\t@F5@\t@I8@\tHal /Example/\t1930\t\t\n"
+const relativesI2 = "self\t\t@I2@\tBert /Example/\t1890\t\t\t\n" +
+	"spouse\t@F1@\t@I3@\tClara /Sample/\t\t\t\t\n" +
+	"spouse\t@F5@\t@I7@\tGwen /Sample/\t\t\t\t\n" +
+	"child\t@F1@\t@I1@\tAnn /Example/\t4 APR 1920\t1 JAN 1990\tbirth\t\n" +
+	"child\t@F1@\t@I4@\tDora /Example/\t1922\t\t\t\n" +
+	"child\t@F5@\t@I8@\tHal /Example/\t1930\t\t\t\n"
 
 // TestRelativesSeveral checks several xrefs in one call: each person's lines
 // in turn, in the order given, each person once.
@@ -198,7 +198,7 @@ func TestRelativesSeveral(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	want := relativesI2 + relativesI1 + "self\t\t@I13@\tMoss /Example/\t\t\t\n"
+	want := relativesI2 + relativesI1 + "self\t\t@I13@\tMoss /Example/\t\t\t\t\n"
 	if stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
 	}
@@ -238,7 +238,7 @@ func TestRelativesStdin(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if want := relativesI1 + relativesI2 + "self\t\t@I13@\tMoss /Example/\t\t\t\n"; stdout != want {
+	if want := relativesI1 + relativesI2 + "self\t\t@I13@\tMoss /Example/\t\t\t\t\n"; stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
 	}
 	code, stdout, stderr = runStdin(t, "I1\n", "relatives", "--format", "json", families, "-")
@@ -287,5 +287,42 @@ func TestRelativesFromDuplicates(t *testing.T) {
 	}
 	if len(got) != 2 || got[0].Person.XRef != "@I1@" || got[1].Person.XRef != "@I3@" {
 		t.Errorf("got %+v, want the group's two Coras in B", got)
+	}
+}
+
+// TestRelativesStepHalfSibling checks that a half-sibling reached only through
+// a step-parent (PEDI OTHER) is marked with that PEDI in via_pedigree, and a
+// half-sibling by birth is not, in text and JSON.
+func TestRelativesStepHalfSibling(t *testing.T) {
+	code, stdout, stderr := run(t, "relatives", pedigree, "@I1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{
+		"parent\t@F2@\t@I4@\tPeter /Placeholder/\t1940\t\tOTHER\t\n",
+		"half-sibling\t@F5@\t@I9@\tHal /Example/\t\t\t\t\n",
+		"half-sibling\t@F4@\t@I7@\tPaul /Placeholder/\t\t\t\tOTHER\n",
+	} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("stdout missing %q:\n%s", want, stdout)
+		}
+	}
+
+	code, stdout, stderr = run(t, "relatives", "--format", "json", pedigree, "@I1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
+	}
+	var got relativesReport
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatal(err)
+	}
+	marks := map[string]string{}
+	for _, r := range got.Relatives {
+		if r.Relationship == relHalfSibling {
+			marks[r.XRef] = r.ViaPedigree
+		}
+	}
+	if want := map[string]string{"@I9@": "", "@I7@": "OTHER"}; !reflect.DeepEqual(marks, want) {
+		t.Errorf("half-sibling via_pedigree = %v, want %v", marks, want)
 	}
 }

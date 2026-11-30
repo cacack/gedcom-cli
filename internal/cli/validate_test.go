@@ -658,3 +658,46 @@ func TestValidateDateWrittenFormHelp(t *testing.T) {
 		}
 	}
 }
+
+// TestValidateParentAgeNonBirthLink checks that a parent under 12 at a
+// child's birth is reported only when the child's link to that family is a
+// birth link: PEDI BIRTH or none, not OTHER, ADOPTED or FOSTER.
+func TestValidateParentAgeNonBirthLink(t *testing.T) {
+	text := fileText(t, pedigree)
+	const step = "2 PEDI OTHER\n3 PHRASE Stepchild\n"
+	if !strings.Contains(text, step) {
+		t.Fatalf("%s has no %q", pedigree, step)
+	}
+	tests := []struct {
+		pedi string
+		want bool
+	}{
+		{"2 PEDI OTHER\n", false},
+		{"2 PEDI ADOPTED\n", false},
+		{"2 PEDI FOSTER\n", false},
+		{"2 PEDI BIRTH\n", true},
+		{"", true},
+	}
+	for _, tt := range tests {
+		name := strings.TrimSpace(tt.pedi)
+		if name == "" {
+			name = "no PEDI"
+		}
+		t.Run(name, func(t *testing.T) {
+			file := writeTemp(t, "pedigree.ged", strings.Replace(text, step, tt.pedi, 1))
+			code, report, _, stderr := validateJSON(t, "--min-severity", "info", file)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			reported := false
+			for _, f := range report.Findings {
+				if f.Code == "UNREASONABLE_PARENT_AGE" && f.XRef == "@I4@" && f.RelatedXRef == "@I1@" {
+					reported = true
+				}
+			}
+			if reported != tt.want {
+				t.Errorf("UNREASONABLE_PARENT_AGE for Peter reported = %v, want %v: %+v", reported, tt.want, report.Findings)
+			}
+		})
+	}
+}

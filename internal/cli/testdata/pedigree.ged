@@ -1,0 +1,84 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+0 @I1@ INDI
+1 NAME John /Example/
+1 SEX M
+1 BIRT
+2 DATE 1950
+1 FAMC @F1@
+2 PEDI BIRTH
+1 FAMC @F2@
+2 PEDI OTHER
+3 PHRASE Stepchild
+1 FAMS @F6@
+0 @I2@ INDI
+1 NAME Richard /Example/
+1 SEX M
+1 BIRT
+2 DATE 1920
+1 FAMS @F1@
+1 FAMS @F5@
+0 @I3@ INDI
+1 NAME Mary /Sample/
+1 SEX F
+1 BIRT
+2 DATE 1925
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Peter /Placeholder/
+1 SEX M
+1 BIRT
+2 DATE 1940
+1 FAMC @F3@
+1 FAMS @F2@
+1 FAMS @F4@
+0 @I5@ INDI
+1 NAME Otto /Placeholder/
+1 SEX M
+1 FAMS @F3@
+0 @I6@ INDI
+1 NAME Rose /Other/
+1 SEX F
+1 FAMS @F4@
+0 @I7@ INDI
+1 NAME Paul /Placeholder/
+1 SEX M
+1 FAMC @F4@
+0 @I8@ INDI
+1 NAME Gwen /Other/
+1 SEX F
+1 FAMS @F5@
+0 @I9@ INDI
+1 NAME Hal /Example/
+1 SEX M
+1 FAMC @F5@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I3@
+1 CHIL @I1@
+0 @F2@ FAM
+1 HUSB @I4@
+1 WIFE @I3@
+1 CHIL @I1@
+0 @F3@ FAM
+1 HUSB @I5@
+1 CHIL @I4@
+0 @F4@ FAM
+1 HUSB @I4@
+1 WIFE @I6@
+1 CHIL @I7@
+0 @F5@ FAM
+1 HUSB @I2@
+1 WIFE @I8@
+1 CHIL @I9@
+0 @I10@ INDI
+1 NAME Kim /Example/
+1 SEX F
+1 FAMC @F6@
+0 @F6@ FAM
+1 HUSB @I1@
+1 CHIL @I10@
+0 TRLR

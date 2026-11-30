@@ -139,6 +139,7 @@ var changingWriteCommands = map[string]string{
 	"merge-families":     "TestMergeKeepsUninvolvedRecords",
 	"merge-sources":      "TestMergeSourcesKeepsUninvolvedRecords",
 	"merge-repositories": "TestMergeSourcesKeepsUninvolvedRecords",
+	"merge-media":        "TestMergeSourcesKeepsUninvolvedRecords",
 }
 
 // TestWriteCommandsListed checks that the commands with an --output flag are

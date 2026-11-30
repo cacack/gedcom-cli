@@ -7,7 +7,7 @@ terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
 **Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `diff` and `combine`. Flags and JSON output may change until v1.0.
 
 ## Install
 
@@ -74,8 +74,9 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`repeated-events`](#repeated-events) | Report events a record holds twice, and fold them into one, writing a new file |
 | [`repeated-names`](#repeated-names) | Report names a person holds twice, and fold them into one, writing a new file |
 | [`fold-event`](#fold-event) | Fold one named event of a record into another, noting the values that lose, writing a new file |
-| [`merge-sources`](#merge-sources-and-merge-repositories) | Fold one source into another, writing a new file |
-| [`merge-repositories`](#merge-sources-and-merge-repositories) | Fold one repository into another, writing a new file |
+| [`merge-sources`](#merge-sources-merge-repositories-and-merge-media) | Fold one source into another, writing a new file |
+| [`merge-repositories`](#merge-sources-merge-repositories-and-merge-media) | Fold one repository into another, writing a new file |
+| [`merge-media`](#merge-sources-merge-repositories-and-merge-media) | Fold one multimedia record into another, writing a new file |
 | [`combine`](#combine) | Join files into one, writing a new file |
 
 Each section below says what a command is for and shows a typical run.
@@ -197,6 +198,17 @@ gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
 gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
 ```
 
+`--living-reason` adds why: `living_reason`, the rule that decided (`death`,
+`old-event`, `old-family-event`, `old-child-event`, `within-threshold` or
+`no-dates`), and the event it went by: `living_event` (its tag),
+`living_date` (as written) and `living_event_of` (the person, the family or
+the child it is on). For `death` the event is the `DEAT`, or failing one the
+`BURI` or `CREM`, so the people dead by burial or cremation only are:
+
+```sh
+gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'
+```
+
 `list <file> names` lists each `NAME` line of each individual, one per row in
 file order, so a person's later names show too: xref, the name's position
 among the person's names, the value, the `GIVN`, `SURN`, `NSFX`, `NICK` and
@@ -275,11 +287,17 @@ Walk one person's line by generation (1 is parents or children, 2
 grandparents or grandchildren), one row per relative in `list indi`'s fields
 with the generation first. These and [`relatives`](#relatives) follow a
 family link only when both sides record it: a `FAMS` or `FAMC` on the person,
-and a `HUSB`, `WIFE` or `CHIL` naming them on the family.
+and a `HUSB`, `WIFE` or `CHIL` naming them on the family. Both follow birth
+links only (`PEDI BIRTH` or no `PEDI`): `ancestors` leaves out a step-parent,
+adoptive or foster parent and their ancestors, and `descendants` leaves out a
+stepchild, adoptive or foster child and everyone reached only through them.
+`--all-links` follows every link, whatever its `PEDI`.
 
 ```sh
 gedcom ancestors family.ged @I1@
 gedcom descendants --generations 2 family.ged I1
+gedcom ancestors --all-links family.ged @I1@
+gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
 ```
 
@@ -295,7 +313,10 @@ Prints a person and their immediate family, one per line: the person
 (`self`), then parents, siblings, spouses and children. Each line gives the
 relationship, the family it comes through, the person, and the child's
 pedigree (`PEDI`) in that family where the file gives one, so birth and
-adoptive parents, or two marriages, show separately:
+adoptive parents, or two marriages, show separately. A sibling or
+half-sibling line ends with the `PEDI` of the person's own link through
+which the sibling is reached, empty for a birth link, so a half-sibling
+through a step-parent (`PEDI OTHER`) is marked `OTHER`:
 
 ```sh
 gedcom relatives family.ged I1
@@ -1059,7 +1080,7 @@ rows of xref, tag, keep and drop, counted in the input as read, and applies
 every row or none. The output is validated before it is written, as for
 `retag`, and every other line of the file is written as read.
 
-### merge-sources and merge-repositories
+### merge-sources, merge-repositories and merge-media
 
 `merge-sources` folds one source record into another: a file combined from
 two exports of one site often holds the same source many times. Every
@@ -1090,7 +1111,31 @@ as `dropped`, beside the kept one, and is not in the output. Other lines
 `conflict` when the kept record already held that tag with other lines.
 `--help` lists what each command carries. Run `validate` on the result.
 
-One run can merge many pairs, on all four merge commands. Name several drops
+`merge-media` does the same for two multimedia (`OBJE`) records, such as one
+photo an export wrote twice, repointing every `OBJE` link to the dropped
+record:
+
+```sh
+gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
+```
+
+```text
+moved	NOTE	1 NOTE Scanned from the family album
+folded	FILE	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820
+dropped	TITL	2 TITL Ada, 1820	2 TITL Portrait
+repointed	@I2@	INDI.BIRT.SOUR.OBJE
+repointed	@I2@	INDI.BIRT.OBJE
+collapsed	@I1@	INDI.OBJE
+```
+
+A `FILE` the kept record holds with the same path is `folded` into it, with
+the lines under it the kept one lacks; a `FILE` with another path is carried
+beside the kept one and reported as a `conflict`, since the record then names
+two files. A record that linked both is left with one link, the other
+`collapsed`; a `TITL` (or, in 7.0, a `CROP`) under the removed link that
+differs from the kept link's is reported as `dropped`.
+
+One run can merge many pairs, on all five merge commands. Name several drops
 after the keep, or give `--batch` a tab-separated file of pairs, one per
 line: keep, then drop. Blank lines and lines starting with `#` are skipped:
 

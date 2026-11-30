@@ -462,6 +462,10 @@ func TestMergeUsage(t *testing.T) {
 		{"same repository", []string{"merge-repositories", sourcesFixture, "R1", "R1", "-o", out}, ExitUsage, "keep and drop are both @R1@"},
 		{"missing repository", []string{"merge-repositories", sourcesFixture, "R9", "R1", "-o", out}, ExitError, "no such record: @R9@"},
 		{"source to merge-repositories", []string{"merge-repositories", sourcesFixture, "R1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a repository"},
+		{"same media", []string{"merge-media", mergeMediaFixture, "O1", "@O1@", "-o", out}, ExitUsage, "keep and drop are both @O1@"},
+		{"missing media", []string{"merge-media", mergeMediaFixture, "O9", "O1", "-o", out}, ExitError, "no such record: @O9@"},
+		{"source to merge-media", []string{"merge-media", mergeMediaFixture, "O1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a multimedia record"},
+		{"fold-events on merge-media", []string{"merge-media", "--fold-events", mergeMediaFixture, "O1", "O2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 		{"fold-events on merge-sources", []string{"merge-sources", "--fold-events", sourcesFixture, "S1", "S2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 	}
 	for _, tt := range tests {
@@ -481,7 +485,7 @@ func TestMergeUsage(t *testing.T) {
 }
 
 func TestMergeHelp(t *testing.T) {
-	for _, cmd := range []string{"merge-people", "merge-families", "merge-sources", "merge-repositories"} {
+	for _, cmd := range []string{"merge-people", "merge-families", "merge-sources", "merge-repositories", "merge-media"} {
 		code, stdout, _ := run(t, cmd, "--help")
 		if code != ExitOK || !strings.Contains(stdout, "gedcom "+cmd+" family.ged @") {
 			t.Errorf("%s --help: exit = %d, lacks an example:\n%s", cmd, code, stdout)
@@ -498,6 +502,12 @@ func TestMergeHelp(t *testing.T) {
 	for _, want := range []string{"is carried", "reported as dropped", "collapsed     xref, path"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("merge-repositories --help lacks %q", want)
+		}
+	}
+	_, stdout, _ = run(t, "merge-media", "--help")
+	for _, want := range []string{"is folded into it", "reported as dropped", "folded        tag, lines, into", "dropped       tag, lines, kept", "collapsed     xref, path"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("merge-media --help lacks %q", want)
 		}
 	}
 }
@@ -653,24 +663,112 @@ func TestMergeRepositories(t *testing.T) {
 	}
 }
 
-// TestMergeSourcesKeepsUninvolvedRecords settles C2 for merge-sources and
-// merge-repositories: every record the merge does not touch is written byte
-// for byte.
-func TestMergeSourcesKeepsUninvolvedRecords(t *testing.T) {
-	input, err := os.ReadFile(sourcesFixture)
+// mergeMediaFixture holds one photo of Ada as @O1@ and @O2@, the second titled
+// and noted, and a register scan as @O3@, with another RESN. Ada (@I1@)
+// links @O1@ and @O2@ under two titles, Bert's (@I2@) birth links @O2@, and
+// the source @S1@ links @O3@.
+const mergeMediaFixture = "testdata/merge-media.ged"
+
+// TestMergeMedia merges two copies of one photo, then a different file: the
+// same FILE is folded, a second link from one record collapsed with its
+// differing TITL dropped, another FILE carried beside keep's as a conflict,
+// and a differing RESN dropped.
+func TestMergeMedia(t *testing.T) {
+	out, stdout := runMerge(t, "merge-media", mergeMediaFixture, "O1", "O2")
+	want := "moved\tNOTE\t1 NOTE Scanned from the family album\n" +
+		"folded\tFILE\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\n" +
+		"dropped\tTITL\t2 TITL Ada, 1820\t2 TITL Portrait\n" +
+		"repointed\t@I2@\tINDI.BIRT.SOUR.OBJE\n" +
+		"repointed\t@I2@\tINDI.BIRT.OBJE\n" +
+		"collapsed\t@I1@\tINDI.OBJE\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertValid(t, out)
+	doc, err := decodeFile(out)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if doc.GetRecord("@O2@") != nil || pointedXRefs(doc)["@O2@"] {
+		t.Error("@O2@ is still in the output, or a record points at it")
+	}
+	code, stdout, _ := run(t, "get", out, "@I1@", "@I2@", "@O1@")
+	for _, want := range []string{
+		"0 @I1@ INDI\n1 NAME Ada /Example/\n1 OBJE @O1@\n2 TITL Portrait\n0 @I2@",
+		"2 DATE 1801\n2 SOUR @S1@\n3 OBJE @O1@\n2 OBJE @O1@\n",
+		"0 @O1@ OBJE\n1 RESN PRIVACY\n1 FILE photos/ada.jpg\n2 FORM image/jpeg\n2 TITL Ada Example, about 1820\n1 NOTE Scanned from the family album\n",
+	} {
+		if code != ExitOK || !strings.Contains(stdout, want) {
+			t.Errorf("merged records lack %q:\n%s", want, stdout)
+		}
+	}
+
+	// Another file is carried beside keep's, and reported as a conflict only:
+	// it is in the output, so it is not dropped.
+	out, stdout = runMerge(t, "merge-media", mergeMediaFixture, "O1", "O3")
+	want = "conflict\tFILE\t1 FILE scans/register-p12.tif | 2 FORM image/tiff\n" +
+		"dropped\tRESN\t1 RESN CONFIDENTIAL\t1 RESN PRIVACY\n" +
+		"repointed\t@S1@\tSOUR.OBJE\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertValid(t, out)
+	code, stdout, _ = run(t, "get", out, "@O1@")
+	if want := "0 @O1@ OBJE\n1 RESN PRIVACY\n1 FILE photos/ada.jpg\n2 FORM image/jpeg\n1 FILE scans/register-p12.tif\n2 FORM image/tiff\n"; code != ExitOK || stdout != want {
+		t.Errorf("get @O1@ = %q, want %q", stdout, want)
+	}
+
+	_, stdout = runMerge(t, "merge-media", mergeMediaFixture, "--format", "json", "O1", "O3")
+	var got mergeReport
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	resn := mergedConflict{Tag: "RESN", Lines: []string{"1 RESN CONFIDENTIAL"}, Kept: []string{"1 RESN PRIVACY"}}
+	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{resn}) {
+		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, resn)
+	}
+	file := mergedPart{Tag: "FILE", Lines: []string{"1 FILE scans/register-p12.tif", "2 FORM image/tiff"}, Conflict: true}
+	if !reflect.DeepEqual(got.Moved, []mergedPart{file}) || got.Candidates != nil {
+		t.Errorf("report = %+v, want moved = [%+v] and no candidates", got, file)
+	}
+}
+
+// TestMergeMediaSeveral takes merge-sources' forms to merge-media.
+func TestMergeMediaSeveral(t *testing.T) {
+	want, wantReport := mergeOneByOne(t, "merge-media", mergeMediaFixture, [2]string{"@O1@", "@O2@"}, [2]string{"@O1@", "@O3@"})
+	out, stdout := runMerge(t, "merge-media", mergeMediaFixture, "O1", "O2", "O3")
+	assertSameFile(t, out, want)
+	if stdout != wantReport || !strings.Contains(stdout, "@O1@\t@O3@\tconflict\tFILE\t") {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
+	}
+	pairs := writeTemp(t, "pairs.tsv", "O1\tO2\nO1\tO3\n")
+	out, stdout = runMerge(t, "merge-media", mergeMediaFixture, "--batch", pairs)
+	assertSameFile(t, out, want)
+	if stdout != wantReport {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
+	}
+}
+
+// TestMergeSourcesKeepsUninvolvedRecords settles C2 for merge-sources and
+// merge-repositories and merge-media: every record the merge does not touch
+// is written byte for byte.
+func TestMergeSourcesKeepsUninvolvedRecords(t *testing.T) {
 	for _, tt := range []struct {
 		cmd      string
+		in       string
 		args     []string
 		involved []string // keep, drop and the records repointed
 	}{
-		{"merge-sources", []string{"S1", "S2"}, []string{"@S1@", "@S2@", "@I1@", "@I2@", "@N1@"}},
-		{"merge-repositories", []string{"R1", "R2"}, []string{"@R1@", "@R2@", "@S2@"}},
+		{"merge-sources", sourcesFixture, []string{"S1", "S2"}, []string{"@S1@", "@S2@", "@I1@", "@I2@", "@N1@"}},
+		{"merge-repositories", sourcesFixture, []string{"R1", "R2"}, []string{"@R1@", "@R2@", "@S2@"}},
+		{"merge-media", mergeMediaFixture, []string{"O1", "O2"}, []string{"@O1@", "@O2@", "@I1@", "@I2@"}},
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
-			out, _ := runMerge(t, tt.cmd, sourcesFixture, tt.args...)
+			input, err := os.ReadFile(tt.in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			out, _ := runMerge(t, tt.cmd, tt.in, tt.args...)
 			output, err := os.ReadFile(out)
 			if err != nil {
 				t.Fatal(err)
