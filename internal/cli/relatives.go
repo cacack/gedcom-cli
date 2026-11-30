@@ -25,6 +25,7 @@ type kinRow struct {
 	Relationship string `json:"relationship"`
 	Family       string `json:"family"`
 	Pedigree     string `json:"pedigree"`
+	OwnPedigree  string `json:"own_pedigree"`
 }
 
 // relativesReport is the JSON form of relatives.
@@ -34,7 +35,7 @@ type relativesReport struct {
 }
 
 func (r kinRow) fields() []string {
-	return []string{r.Relationship, r.Family, r.XRef, r.Name, r.Birth, r.Death, r.Pedigree}
+	return []string{r.Relationship, r.Family, r.XRef, r.Name, r.Birth, r.Death, r.Pedigree, r.OwnPedigree}
 }
 
 func newRelativesCmd() *cobra.Command {
@@ -47,7 +48,7 @@ person, then their parents, siblings, spouses and children, in file order
 
 Text output is tab-separated with no header. The fields are:
 
-  relationship, family, xref, name, birth, death, pedigree
+  relationship, family, xref, name, birth, death, pedigree, own_pedigree
 
 relationship is self, parent, sibling, half-sibling, spouse or child. family
 is the family the relative comes through: for a parent or sibling, a family
@@ -62,9 +63,17 @@ pedigree is the PEDI of the child's link to that family (birth, adopted,
 foster, ...) as written, or empty when the file gives none: the person's own
 link for a parent, the relative's for a sibling or child. Spouses have none.
 
+own_pedigree, on a sibling or half-sibling line only, is the PEDI of the
+person's own link through which the sibling is reached: for a sibling, the
+link to the shared family; for a half-sibling, the link to the shared parent.
+It is empty for a birth link (PEDI BIRTH in any case, or no PEDI), and a birth
+link wins when there are several. So a half-sibling reached only through a
+step-parent (PEDI OTHER), or an adoptive or foster parent, is marked with
+that PEDI, and a half-sibling by birth is not.
+
 --format json prints one object: "person", with the keys of 'gedcom list'
 indi (xref, name, birth, death), and "relatives", an array of objects with
-those keys plus relationship, family and pedigree. The person is not repeated
+those keys plus relationship, family, pedigree and own_pedigree. The person is not repeated
 in "relatives".
 
 Several people may be given in one call, which reads the file once. An xref
@@ -140,33 +149,34 @@ stdin to get an array every time.
 // order. The result is never nil, so that no relatives is [] in JSON.
 func relatives(doc *gedcom.Document, living map[*gedcom.Individual]bool, person *gedcom.Individual) []kinRow {
 	rows := []kinRow{}
-	add := func(i *gedcom.Individual, relationship string, fam *gedcom.Family, pedigree string) {
+	add := func(i *gedcom.Individual, relationship string, fam *gedcom.Family, pedigree, ownPedigree string) {
 		rows = append(rows, kinRow{
 			indiRow:      indiRowOf(i, living[i]),
 			Relationship: relationship,
 			Family:       fam.XRef,
 			Pedigree:     pedigree,
+			OwnPedigree:  ownPedigree,
 		})
 	}
 	for _, link := range person.ParentLinks(doc) {
-		add(link.Individual, relParent, link.Family, link.Pedigree)
+		add(link.Individual, relParent, link.Family, link.Pedigree, "")
 	}
 	for _, sib := range person.Siblings(doc) {
 		relationship := relSibling
 		if sib.Half {
 			relationship = relHalfSibling
 		}
-		add(sib.Individual, relationship, sib.Family, pedigreeIn(sib.Individual, sib.Family))
+		add(sib.Individual, relationship, sib.Family, pedigreeIn(sib.Individual, sib.Family), sib.Pedigree)
 	}
 	families := person.FamiliesAsSpouse(doc)
 	for _, fam := range families {
 		if spouse := otherSpouse(doc, fam, person); spouse != nil {
-			add(spouse, relSpouse, fam, "")
+			add(spouse, relSpouse, fam, "", "")
 		}
 	}
 	for _, fam := range families {
 		for _, child := range fam.ChildrenIndividuals(doc) {
-			add(child, relChild, fam, pedigreeIn(child, fam))
+			add(child, relChild, fam, pedigreeIn(child, fam), "")
 		}
 	}
 	return rows

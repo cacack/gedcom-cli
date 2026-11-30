@@ -125,10 +125,10 @@ func TestOneWayLinks(t *testing.T) {
 		{"descendants, one-way FAMS", []string{"descendants", oneWay, "I1"}, "1\t@I2@\tChild /A/\t\t\ttrue\n"},
 		{"ancestors, one-way FAMS", []string{"ancestors", oneWay, "I5"}, "1\t@I3@\tHusband /B/\t\t\ttrue\n1\t@I4@\tWife /B/\t\t\ttrue\n"},
 		{"ancestors, one-way FAMC", []string{"ancestors", oneWay, "I6"}, ""},
-		{"relatives, one-way FAMS", []string{"relatives", oneWay, "I2"}, "self\t\t@I2@\tChild /A/\t\t\t\nparent\t@F1@\t@I1@\tParent /A/\t\t\t\n"},
-		{"relatives, one-way FAMC", []string{"relatives", oneWay, "I6"}, "self\t\t@I6@\tStray /C/\t\t\t\n"},
+		{"relatives, one-way FAMS", []string{"relatives", oneWay, "I2"}, "self\t\t@I2@\tChild /A/\t\t\t\t\nparent\t@F1@\t@I1@\tParent /A/\t\t\t\t\n"},
+		{"relatives, one-way FAMC", []string{"relatives", oneWay, "I6"}, "self\t\t@I6@\tStray /C/\t\t\t\t\n"},
 		{"ancestors, one-way CHIL", []string{"ancestors", oneWay, "I7"}, ""},
-		{"relatives, one-way CHIL", []string{"relatives", oneWay, "I1"}, "self\t\t@I1@\tParent /A/\t\t\t\nchild\t@F1@\t@I2@\tChild /A/\t\t\t\n"},
+		{"relatives, one-way CHIL", []string{"relatives", oneWay, "I1"}, "self\t\t@I1@\tParent /A/\t\t\t\t\nchild\t@F1@\t@I2@\tChild /A/\t\t\t\t\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -189,5 +189,59 @@ func TestWalkErrors(t *testing.T) {
 				t.Errorf("stderr = %q, want it to contain %q", stderr, tt.stderr)
 			}
 		})
+	}
+}
+
+// pedigree is a synthetic file where John (@I1@) is a birth child of Richard
+// and Mary (@F1@, PEDI BIRTH) and a stepchild of Peter and Mary (@F2@, PEDI
+// OTHER). Peter, ten years old at John's birth, has a father Otto and a son
+// Paul by another wife; Richard has a son Hal by another wife.
+const pedigree = "testdata/pedigree.ged"
+
+// TestAncestorsBirthLinks checks that ancestors follows birth links only, so
+// a step-parent and his own ancestors are left out, unless --all-links is
+// given; and that the help says so.
+func TestAncestorsBirthLinks(t *testing.T) {
+	const birth = "1\t@I2@\tRichard /Example/\t1920\t\ttrue\n" +
+		"1\t@I3@\tMary /Sample/\t1925\t\ttrue\n"
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"birth links by default", []string{"ancestors", pedigree, "@I1@"}, birth},
+		{"all links", []string{"ancestors", "--all-links", pedigree, "@I1@"}, birth +
+			"1\t@I4@\tPeter /Placeholder/\t1940\t\ttrue\n" +
+			"2\t@I5@\tOtto /Placeholder/\t\t\ttrue\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := run(t, append(tt.args, "--reference-year", referenceYear)...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			if stdout != tt.want {
+				t.Errorf("stdout =\n%s\nwant\n%s", stdout, tt.want)
+			}
+		})
+	}
+
+	code, stdout, stderr := run(t, "ancestors", "--format", "json", "--reference-year", referenceYear, pedigree, "@I1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(got) != 2 || got[0]["xref"] != "@I2@" || got[1]["xref"] != "@I3@" {
+		t.Errorf("json = %v, want Richard and Mary only", got)
+	}
+
+	_, help, _ := run(t, "ancestors", "--help")
+	for _, want := range []string{"Only birth links are followed", "--all-links"} {
+		if !strings.Contains(help, want) {
+			t.Errorf("help does not say %q:\n%s", want, help)
+		}
 	}
 }

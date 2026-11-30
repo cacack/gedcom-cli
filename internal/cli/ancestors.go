@@ -30,15 +30,34 @@ CHIL. A link only one side records is not followed.`
 // Document.AncestorsWithGenerations.
 type walkFunc func(doc *gedcom.Document, xref string, maxGenerations int) []gedcom.Relative
 
+// birthLinkRule is the rule ancestors says in its help for a parent family the
+// person is not a birth child of: gedcom-go's IsBirthPedigree.
+const birthLinkRule = `Only birth links are followed: a parent family counts when the child's FAMC
+to it has PEDI BIRTH (in any case) or no PEDI. A parent reached only through
+an ADOPTED, FOSTER, SEALING, OTHER or other link, such as a step-parent, is
+left out, and so are that parent's ancestors. A parent reached through both a
+birth and a non-birth link is kept. --all-links follows every parent family,
+whatever its PEDI.`
+
 func newAncestorsCmd() *cobra.Command {
-	return newWalkCmd("ancestors", "parents", "grandparents",
-		"the husband before the wife, and several parent families (birth, adoptive,\nstep) in file order.",
-		(*gedcom.Document).AncestorsWithGenerations)
+	var cmd *cobra.Command
+	cmd = newWalkCmd("ancestors", "parents", "grandparents",
+		"the husband before the wife, and several parent families in file order.\n\n"+birthLinkRule,
+		func(doc *gedcom.Document, xref string, maxGenerations int) []gedcom.Relative {
+			if all, _ := cmd.Flags().GetBool("all-links"); all {
+				return doc.AncestorsWithGenerations(xref, maxGenerations)
+			}
+			return doc.BirthAncestorsWithGenerations(xref, maxGenerations)
+		})
+	cmd.Example += "\n  gedcom ancestors --all-links family.ged @I1@"
+	cmd.Flags().Bool("all-links", false, "follow adoptive, foster, step and other non-birth parent links too")
+	return cmd
 }
 
 // newWalkCmd builds ancestors or descendants: the two differ only in the
-// words of their help and the library walk they call.
-func newWalkCmd(name, first, second, order string, walk walkFunc) *cobra.Command {
+// words of their help and the library walk they call. rules is the help's
+// paragraph on the order of rows and any rule of the walk's own.
+func newWalkCmd(name, first, second, rules string, walk walkFunc) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   name + " <file> <xref>",
 		Short: fmt.Sprintf("List a person's %s by generation: %s, %s and on", name, first, second),
@@ -56,7 +75,7 @@ Rows are ordered by generation, then in gedcom-go's order within it:
 A person reached by more than one path (pedigree collapse, such as a cousin
 marriage) is listed once, at the generation of the shortest path.
 
-%[5]s`, name, first, second, order, linkRule),
+%[5]s`, name, first, second, rules, linkRule),
 		Example: fmt.Sprintf(`  gedcom %[1]s family.ged @I1@
   gedcom %[1]s --generations 3 family.ged I1
   gedcom %[1]s --format json family.ged @I1@ | jq '.[] | select(.generation == 2)'`, name),

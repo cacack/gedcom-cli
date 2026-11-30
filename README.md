@@ -287,11 +287,15 @@ Walk one person's line by generation (1 is parents or children, 2
 grandparents or grandchildren), one row per relative in `list indi`'s fields
 with the generation first. These and [`relatives`](#relatives) follow a
 family link only when both sides record it: a `FAMS` or `FAMC` on the person,
-and a `HUSB`, `WIFE` or `CHIL` naming them on the family.
+and a `HUSB`, `WIFE` or `CHIL` naming them on the family. `ancestors` follows
+birth links only (`PEDI BIRTH` or no `PEDI`), so a step-parent, adoptive or
+foster parent and their ancestors are left out; `--all-links` follows every
+parent family.
 
 ```sh
 gedcom ancestors family.ged @I1@
 gedcom descendants --generations 2 family.ged I1
+gedcom ancestors --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
 ```
 
@@ -307,7 +311,10 @@ Prints a person and their immediate family, one per line: the person
 (`self`), then parents, siblings, spouses and children. Each line gives the
 relationship, the family it comes through, the person, and the child's
 pedigree (`PEDI`) in that family where the file gives one, so birth and
-adoptive parents, or two marriages, show separately:
+adoptive parents, or two marriages, show separately. A sibling or
+half-sibling line ends with the `PEDI` of the person's own link through
+which the sibling is reached, empty for a birth link, so a half-sibling
+through a step-parent (`PEDI OTHER`) is marked `OTHER`:
 
 ```sh
 gedcom relatives family.ged I1
