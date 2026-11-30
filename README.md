@@ -863,7 +863,9 @@ wrote out.ged: 1 event added, 1 citation, 1 record changed, 1 refused
 Each event goes at the end of its record as `1 MARR`, `2 DATE`, `2 SOUR` and
 `3 PAGE` lines, the date written as `rewrite-dates` writes it. A record that
 already has an event of that tag is refused and named in the report, and the
-other events are still added; `--repeat` adds a second one anyway. An xref
+other events are still added; `--repeat` adds a second one anyway. In JSON,
+a refused event's `existing` is the input line of the event already there,
+or `0` when an earlier event of the table added it. An xref
 the file lacks, a source that is not a `SOUR` record, a date gedcom-go does
 not parse or a malformed row is reported with its table line, and nothing is
 written. The command decides nothing: the output is validated before it is

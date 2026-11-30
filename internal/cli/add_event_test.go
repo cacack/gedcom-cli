@@ -226,6 +226,28 @@ func TestAddEventJSON(t *testing.T) {
 	}
 }
 
+// TestAddEventJSONRefusedByTable checks that an event refused because an
+// earlier event of the table added its tag says so with "existing": 0.
+func TestAddEventJSONRefusedByTable(t *testing.T) {
+	code, _, stdout, _ := runAddEvent(t, addEventGED,
+		"@F12@\tMARR\t3 MAY 1901\t\t\n@F12@\tMARR\t1902\t\t\n", "--format", "json")
+	if code != ExitOK {
+		t.Fatalf("exit = %d", code)
+	}
+	var report struct {
+		Refused []map[string]any `json:"refused"`
+	}
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(report.Refused) != 1 {
+		t.Fatalf("refused = %+v", report.Refused)
+	}
+	if existing, ok := report.Refused[0]["existing"]; !ok || existing != float64(0) {
+		t.Errorf("refused[0] existing = %v (present %v), want 0", existing, ok)
+	}
+}
+
 // TestAddEventStdout checks -o -: the file on stdout, the report on stderr.
 func TestAddEventStdout(t *testing.T) {
 	table := writeTemp(t, "events.tsv", addEventTable+"@F12@\tDIV\t1910\t\t\n")

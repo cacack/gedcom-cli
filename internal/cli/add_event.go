@@ -56,8 +56,8 @@ type tableEvent struct {
 	Rows []int `json:"rows"`
 	// Existing, for a refused event, is the input line of the record's
 	// first event of that tag, or 0 when an earlier event of the table
-	// added it.
-	Existing int `json:"existing,omitempty"`
+	// added it. It is 0 for an added event.
+	Existing int `json:"existing"`
 
 	record *gedcom.Record
 }
