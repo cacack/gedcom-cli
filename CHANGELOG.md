@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.12.1](https://github.com/cacack/gedcom-cli/compare/v0.12.0...v0.12.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **media:** give a new OBJE record the xref after the highest ([eae588c](https://github.com/cacack/gedcom-cli/commit/eae588c280820611917fb1be1820b1147cc70469))
+* **media:** number new OBJE records from one scan per run ([204dd18](https://github.com/cacack/gedcom-cli/commit/204dd18b11893450a5792be86ce531eda91e479b))
+* **merge-media:** fold a FILE whose FORM keep holds with lines under it ([c150021](https://github.com/cacack/gedcom-cli/commit/c150021fb643a1c74e5192c7fb8f471e536c9596))
+
 ## [0.12.0](https://github.com/cacack/gedcom-cli/compare/v0.11.0...v0.12.0) (2026-11-30)
 
 
