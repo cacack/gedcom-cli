@@ -60,9 +60,12 @@ citation in a record, and write the result to --output, or to stdout with
 
 The file is linked through an OBJE record: the first one with a FILE of that
 path is reused, otherwise a new one is created (FILE, with FORM and TITL
-under it, as the encoder writes them for the file's version) with the first
-free xref of the form @O1@ that no record already points at. The record then
-gets an OBJE line pointing at it, unless it already has one. Running the same command again changes nothing.
+under it, as the encoder writes them for the file's version). A new record's
+xref is @O<n>@ with n one more than the highest n of any @O<n>@ the file
+defines or points at (@O1@ in a file with none), so an xref freed below the
+highest one left, by a record deleted or merged away, is not given to a new
+one. The record then gets an OBJE line pointing at it, unless it already has
+one. Running the same command again changes nothing.
 
 --source, with --in, links the file from a citation instead: the SOUR line
 pointing at --source directly under the structure --in names, in the record
@@ -290,7 +293,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 	// Citations are linked in the records' Tags first, and the entities
 	// rebuilt from them, so the record links added to the entities after
 	// are not overwritten.
-	pointed := pointedXRefs(doc)
+	lastObject := highestXRef(doc, pointedXRefs(doc), "O")
 	added := make([]mediaAdded, len(rows))
 	citedAny := false
 	for i, row := range rows {
@@ -299,8 +302,9 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 		result := mediaAdded{To: t.record.XRef, Path: filePath, Action: actionLinked}
 		object := findMediaObject(doc, filePath)
 		if object == nil {
+			lastObject++
 			object = &gedcom.MediaObject{
-				XRef:  freeXRef(doc, pointed, "O"),
+				XRef:  "@O" + strconv.Itoa(lastObject) + "@",
 				Files: []*gedcom.MediaFile{{FileRef: filePath, Form: t.form, Title: row.title}},
 			}
 			if err := doc.AddRecord(&gedcom.Record{XRef: object.XRef, Type: gedcom.RecordTypeMedia, Entity: object}); err != nil {
@@ -594,14 +598,25 @@ func pointedXRefs(doc *gedcom.Document) map[string]bool {
 	return pointed
 }
 
-// freeXRef returns the first xref @<prefix>N@, from N = 1, that doc does not
-// define and that is not in pointed, so a new record never picks up a
-// dangling pointer meant for a record that no longer exists.
-func freeXRef(doc *gedcom.Document, pointed map[string]bool, prefix string) string {
-	for n := 1; ; n++ {
-		xref := "@" + prefix + strconv.Itoa(n) + "@"
-		if doc.GetRecord(xref) == nil && !pointed[xref] {
-			return xref
+// highestXRef returns the highest N of any @<prefix>N@ that doc defines or
+// that is in pointed, or 0 if there is none. A new record numbered after it
+// takes neither a dangling pointer's xref nor one freed below it.
+func highestXRef(doc *gedcom.Document, pointed map[string]bool, prefix string) int {
+	highest := 0
+	count := func(xref string) {
+		digits, ok := strings.CutPrefix(strings.Trim(xref, "@"), prefix)
+		if !ok || digits == "" || strings.Trim(digits, "0123456789") != "" {
+			return
+		}
+		if n, err := strconv.Atoi(digits); err == nil && n > highest {
+			highest = n
 		}
 	}
+	for _, record := range doc.Records {
+		count(record.XRef)
+	}
+	for xref := range pointed {
+		count(xref)
+	}
+	return highest
 }

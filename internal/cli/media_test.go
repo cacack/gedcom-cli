@@ -555,6 +555,27 @@ func TestMediaAddSkipsDanglingXRef(t *testing.T) {
 	}
 }
 
+// A new record takes the xref after the highest of its form, not one freed
+// by a record deleted or merged away: with @O2@ gone from @O1@ and @O3@, the
+// new records are @O4@ and @O5@. Other forms (@OX@, @O1A@, @M9@) are ignored.
+func TestMediaAddSkipsXRefGap(t *testing.T) {
+	ged := strings.Replace(mediaGED, "0 @O2@ OBJE\n", "0 @O3@ OBJE\n", 1)
+	ged = strings.Replace(ged, "0 TRLR\n", "0 @OX@ OBJE\n1 FILE a.jpg\n0 @O1A@ OBJE\n1 FILE b.jpg\n0 @M9@ OBJE\n1 FILE c.jpg\n0 TRLR\n", 1)
+	file, _ := mediaFixture(t, ged)
+	batch := filepath.Join(t.TempDir(), "links.tsv")
+	if err := os.WriteFile(batch, []byte("@I2@\tphotos/cara.jpg\n@F1@\tphotos/dan.jpg\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "media", "add", file, "--batch", batch, "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := "@I2@\t@O4@\tcreated\tphotos/cara.jpg\n@F1@\t@O5@\tcreated\tphotos/dan.jpg\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
+	}
+}
+
 // -o - puts the GEDCOM on stdout and the report on stderr.
 func TestMediaAddToStdout(t *testing.T) {
 	file, root := mediaFixture(t, mediaGED, "photos/cara.jpg")
@@ -653,16 +674,16 @@ func TestMediaAddCitation(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if want := "@I1@\t@O1@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
+	if want := "@I1@\t@O10@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 	got := readFile(t, out)
 	added := addedLines(t, got, citeGED)
-	want := []string{"3 OBJE @O1@", "0 @O1@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg"}
+	want := []string{"3 OBJE @O10@", "0 @O10@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg"}
 	if strings.Join(added, "\n") != strings.Join(want, "\n") {
 		t.Errorf("added lines = %q, want %q", added, want)
 	}
-	if !strings.Contains(got, "2 SOUR @S1@\n3 PAGE p. 12\n3 OBJE @O1@\n2 SOUR @S2@\n") {
+	if !strings.Contains(got, "2 SOUR @S1@\n3 PAGE p. 12\n3 OBJE @O10@\n2 SOUR @S2@\n") {
 		t.Errorf("link is not under the BIRT's citation of @S1@:\n%s", got)
 	}
 	if code, stdout, _ := run(t, "validate", out); code != ExitOK {
@@ -675,7 +696,7 @@ func TestMediaAddCitation(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
-	if want := "@I1@\t@O1@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
+	if want := "@I1@\t@O10@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"; stdout != want {
 		t.Errorf("second run stdout = %q, want %q", stdout, want)
 	}
 	if readFile(t, again) != got {
@@ -730,10 +751,10 @@ func TestMediaAddCitationPage(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if want := "@I1@\t@O1@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n"; stdout != want {
+	if want := "@I1@\t@O10@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
-	if !strings.Contains(readFile(t, out), "3 PAGE Entry 4\n3 OBJE @O1@\n1 SOUR @S1@") {
+	if !strings.Contains(readFile(t, out), "3 PAGE Entry 4\n3 OBJE @O10@\n1 SOUR @S1@") {
 		t.Errorf("link is not under the citation with PAGE Entry 4:\n%s", readFile(t, out))
 	}
 }
@@ -797,22 +818,22 @@ func TestMediaAddCitationBatch(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	want := "@I1@\t@O1@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n" +
-		"@I1@\t@O1@\tlinked\tscans/birth.jpg\n" +
-		"@I1@\t@O2@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n" +
-		"@I1@\t@O1@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"
+	want := "@I1@\t@O10@\tcreated\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n" +
+		"@I1@\t@O10@\tlinked\tscans/birth.jpg\n" +
+		"@I1@\t@O11@\tcreated\tscans/entry4.jpg\tINDI.BIRT:2.SOUR:2\n" +
+		"@I1@\t@O10@\tunchanged\tscans/birth.jpg\tINDI.BIRT:1.SOUR:1\n"
 	if stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
 	}
 	got := readFile(t, out)
 	added := addedLines(t, got, citeGED)
-	wantAdded := []string{"3 OBJE @O1@", "3 OBJE @O2@", "1 OBJE @O1@",
-		"0 @O1@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg",
-		"0 @O2@ OBJE", "1 FILE scans/entry4.jpg", "2 FORM jpg", "2 TITL Entry 4"}
+	wantAdded := []string{"3 OBJE @O10@", "3 OBJE @O11@", "1 OBJE @O10@",
+		"0 @O10@ OBJE", "1 FILE scans/birth.jpg", "2 FORM jpg",
+		"0 @O11@ OBJE", "1 FILE scans/entry4.jpg", "2 FORM jpg", "2 TITL Entry 4"}
 	if strings.Join(added, "\n") != strings.Join(wantAdded, "\n") {
 		t.Errorf("added lines = %q, want %q", added, wantAdded)
 	}
-	if !strings.Contains(got, "3 PAGE p. 12\n3 OBJE @O1@\n") || !strings.Contains(got, "3 PAGE Entry 4\n3 OBJE @O2@\n") {
+	if !strings.Contains(got, "3 PAGE p. 12\n3 OBJE @O10@\n") || !strings.Contains(got, "3 PAGE Entry 4\n3 OBJE @O11@\n") {
 		t.Errorf("links are not under their citations:\n%s", got)
 	}
 }
