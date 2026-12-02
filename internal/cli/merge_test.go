@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -730,6 +731,39 @@ func TestMergeMedia(t *testing.T) {
 	file := mergedPart{Tag: "FILE", Lines: []string{"1 FILE scans/register-p12.tif", "2 FORM image/tiff"}, Conflict: true}
 	if !reflect.DeepEqual(got.Moved, []mergedPart{file}) || got.Candidates != nil {
 		t.Errorf("report = %+v, want moved = [%+v] and no candidates", got, file)
+	}
+}
+
+// TestMergeMediaFoldsFormWithLinesUnder merges a FILE whose FORM has lines
+// under it in keep and none in drop: the same FORM folds, a different one is
+// a conflict.
+func TestMergeMediaFoldsFormWithLinesUnder(t *testing.T) {
+	const ged = "0 HEAD\n1 GEDC\n2 VERS 7.0\n" +
+		"0 @O1@ OBJE\n1 FILE photos/example.jpg\n2 FORM image/jpeg\n3 MEDI OTHER\n4 PHRASE image\n2 TITL Photo\n" +
+		"0 @O2@ OBJE\n1 FILE photos/example.jpg\n2 FORM %s\n" +
+		"0 @I1@ INDI\n1 NAME Ada /Example/\n1 OBJE @O1@\n1 OBJE @O2@\n0 TRLR\n"
+	keep := "0 @O1@ OBJE\n1 FILE photos/example.jpg\n2 FORM image/jpeg\n3 MEDI OTHER\n4 PHRASE image\n2 TITL Photo\n"
+
+	in := writeTemp(t, "same.ged", fmt.Sprintf(ged, "image/jpeg"))
+	out, stdout := runMerge(t, "merge-media", in, "O1", "O2")
+	if want := "folded\tFILE\t1 FILE photos/example.jpg | 2 FORM image/jpeg\t" +
+		"1 FILE photos/example.jpg | 2 FORM image/jpeg | 3 MEDI OTHER | 4 PHRASE image | 2 TITL Photo\n" +
+		"collapsed\t@I1@\tINDI.OBJE\n"; stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertValid(t, out)
+	if code, stdout, _ := run(t, "get", out, "@O1@"); code != ExitOK || stdout != keep {
+		t.Errorf("get @O1@ = %q, want %q", stdout, keep)
+	}
+
+	in = writeTemp(t, "other.ged", fmt.Sprintf(ged, "image/png"))
+	out, stdout = runMerge(t, "merge-media", in, "O1", "O2")
+	if want := "conflict\tFILE\t1 FILE photos/example.jpg | 2 FORM image/png\n" +
+		"collapsed\t@I1@\tINDI.OBJE\n"; stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	if code, stdout, _ := run(t, "get", out, "@O1@"); code != ExitOK || stdout != keep+"1 FILE photos/example.jpg\n2 FORM image/png\n" {
+		t.Errorf("get @O1@ = %q", stdout)
 	}
 }
 
