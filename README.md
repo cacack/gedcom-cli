@@ -539,11 +539,11 @@ crop-unchecked	@I4@	@O3@	https://example.com/census.jpg	left 0 top 0	url
 Links a file from an individual, family or source, reusing the `OBJE` record
 with that path or creating one, and writes the result to a new file. A new
 record takes the xref after the highest `@O<n>@` the file defines or points
-at, so an xref left by a deleted or merged record is not reused. Running it
-again changes nothing. A tab-separated file of links (xref, path, an
-optional title and an optional `FORM`) is applied whole or not at all. A
-row's `FORM` is its fourth column, else the one its extension gives; with
-`--batch`, `--form` only fills in rows that have neither:
+at, so an xref a deleted or merged record left below the highest one is not
+reused. Running it again changes nothing. A tab-separated file of links
+(xref, path, an optional title and an optional `FORM`) is applied whole or
+not at all. A row's `FORM` is its fourth column, else the one its extension
+gives; with `--batch`, `--form` only fills in rows that have neither:
 
 ```sh
 gedcom media add family.ged --to @I1@ --path photos/ada.jpg --title "Ada, 1920" -o out.ged
