@@ -163,6 +163,10 @@ func TestWriteCommandsListed(t *testing.T) {
 			continue
 		}
 		name := strings.TrimPrefix(cmd.CommandPath(), "gedcom ")
+		// A chart command writes a Graphviz graph, not a GEDCOM file.
+		if strings.HasPrefix(name, "chart ") {
+			continue
+		}
 		writes[name] = true
 		_, roundTrips := writeCommands[name]
 		_, changes := changingWriteCommands[name]

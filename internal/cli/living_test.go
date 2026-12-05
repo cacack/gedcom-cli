@@ -161,6 +161,8 @@ func TestRedactLiving(t *testing.T) {
 		{"combine", []string{"combine", "--strategy", "zip", living, living, "-o", filepath.Join(t.TempDir(), "out.ged")}, ExitOK, []string{"5 individuals"}},
 		{"ancestors", []string{"ancestors", living, "@I5@"}, ExitOK, []string{"1\t@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		{"descendants", []string{"descendants", living, "@I1@"}, ExitOK, []string{"1\t@I3@\tLiving", "2\t@I5@\tLiving"}},
+		{"chart tree", []string{"chart", "tree", living, "--home", "@I3@"}, ExitOK, []string{`"@I3@" [label="Living", fillcolor=`, `"@I5@" [label="Living", fillcolor=`, "Ann /Example/"}},
+		{"chart tree json", []string{"chart", "tree", "--format", "json", living, "--home", "@I3@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"relatives", []string{"relatives", living, "@I3@"}, ExitOK, []string{"self\t\t@I3@\tLiving", "child\t@F2@\t@I5@\tLiving", "Bob /Example/"}},
 		{"duplicates", []string{"duplicates", living, living}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		// put, delete, media add and media set report xrefs only.

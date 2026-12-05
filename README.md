@@ -50,6 +50,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`ancestors`](#ancestors-and-descendants) | List a person's ancestors by generation |
 | [`descendants`](#ancestors-and-descendants) | List a person's descendants by generation |
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
+| [`chart tree`](#chart-tree) | Write the whole family tree as a Graphviz DOT graph, one row per generation |
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
@@ -347,6 +348,31 @@ gedcom relatives --format json family.ged I1 I2 I3
 printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
 gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -
 ```
+
+### chart tree
+
+Writes every person in the file as a [Graphviz](https://graphviz.org) DOT
+graph, for `dot` to render; the CLI does not render it. Each person is a box
+with their name and birth and death years, filled by `SEX`, and each family is
+a small point: the partners' edges go into it and the children's come out of
+it. The graph goes to stdout, or to the file `-o` names.
+
+```sh
+gedcom chart tree family.ged --home @I1@ | dot -Tsvg -o tree.svg
+gedcom chart tree family.ged --home I1 -o tree.dot && dot -Tpdf tree.dot -o tree.pdf
+```
+
+Every generation is one row, labeled with its number and the span of its
+birth years (`Generation -3 · born c. 1880–1913`). The `--home` person is
+generation 0, the first individual in the file without it; partners and
+siblings share a generation, parents are one above and children one below.
+People not connected to the home person are numbered among themselves and
+moved to the rows that match their birth years. A link that contradicts the
+numbering, such as a marriage across generations, is drawn anyway and named
+in a warning on stderr. `--splines` sets Graphviz's `splines`: the default
+`polyline` renders a few thousand people in seconds, `ortho` (elbow
+connectors) is far slower. `--format json` writes the numbering instead of
+the graph. To chart a branch, cut it first with [`extract`](#extract).
 
 ### validate
 
@@ -1310,7 +1336,8 @@ These hold for every command, so scripts and agents can rely on them:
   line was wrong.
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
-  once the whole output is written, keeping that file's permissions.
+  once the whole output is written, keeping that file's permissions. A
+  `chart` command's `-o` is optional: its graph goes to stdout without it.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,
