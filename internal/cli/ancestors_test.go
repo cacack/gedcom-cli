@@ -440,7 +440,7 @@ func TestAhnentafelRowsTooDeep(t *testing.T) {
 	if code != ExitError || stdout != "" || !strings.Contains(stderr, "too deep to number") {
 		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
-	code, _, stderr = run(t, "ancestors", "--number", "ahnentafel", "--generations", "62", deep, "@I0@")
+	code, _, stderr = run(t, "ancestors", "--number", "ahnentafel", "--generations", strconv.Itoa(maxAhnentafelGenerations), deep, "@I0@")
 	if code != ExitOK {
 		t.Errorf("--generations 62: exit = %d, stderr = %q", code, stderr)
 	}

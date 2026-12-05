@@ -60,8 +60,8 @@ same_as: N, null on other rows), and their ancestors are numbered under N
 only. --all-links cannot be given with it.`
 
 // maxAhnentafelGenerations is the deepest generation whose numbers fit an
-// int64: generation k holds 2^k to 2^(k+1)-1.
-const maxAhnentafelGenerations = 62
+// int (62 where int is 64 bits): generation k holds 2^k to 2^(k+1)-1.
+const maxAhnentafelGenerations = strconv.IntSize - 2
 
 func newAncestorsCmd() *cobra.Command {
 	cmd := newWalkCmd("ancestors", "parents", "grandparents", "parent",

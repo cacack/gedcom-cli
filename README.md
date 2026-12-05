@@ -302,10 +302,12 @@ stepchild, adoptive or foster child and everyone reached only through them.
 
 `ancestors --number ahnentafel` makes an Ahnentafel report: the person given
 is listed as 1, the father of n is 2n and the mother 2n+1, and rows are in
-number order with the number first (JSON key `ahnentafel`). An unknown
-ancestor leaves a gap in the numbers. An ancestor reached by more than one
-path, as in a cousin marriage, is listed in full at the lowest number; each
-higher number is a row with no dates and a last field `see N` (JSON
+number order with the number first (JSON key `ahnentafel`). A person's
+parents are the husband and wife of their first birth family in `FAMC` order,
+so ancestors reached only through a later birth family are not numbered. An
+unknown ancestor leaves a gap in the numbers. An ancestor reached by more
+than one path, as in a cousin marriage, is listed in full at the lowest
+number; each higher number is a row with no dates and a last field `see N` (JSON
 `same_as`). It follows birth links only, so it cannot be given with
 `--all-links`.
 
