@@ -50,6 +50,10 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`ancestors`](#ancestors-and-descendants) | List a person's ancestors by generation |
 | [`descendants`](#ancestors-and-descendants) | List a person's descendants by generation |
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
+| [`chart tree`](#chart-tree) | Write the whole family tree as a Graphviz DOT graph, one row per generation |
+| [`chart pedigree`](#chart-pedigree) | Draw a box pedigree chart of a person's ancestors as SVG |
+| [`chart fan`](#chart-fan) | Draw a fan chart of a person's ancestors as SVG |
+| [`chart descendants`](#chart-descendants) | Draw a drop-line chart of a person's descendants as SVG |
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
@@ -296,9 +300,37 @@ adoptive or foster parent and their ancestors, and `descendants` leaves out a
 stepchild, adoptive or foster child and everyone reached only through them.
 `--all-links` follows every link, whatever its `PEDI`.
 
+`ancestors --number ahnentafel` makes an Ahnentafel report: the person given
+is listed as 1, the father of n is 2n and the mother 2n+1, and rows are in
+number order with the number first (JSON key `ahnentafel`). A person's
+parents are the husband and wife of their first birth family in `FAMC` order,
+so ancestors reached only through a later birth family are not numbered. An
+unknown ancestor leaves a gap in the numbers. An ancestor reached by more
+than one path, as in a cousin marriage, is listed in full at the lowest
+number; each higher number is a row with no dates and a last field `see N` (JSON
+`same_as`). It follows birth links only, so it cannot be given with
+`--all-links`.
+
+`descendants --number register` or `--number ngsq` makes a numbered
+descendant report. The person given is listed first as 1, then each numbered
+person's children in number order, family by family, each child with a
+lowercase roman numeral (i, ii, iii) that starts again for each family, in
+birth order where the children have dates. The rows gain the fields `number`,
+`carried_forward` (`+` when the person's children are listed under them),
+`child_numeral`, `parent` (the parent's number) and `family` before
+`descendants`' fields, and `same_as` after them. `ngsq` (the Record system)
+numbers every descendant in order of listing; `register` (the NEHGS Register
+system) numbers only those carried forward and anyone reached more than
+once, and the rest have no number (JSON `null`). A descendant reached by more
+than one path, as when descendants marry each other, is listed in full the
+first time; each later mention has no number or dates and a last field
+`see N` (JSON `same_as`).
+
 ```sh
 gedcom ancestors family.ged @I1@
+gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@
 gedcom descendants --generations 2 family.ged I1
+gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
@@ -347,6 +379,105 @@ gedcom relatives --format json family.ged I1 I2 I3
 printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
 gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -
 ```
+
+### chart tree
+
+Writes every person in the file as a [Graphviz](https://graphviz.org) DOT
+graph, for `dot` to render; the CLI does not render it. Each person is a box
+with their name and birth and death years, filled by `SEX`, and each family is
+a small point: the partners' edges go into it and the children's come out of
+it. The graph goes to stdout, or to the file `-o` names.
+
+```sh
+gedcom chart tree family.ged --home @I1@ | dot -Tsvg -o tree.svg
+gedcom chart tree family.ged --home I1 -o tree.dot && dot -Tpdf tree.dot -o tree.pdf
+```
+
+Every generation is one row, labeled with its number and the span of its
+birth years (`Generation -3 · born c. 1880–1913`). The `--home` person is
+generation 0, the first individual in the file without it; partners and
+siblings share a generation, parents are one above and children one below.
+People not connected to the home person are numbered among themselves and
+moved to the rows that match their birth years. A link that contradicts the
+numbering, such as a marriage across generations, is drawn anyway and named
+in a warning on stderr. `--splines` sets Graphviz's `splines`: the default
+`polyline` renders a few thousand people in seconds, `ortho` (elbow
+connectors) is far slower. `--format json` writes the numbering instead of
+the graph. To chart a branch, cut it first with [`extract`](#extract).
+
+### chart pedigree
+
+Draws a classic box pedigree chart as SVG: the person at the left, parents
+to the right, grandparents beyond, one column per generation for
+`--generations N` (default 4). The CLI lays it out itself; no Graphviz is
+needed. Convert the SVG to PDF with `rsvg-convert`, or print it from a
+browser.
+
+```sh
+gedcom chart pedigree family.ged @I1@ -o chart.svg && rsvg-convert -f pdf -o chart.pdf chart.svg
+gedcom chart pedigree --generations 5 --all family.ged I1 -o charts/
+```
+
+Boxes are numbered as in an Ahnentafel (the person is 1, the father of n is
+2n, the mother 2n+1) and hold the name and the birth, death and marriage
+dates and places the file holds; the marriage is on the father's box. An
+ancestor in the last column with parents in the file is marked "continued on
+chart N"; `--all` writes those continuation charts too, each reading "from
+chart N, no. M", into the existing directory `-o` names (`pedigree-1.svg`, ...) or
+under the file prefix it names (`-o smith` writes `smith-1.svg`, ...). An
+ancestor reached twice, as in a cousin marriage, is drawn in full once and
+elsewhere as a dashed box reading "see chart N, no. M". Only birth links are
+followed, as in [`ancestors`](#ancestors-and-descendants). `--format json`
+writes the charts' boxes instead of SVG.
+
+### chart fan
+
+Draws a fan chart as SVG: the person at the center, each generation of
+ancestors in a ring beyond, the father's ancestors on the left half and the
+mother's on the right, for `--generations N` (default 5, at most 8). `--arc`
+spans 180 degrees (the default), 240 or 360. Like `chart pedigree` it needs
+no Graphviz; convert the SVG to PDF with `rsvg-convert` or print it from a
+browser.
+
+```sh
+gedcom chart fan family.ged @I1@ -o fan.svg && rsvg-convert -f pdf -o fan.pdf fan.svg
+gedcom chart fan --generations 7 --arc 360 --color line family.ged I1 -o fan.svg
+```
+
+Each segment is the place of an Ahnentafel number and holds the name and the
+years of birth and death; in the outer rings, from the fifth generation on,
+the name alone runs along the radius. Text shrinks to fit its segment, and a
+name too long for it is cut to the surname. An ancestor not in the file
+leaves their segment, and their ancestors', empty but outlined. `--color
+generation` (the default) colors each ring; `--color line` colors the four
+grandparents' quarters. An ancestor reached twice fills every segment they
+hold. Only birth links are followed, as in
+[`ancestors`](#ancestors-and-descendants). `--format json` writes the
+segments, empty ones included, instead of SVG.
+
+### chart descendants
+
+Draws a drop-line descendant chart as SVG: the person at the top, each
+generation of descendants in its own row below, for `--generations N`
+(default all). Like `chart pedigree` it needs no Graphviz, and the page is as
+large as the chart needs; convert the SVG to PDF with `rsvg-convert` or print
+it from a browser.
+
+```sh
+gedcom chart descendants family.ged @I1@ -o desc.svg && rsvg-convert -f pdf -o desc.pdf desc.svg
+gedcom chart descendants --generations 3 family.ged I1 -o desc.svg
+```
+
+Each box holds the name and the years of birth and death, filled by `SEX`;
+descendants are numbered as in d'Aboville (1, 1.1, 1.2, 1.1.1, ...). A
+descendant's spouses sit to their right, joined by a marriage bar, and each
+marriage's children hang from a sibling bar below it, in birth order where
+dates allow; connectors are horizontal and vertical only. A descendant
+reached twice, as when descendants marry each other, is drawn in full once
+and elsewhere as a dashed box reading "see N". Only birth links are
+followed, as in [`descendants`](#ancestors-and-descendants); `--all-links`
+follows the others too. `--format json` writes the chart's places instead of
+SVG.
 
 ### validate
 
@@ -1310,7 +1441,9 @@ These hold for every command, so scripts and agents can rely on them:
   line was wrong.
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
-  once the whole output is written, keeping that file's permissions.
+  once the whole output is written, keeping that file's permissions. A
+  `chart` command's `-o` is optional: its chart goes to stdout without it,
+  except under `chart pedigree --all`, which writes one file per chart.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,

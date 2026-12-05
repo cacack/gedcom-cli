@@ -160,7 +160,17 @@ func TestRedactLiving(t *testing.T) {
 		// TestCombineRedactLiving checks the file written.
 		{"combine", []string{"combine", "--strategy", "zip", living, living, "-o", filepath.Join(t.TempDir(), "out.ged")}, ExitOK, []string{"5 individuals"}},
 		{"ancestors", []string{"ancestors", living, "@I5@"}, ExitOK, []string{"1\t@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
+		{"ancestors ahnentafel", []string{"ancestors", "--number", "ahnentafel", living, "@I5@"}, ExitOK, []string{"3\t1\t@I3@\tLiving\t\t\ttrue\t\n", "Ann /Example/"}},
 		{"descendants", []string{"descendants", living, "@I1@"}, ExitOK, []string{"1\t@I3@\tLiving", "2\t@I5@\tLiving"}},
+		{"descendants register", []string{"descendants", "--number", "register", living, "@I1@"}, ExitOK, []string{"2\t+\ti\t1\t@F1@\t1\t@I3@\tLiving\t\t\ttrue\t\n", "\t@I5@\tLiving\t\t\ttrue\t\n"}},
+		{"chart tree", []string{"chart", "tree", living, "--home", "@I3@"}, ExitOK, []string{`"@I3@" [label="Living", fillcolor=`, `"@I5@" [label="Living", fillcolor=`, "Ann /Example/"}},
+		{"chart pedigree", []string{"chart", "pedigree", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/", "m. 1 JUN 1925, Oldtown, Example County"}},
+		{"chart fan", []string{"chart", "fan", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/"}},
+		{"chart fan json", []string{"chart", "fan", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
+		{"chart pedigree json", []string{"chart", "pedigree", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
+		{"chart tree json", []string{"chart", "tree", "--format", "json", living, "--home", "@I3@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
+		{"chart descendants", []string{"chart", "descendants", living, "@I1@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/"}},
+		{"chart descendants json", []string{"chart", "descendants", "--format", "json", living, "@I1@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"relatives", []string{"relatives", living, "@I3@"}, ExitOK, []string{"self\t\t@I3@\tLiving", "child\t@F2@\t@I5@\tLiving", "Bob /Example/"}},
 		{"duplicates", []string{"duplicates", living, living}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		// put, delete, media add and media set report xrefs only.
