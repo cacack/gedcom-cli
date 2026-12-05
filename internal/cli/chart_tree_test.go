@@ -6,9 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/cacack/gedcom-go/v3/gedcom"
 )
 
 // chartTree is a made-up file of four generations: grandparents Abe and Bea
@@ -120,8 +124,14 @@ func TestChartTreeJSON(t *testing.T) {
 	if got.Home != "@I5@" || len(got.Generations) != 4 || got.Generations[0].Generation != -2 || *got.Generations[0].BornFrom != 1880 || *got.Generations[0].BornTo != 1884 {
 		t.Errorf("home %q, generations %+v", got.Home, got.Generations)
 	}
-	if len(got.Families) != 4 || got.Families[1].XRef != "@F2@" || got.Families[1].Generation != -1 || strings.Join(got.Families[1].Children, " ") != "@I5@" {
-		t.Errorf("families = %+v", got.Families)
+	wantFams := []treeFamilyJSON{
+		{XRef: "@F1@", Generation: -2, Partners: []string{"@I1@", "@I2@"}, Children: []string{"@I3@"}},
+		{XRef: "@F2@", Generation: -1, Partners: []string{"@I3@", "@I4@"}, Children: []string{"@I5@"}},
+		{XRef: "@F3@", Generation: 0, Partners: []string{"@I5@", "@I6@"}, Children: []string{"@I7@"}},
+		{XRef: "@F4@", Generation: 0, Partners: []string{"@I8@"}, Children: []string{"@I9@"}},
+	}
+	if !reflect.DeepEqual(got.Families, wantFams) {
+		t.Errorf("families = %+v, want %+v", got.Families, wantFams)
 	}
 	if got.Conflicts == nil || len(got.Conflicts) != 0 {
 		t.Errorf("conflicts = %#v, want []", got.Conflicts)
@@ -135,8 +145,135 @@ func TestChartTreeDefaultHome(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatal(err)
 	}
-	if got.Home != "@I1@" || got.People[0].Generation != 0 || got.People[6].Generation != 3 {
+	gens := map[string]int{}
+	for _, p := range got.People {
+		gens[p.XRef] = p.Generation
+	}
+	// Abe (@I1@) is generation 0, so his great-grandson Gil (@I7@) is 3.
+	if got.Home != "@I1@" || gens["@I1@"] != 0 || gens["@I7@"] != 3 {
 		t.Errorf("home %q, people %+v", got.Home, got.People)
+	}
+}
+
+// TestChartTreeAlign covers the alignment of unconnected groups: a negative
+// shift, a tie between two rows (the upper one wins), and a group with no
+// birth years, which keeps its own numbering from 0.
+func TestChartTreeAlign(t *testing.T) {
+	// Home Ann (@I1@, 1950) is the daughter of Ben (@I2@, 1920). Cy (@I3@,
+	// 1890) and his son Del (@I4@, 1922) are one unconnected group; Eve
+	// (@I5@) and her son Fin (@I6@), with no dates, another; Gus (@I7@, 1935)
+	// alone a third, equally far from 1920 and 1950.
+	ged := `0 HEAD
+1 GEDC
+2 VERS 5.5.1
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ann /Example/
+1 BIRT
+2 DATE 1950
+1 FAMC @F1@
+0 @I2@ INDI
+1 NAME Ben /Example/
+1 BIRT
+2 DATE 1920
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Cy /Sample/
+1 BIRT
+2 DATE 1890
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Del /Sample/
+1 BIRT
+2 DATE 1922
+1 FAMC @F2@
+0 @I5@ INDI
+1 NAME Eve /Other/
+1 FAMS @F3@
+0 @I6@ INDI
+1 NAME Fin /Other/
+1 FAMC @F3@
+0 @I7@ INDI
+1 NAME Gus /Placeholder/
+1 BIRT
+2 DATE 1935
+0 @F1@ FAM
+1 HUSB @I2@
+1 CHIL @I1@
+0 @F2@ FAM
+1 HUSB @I3@
+1 CHIL @I4@
+0 @F3@ FAM
+1 WIFE @I5@
+1 CHIL @I6@
+0 TRLR
+`
+	file := filepath.Join(t.TempDir(), "align.ged")
+	if err := os.WriteFile(file, []byte(ged), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := run(t, "chart", "tree", "--format", "json", file, "--home", "I1")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got treeReport
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatal(err)
+	}
+	gens := map[string]int{}
+	for _, p := range got.People {
+		gens[p.XRef] = p.Generation
+	}
+	// Cy is nearest row -1 (shift -1), Del row -1 too (shift -2); the median
+	// shift by nearest rank is -2.
+	want := map[string]int{"@I1@": 0, "@I2@": -1, "@I3@": -2, "@I4@": -1, "@I5@": 0, "@I6@": 1, "@I7@": -1}
+	if !reflect.DeepEqual(gens, want) {
+		t.Errorf("generations = %v, want %v", gens, want)
+	}
+}
+
+func TestPercentile(t *testing.T) {
+	tests := []struct {
+		values []int
+		p      float64
+		want   int
+	}{
+		{[]int{7}, 0.5, 7},
+		{[]int{4, 1, 3, 2}, 0.5, 2},
+		{[]int{4, 1, 3, 2}, 0.1, 1},
+		{[]int{4, 1, 3, 2}, 0.9, 4},
+		{[]int{-1, -3, -2}, 0.5, -2},
+	}
+	for _, tt := range tests {
+		if got := percentile(slices.Clone(tt.values), tt.p); got != tt.want {
+			t.Errorf("percentile(%v, %v) = %d, want %d", tt.values, tt.p, got, tt.want)
+		}
+	}
+}
+
+func TestEventYear(t *testing.T) {
+	tests := []struct {
+		date   string
+		want   int
+		wantOK bool
+	}{
+		{"", 0, false},
+		{"(about the war)", 0, false},
+		{"12 MAR 1901", 1901, true},
+		{"ABT 1850", 1850, true},
+		{"44 B.C.", -43, true},
+	}
+	for _, tt := range tests {
+		var d *gedcom.Date
+		if tt.date != "" {
+			var err error
+			if d, err = gedcom.ParseDate(tt.date); err != nil {
+				t.Fatalf("ParseDate(%q): %v", tt.date, err)
+			}
+		}
+		if got, ok := eventYear(d); got != tt.want || ok != tt.wantOK {
+			t.Errorf("eventYear(%q) = %d, %v, want %d, %v", tt.date, got, ok, tt.want, tt.wantOK)
+		}
 	}
 }
 
