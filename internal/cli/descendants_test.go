@@ -15,6 +15,10 @@ import (
 // Hope, Gary.
 const register = "testdata/register.ged"
 
+// registerDoubled is Al with a doubled FAMS line to F1, which lists Bo twice
+// and then Cy: a doubled link is not a second path.
+const registerDoubled = "testdata/register-doubled.ged"
+
 const (
 	ngsqOfI1 = "1\t+\t\t\t\t0\t@I1@\tAdam /Example/\t1900\t1970\tfalse\t\n" +
 		"2\t+\ti\t1\t@F1@\t1\t@I3@\tCarl /Example/\t1930\t1990\tfalse\t\n" +
@@ -61,6 +65,10 @@ func TestDescendantsNumber(t *testing.T) {
 				"\t\ti\t1\t@F1@\t1\t@I3@\tCarl /Example/\t1930\t1990\tfalse\t\n" +
 				"\t\tii\t1\t@F1@\t1\t@I4@\tDora /Example/\t1932\t1999\tfalse\t\n" +
 				"\t\tiii\t1\t@F1@\t1\t@I5@\tElla /Example/\t1935\t2000\tfalse\t\n"},
+		{"register, doubled links", []string{"--number", "register", registerDoubled, "@I1@"},
+			"1\t+\t\t\t\t0\t@I1@\tAl /Example/\t\t\ttrue\t\n" +
+				"\t\ti\t1\t@F1@\t1\t@I2@\tBo /Example/\t\t\ttrue\t\n" +
+				"\t\tii\t1\t@F1@\t1\t@I3@\tCy /Example/\t\t\ttrue\t\n"},
 		{"no descendants", []string{"--number", "register", register, "@I5@"}, "1\t\t\t\t\t0\t@I5@\tElla /Example/\t1935\t2000\tfalse\t\n"},
 	}
 	for _, tt := range tests {
@@ -104,6 +112,15 @@ func TestDescendantsNumberJSON(t *testing.T) {
 			if !reflect.DeepEqual(have, want) {
 				t.Errorf("%s %s: json row %d = %v, want %v", tt.style, tt.file, k, have, want)
 			}
+			// number, parent and same_as are null, not "", when the text
+			// cell is empty.
+			for _, c := range []struct {
+				key, cell string
+			}{{"number", f[0]}, {"parent", f[3]}, {"same_as", see}} {
+				if v, ok := r[c.key]; !ok || (c.cell == "") != (v == nil) {
+					t.Errorf("%s %s: json row %d %s = %#v, want null exactly when the text is empty (%q)", tt.style, tt.file, k, c.key, v, c.cell)
+				}
+			}
 		}
 	}
 }
@@ -136,7 +153,7 @@ func TestDescendantsNumberSamePeople(t *testing.T) {
 		slices.SortFunc(got, func(a, b person) int { return strings.Compare(a.XRef, b.XRef) })
 		return got
 	}
-	for _, tt := range []struct{ file, xref string }{{register, "@I1@"}, {chartDescendantsCollapse, "@I1@"}, {lineage, "@I8@"}, {pedigree, "@I4@"}} {
+	for _, tt := range []struct{ file, xref string }{{register, "@I1@"}, {chartDescendantsCollapse, "@I1@"}, {registerDoubled, "@I1@"}, {lineage, "@I8@"}, {pedigree, "@I4@"}} {
 		for _, flags := range [][]string{nil, {"--all-links"}, {"--generations", "1"}} {
 			args := append(slices.Clone(flags), tt.file, tt.xref)
 			want := append(people(args...), person{XRef: tt.xref})

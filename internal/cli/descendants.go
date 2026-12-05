@@ -131,9 +131,21 @@ func descendantReportRows(doc *gedcom.Document, living map[*gedcom.Individual]bo
 		if m.first >= 0 || (generations != 0 && m.generation >= generations) {
 			continue
 		}
+		// A doubled FAMS or CHIL line is not a second path: each family and
+		// each child in it is listed once under this mention.
+		listedFams := map[*gedcom.Family]bool{}
 		for _, fam := range descFamilies(doc, m.who) {
-			for n, child := range birthOrder(descChildren(doc, fam, allLinks)) {
-				c := mention{who: child, generation: m.generation + 1, parent: k, family: fam.XRef, numeral: n + 1, first: -1}
+			if listedFams[fam] {
+				continue
+			}
+			listedFams[fam] = true
+			listed := map[*gedcom.Individual]bool{}
+			for _, child := range birthOrder(descChildren(doc, fam, allLinks)) {
+				if listed[child] {
+					continue
+				}
+				listed[child] = true
+				c := mention{who: child, generation: m.generation + 1, parent: k, family: fam.XRef, numeral: len(listed), first: -1}
 				if at, ok := first[child]; ok {
 					c.first = at
 					repeated[child] = true
@@ -145,6 +157,8 @@ func descendantReportRows(doc *gedcom.Document, living map[*gedcom.Individual]bo
 			}
 		}
 	}
+	// A later mention never gets a number; register numbers a first
+	// mention only when carried forward or reached again.
 	numbers := make([]*int, len(mentions))
 	next := 1
 	for k, m := range mentions {

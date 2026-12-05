@@ -1,0 +1,22 @@
+0 HEAD
+1 SOUR gedcom-cli-test
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Al /Example/
+1 FAMS @F1@
+1 FAMS @F1@
+0 @I2@ INDI
+1 NAME Bo /Example/
+1 FAMC @F1@
+0 @I3@ INDI
+1 NAME Cy /Example/
+1 FAMC @F1@
+0 @F1@ FAM
+1 HUSB @I1@
+1 CHIL @I2@
+1 CHIL @I2@
+1 CHIL @I3@
+0 TRLR
