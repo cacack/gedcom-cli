@@ -327,13 +327,20 @@ func (l fanLayout) text(s *fanSegment) []fanText {
 		size float64
 		at   float64 // the line's center, as a share of the ring's width
 	}
+	// The positions are tuned by eye; checkFanFits in the tests holds every
+	// arc to them. In a ring the name sits in the outer part, where the
+	// segment is wider, and the years in the inner part below it.
 	name1, years1 := line{name, fanNameFont, 0.66}, line{years, fanYearsFont, 0.3}
 	rotate, flip := mid, false
 	switch {
 	case k == 0 && l.arc == 360:
-		// The whole disk: lines either side of the center, unturned.
+		// The whole disk: the name just above the center and the years
+		// just below it (a negative share is past the center), unturned.
 		rotate, name1.at, years1.at = 0, 0.12, -0.15
 	case k == 0:
+		// The half or wedge of a disk above the center: both lines above
+		// it, the name in the wider upper part and the years nearer the
+		// center, clear of the disk's straight edges.
 		rotate, name1.at, years1.at = 0, 0.55, 0.22
 	case mid > 90:
 		rotate, flip = mid-180, true
