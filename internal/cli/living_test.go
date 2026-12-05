@@ -167,6 +167,8 @@ func TestRedactLiving(t *testing.T) {
 		{"chart fan json", []string{"chart", "fan", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"chart pedigree json", []string{"chart", "pedigree", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"chart tree json", []string{"chart", "tree", "--format", "json", living, "--home", "@I3@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
+		{"chart descendants", []string{"chart", "descendants", living, "@I1@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/"}},
+		{"chart descendants json", []string{"chart", "descendants", "--format", "json", living, "@I1@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"relatives", []string{"relatives", living, "@I3@"}, ExitOK, []string{"self\t\t@I3@\tLiving", "child\t@F2@\t@I5@\tLiving", "Bob /Example/"}},
 		{"duplicates", []string{"duplicates", living, living}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		// put, delete, media add and media set report xrefs only.

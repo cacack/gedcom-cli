@@ -53,6 +53,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`chart tree`](#chart-tree) | Write the whole family tree as a Graphviz DOT graph, one row per generation |
 | [`chart pedigree`](#chart-pedigree) | Draw a box pedigree chart of a person's ancestors as SVG |
 | [`chart fan`](#chart-fan) | Draw a fan chart of a person's ancestors as SVG |
+| [`chart descendants`](#chart-descendants) | Draw a drop-line chart of a person's descendants as SVG |
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
@@ -425,6 +426,30 @@ grandparents' quarters. An ancestor reached twice fills every segment they
 hold. Only birth links are followed, as in
 [`ancestors`](#ancestors-and-descendants). `--format json` writes the
 segments, empty ones included, instead of SVG.
+
+### chart descendants
+
+Draws a drop-line descendant chart as SVG: the person at the top, each
+generation of descendants in its own row below, for `--generations N`
+(default all). Like `chart pedigree` it needs no Graphviz, and the page is as
+large as the chart needs; convert the SVG to PDF with `rsvg-convert` or print
+it from a browser.
+
+```sh
+gedcom chart descendants family.ged @I1@ -o desc.svg && rsvg-convert -f pdf -o desc.pdf desc.svg
+gedcom chart descendants --generations 3 family.ged I1 -o desc.svg
+```
+
+Each box holds the name and the years of birth and death, filled by `SEX`;
+descendants are numbered as in d'Aboville (1, 1.1, 1.2, 1.1.1, ...). A
+descendant's spouses sit to their right, joined by a marriage bar, and each
+marriage's children hang from a sibling bar below it, in birth order where
+dates allow; connectors are horizontal and vertical only. A descendant
+reached twice, as when descendants marry each other, is drawn in full once
+and elsewhere as a dashed box reading "see N". Only birth links are
+followed, as in [`descendants`](#ancestors-and-descendants); `--all-links`
+follows the others too. `--format json` writes the chart's places instead of
+SVG.
 
 ### validate
 
