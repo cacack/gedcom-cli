@@ -393,7 +393,7 @@ Boxes are numbered as in an Ahnentafel (the person is 1, the father of n is
 dates and places the file holds; the marriage is on the father's box. An
 ancestor in the last column with parents in the file is marked "continued on
 chart N"; `--all` writes those continuation charts too, each reading "from
-chart N, no. M", into the directory `-o` names (`pedigree-1.svg`, ...) or
+chart N, no. M", into the existing directory `-o` names (`pedigree-1.svg`, ...) or
 under the file prefix it names (`-o smith` writes `smith-1.svg`, ...). An
 ancestor reached twice, as in a cousin marriage, is drawn in full once and
 elsewhere as a dashed box reading "see chart N, no. M". Only birth links are

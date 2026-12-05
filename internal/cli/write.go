@@ -61,6 +61,15 @@ func outputPath(cmd *cobra.Command, ins ...string) (string, error) {
 	if out == stdio {
 		return out, nil
 	}
+	if err := notInput(out, ins...); err != nil {
+		return "", err
+	}
+	return out, nil
+}
+
+// notInput is a usage error when the output file out is any of the input
+// files ins ("-" for stdin is skipped).
+func notInput(out string, ins ...string) error {
 	outInfo, outErr := os.Stat(out)
 	for _, in := range ins {
 		if in == stdio {
@@ -68,13 +77,13 @@ func outputPath(cmd *cobra.Command, ins ...string) (string, error) {
 		}
 		inInfo, err := os.Stat(in)
 		if err != nil {
-			return "", err
+			return err
 		}
 		if outErr == nil && os.SameFile(inInfo, outInfo) {
-			return "", usageError{fmt.Errorf("output %s is the input file %s; write to a new file", out, in)}
+			return usageError{fmt.Errorf("output %s is the input file %s; write to a new file", out, in)}
 		}
 	}
-	return out, nil
+	return nil
 }
 
 // reportWriter is where a write command prints its report: stdout, unless

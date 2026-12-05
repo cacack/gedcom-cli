@@ -80,8 +80,9 @@ An ancestor in the last column with birth parents in the file is marked
 given, then one chart for each such ancestor, which starts from them and
 reads "from chart N, no. M". Charts are numbered in the order they are
 reached: chart 1's continuations top to bottom, then theirs. With --all, -o
-is required and names a directory, which gets pedigree-1.svg, pedigree-2.svg
-and so on, or else a file prefix: -o smith writes smith-1.svg, smith-2.svg.
+is required and names an existing directory, which gets pedigree-1.svg,
+pedigree-2.svg and so on, or else a file prefix: -o smith writes smith-1.svg,
+smith-2.svg. An -o ending in / always names a directory.
 Each file written is listed on stdout.
 
 An ancestor reached more than once (pedigree collapse, such as a cousin
@@ -157,10 +158,13 @@ dates or places.
 			case !files:
 				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], generations) })
 			}
-			paths := pedigreePaths(out, len(charts))
+			paths, err := pedigreePaths(out, len(charts))
+			if err != nil {
+				return err
+			}
 			for _, path := range paths {
-				if sameFile(path, args[0]) {
-					return usageError{fmt.Errorf("output %s is the input file %s; write to a new file", path, args[0])}
+				if err := notInput(path, args[0]); err != nil {
+					return err
 				}
 			}
 			for n, path := range paths {
@@ -275,27 +279,22 @@ func birthParents(doc *gedcom.Document, i *gedcom.Individual) (father, mother *g
 }
 
 // pedigreePaths are the files --all writes n charts to: pedigree-N.svg in
-// out when it is a directory, else out, less any .svg, then -N.svg.
-func pedigreePaths(out string, n int) []string {
+// out when it is a directory, else out, less any .svg, then -N.svg. An out
+// ending in a path separator names a directory, which must exist.
+func pedigreePaths(out string, n int) ([]string, error) {
 	prefix := strings.TrimSuffix(out, ".svg") + "-"
-	if info, err := os.Stat(out); err == nil && info.IsDir() {
+	info, err := os.Stat(out)
+	switch {
+	case err == nil && info.IsDir():
 		prefix = filepath.Join(out, "pedigree-")
+	case strings.HasSuffix(out, "/") || strings.HasSuffix(out, string(filepath.Separator)):
+		return nil, usageError{fmt.Errorf("-o %s names a directory that does not exist; make it first", out)}
 	}
 	paths := make([]string, n)
 	for k := range paths {
 		paths[k] = filepath.Clean(prefix + strconv.Itoa(k+1) + ".svg")
 	}
-	return paths
-}
-
-// sameFile reports whether a and b are the same existing file.
-func sameFile(a, b string) bool {
-	ai, err := os.Stat(a)
-	if err != nil {
-		return false
-	}
-	bi, err := os.Stat(b)
-	return err == nil && os.SameFile(ai, bi)
+	return paths, nil
 }
 
 // The chart's layout, in SVG user units (pixels).

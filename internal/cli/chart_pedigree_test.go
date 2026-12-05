@@ -158,6 +158,19 @@ func TestChartPedigreeContinued(t *testing.T) {
 	if code, listed, _ := run(t, "chart", "pedigree", "--all", "--generations", "5", chartPedigree, "@I1@", "-o", prefix); code != ExitOK || listed != smiths {
 		t.Errorf("prefix: exit = %d, stdout = %q, want %q", code, listed, smiths)
 	}
+
+	// No chart may overwrite the input, whatever it is named.
+	data, err := os.ReadFile(chartPedigree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := filepath.Join(dir, "in-2.svg")
+	if err := os.WriteFile(in, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, listed, _ := run(t, "chart", "pedigree", "--all", in, "@I1@", "-o", filepath.Join(dir, "in")); code != ExitUsage || listed != "" {
+		t.Errorf("input as a chart: exit = %d, stdout = %q, want usage and nothing written", code, listed)
+	}
 }
 
 func TestChartPedigreeJSON(t *testing.T) {
@@ -234,6 +247,7 @@ func TestChartPedigreeErrors(t *testing.T) {
 		{"generations too many", []string{"chart", "pedigree", "--generations", "11", chartPedigree, "I1"}, ExitUsage},
 		{"all without -o", []string{"chart", "pedigree", "--all", chartPedigree, "I1"}, ExitUsage},
 		{"all to stdout", []string{"chart", "pedigree", "--all", chartPedigree, "I1", "-o", "-"}, ExitUsage},
+		{"all to a missing directory", []string{"chart", "pedigree", "--all", chartPedigree, "I1", "-o", filepath.Join(t.TempDir(), "charts") + "/"}, ExitUsage},
 		{"one argument", []string{"chart", "pedigree", chartPedigree}, ExitUsage},
 		{"no such record", []string{"chart", "pedigree", chartPedigree, "I99"}, ExitError},
 		{"a family", []string{"chart", "pedigree", chartPedigree, "F1"}, ExitError},
