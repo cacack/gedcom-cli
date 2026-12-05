@@ -2,7 +2,9 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -310,5 +312,136 @@ func TestDescendantsBirthLinks(t *testing.T) {
 		if !strings.Contains(help, want) {
 			t.Errorf("help does not say %q:\n%s", want, help)
 		}
+	}
+}
+
+// ahnentafelOfI1 is lineage's Ahnentafel from Ann: Hal and Ida, her
+// great-grandparents twice over, are listed in full at 8 and 9, and their
+// numbers through Cleo, 14 and 15, refer to those.
+const ahnentafelOfI1 = "1\t0\t@I1@\tAnn /Example/\t1950\t\ttrue\t\n" +
+	"2\t1\t@I2@\tBert /Example/\t1920\t1990\tfalse\t\n" +
+	"3\t1\t@I3@\tCleo /Sample/\t\t\ttrue\t\n" +
+	"4\t2\t@I4@\tDan /Example/\t\t\ttrue\t\n" +
+	"5\t2\t@I5@\tEva /Other/\t\t\ttrue\t\n" +
+	"6\t2\t@I7@\tGus /Sample/\t\t\ttrue\t\n" +
+	"7\t2\t@I6@\tFaye /Example/\t\t\ttrue\t\n" +
+	"8\t3\t@I8@\tHal /Example/\t1850\t\tfalse\t\n" +
+	"9\t3\t@I9@\tIda /Example/\t\t\ttrue\t\n" +
+	"14\t3\t@I8@\tHal /Example/\t\t\tfalse\tsee 8\n" +
+	"15\t3\t@I9@\tIda /Example/\t\t\ttrue\tsee 9\n"
+
+// TestAncestorsAhnentafel checks --number ahnentafel's numbering and order,
+// its rows for pedigree collapse, its gaps for an unknown mother, and that
+// the help states the rules.
+func TestAncestorsAhnentafel(t *testing.T) {
+	lines := strings.SplitAfter(ahnentafelOfI1, "\n")
+	// lineage with Ann's mother unknown: Cleo's number 3 and her ancestors'
+	// 6, 7, 14 and 15 are gone, and the rest are unchanged.
+	noMother := writeTemp(t, "no-mother.ged", strings.Replace(readFile(t, lineage), "1 WIFE @I3@\n", "", 1))
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"three generations", []string{"--generations", "2", lineage, "@I1@"}, firstLines(ahnentafelOfI1, 7)},
+		{"pedigree collapse", []string{lineage, "I1"}, ahnentafelOfI1},
+		{"unknown mother", []string{noMother, "@I1@"}, lines[0] + lines[1] + lines[3] + lines[4] + lines[7] + lines[8]},
+		{"no ancestors", []string{lineage, "@I8@"}, "1\t0\t@I8@\tHal /Example/\t1850\t\tfalse\t\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"ancestors", "--number", "ahnentafel", "--reference-year", referenceYear}, tt.args...)
+			code, stdout, stderr := run(t, args...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			if stdout != tt.want {
+				t.Errorf("stdout =\n%s\nwant\n%s", stdout, tt.want)
+			}
+		})
+	}
+
+	code, stdout, stderr := run(t, "ancestors", "--number", "ahnentafel", "--format", "json", "--reference-year", referenceYear, lineage, "@I1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(got) != len(lines)-1 {
+		t.Fatalf("json has %d rows, want %d:\n%s", len(got), len(lines)-1, stdout)
+	}
+	for k, r := range got {
+		fields := strings.Split(strings.TrimSuffix(lines[k], "\n"), "\t")
+		if no := fmt.Sprint(r["ahnentafel"]); no != fields[0] || r["xref"] != fields[2] {
+			t.Errorf("json row %d = %v, want ahnentafel %s, xref %s", k, r, fields[0], fields[2])
+		}
+		want := any(nil)
+		if see, ok := strings.CutPrefix(fields[7], "see "); ok {
+			n, _ := strconv.Atoi(see)
+			want = float64(n)
+		}
+		if r["same_as"] != want {
+			t.Errorf("json row %d same_as = %v, want %v", k, r["same_as"], want)
+		}
+	}
+	if want := (map[string]any{"ahnentafel": float64(14), "generation": float64(3), "xref": "@I8@", "name": "Hal /Example/", "birth": "", "death": "", "living": false, "same_as": float64(8)}); !reflect.DeepEqual(got[9], want) {
+		t.Errorf("json row 9 = %v, want %v", got[9], want)
+	}
+
+	_, help, _ := run(t, "ancestors", "--help")
+	if !strings.Contains(help, ahnentafelRule) {
+		t.Errorf("help does not state the Ahnentafel rule:\n%s", help)
+	}
+}
+
+// TestAncestorsAhnentafelErrors checks the usage errors of --number.
+func TestAncestorsAhnentafelErrors(t *testing.T) {
+	tests := []struct {
+		name   string
+		args   []string
+		stderr string
+	}{
+		{"unknown numbering", []string{"--number", "sosa", lineage, "@I1@"}, `invalid --number "sosa": want ahnentafel`},
+		{"all links", []string{"--number", "ahnentafel", "--all-links", lineage, "@I1@"}, "cannot be given with --all-links"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, stdout, stderr := run(t, append([]string{"ancestors"}, tt.args...)...)
+			if code != ExitUsage || stdout != "" || !strings.Contains(stderr, tt.stderr) {
+				t.Errorf("exit = %d, stdout = %q, stderr = %q, want %d and %q", code, stdout, stderr, ExitUsage, tt.stderr)
+			}
+		})
+	}
+}
+
+// TestAhnentafelRowsTooDeep checks that an ancestry deeper than an int64's
+// numbers reach is an error, not a wrapped number.
+func TestAhnentafelRowsTooDeep(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("0 HEAD\n1 GEDC\n2 VERS 5.5.1\n")
+	const n = maxAhnentafelGenerations + 2
+	for k := 0; k < n; k++ {
+		fmt.Fprintf(&b, "0 @I%d@ INDI\n1 NAME P%d /Deep/\n", k, k)
+		if k > 0 {
+			fmt.Fprintf(&b, "1 FAMS @F%d@\n", k-1)
+		}
+		if k < n-1 {
+			fmt.Fprintf(&b, "1 FAMC @F%d@\n", k)
+		}
+	}
+	for k := 0; k < n-1; k++ {
+		fmt.Fprintf(&b, "0 @F%d@ FAM\n1 HUSB @I%d@\n1 CHIL @I%d@\n", k, k+1, k)
+	}
+	b.WriteString("0 TRLR\n")
+	deep := writeTemp(t, "deep.ged", b.String())
+	code, stdout, stderr := run(t, "ancestors", "--number", "ahnentafel", deep, "@I0@")
+	if code != ExitError || stdout != "" || !strings.Contains(stderr, "too deep to number") {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	code, _, stderr = run(t, "ancestors", "--number", "ahnentafel", "--generations", "62", deep, "@I0@")
+	if code != ExitOK {
+		t.Errorf("--generations 62: exit = %d, stderr = %q", code, stderr)
 	}
 }
