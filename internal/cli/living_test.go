@@ -162,6 +162,7 @@ func TestRedactLiving(t *testing.T) {
 		{"ancestors", []string{"ancestors", living, "@I5@"}, ExitOK, []string{"1\t@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		{"ancestors ahnentafel", []string{"ancestors", "--number", "ahnentafel", living, "@I5@"}, ExitOK, []string{"3\t1\t@I3@\tLiving\t\t\ttrue\t\n", "Ann /Example/"}},
 		{"descendants", []string{"descendants", living, "@I1@"}, ExitOK, []string{"1\t@I3@\tLiving", "2\t@I5@\tLiving"}},
+		{"descendants register", []string{"descendants", "--number", "register", living, "@I1@"}, ExitOK, []string{"2\t+\ti\t1\t@F1@\t1\t@I3@\tLiving\t\t\ttrue\t\n", "\t@I5@\tLiving\t\t\ttrue\t\n"}},
 		{"chart tree", []string{"chart", "tree", living, "--home", "@I3@"}, ExitOK, []string{`"@I3@" [label="Living", fillcolor=`, `"@I5@" [label="Living", fillcolor=`, "Ann /Example/"}},
 		{"chart pedigree", []string{"chart", "pedigree", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/", "m. 1 JUN 1925, Oldtown, Example County"}},
 		{"chart fan", []string{"chart", "fan", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/"}},

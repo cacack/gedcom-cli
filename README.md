@@ -311,10 +311,26 @@ number; each higher number is a row with no dates and a last field `see N` (JSON
 `same_as`). It follows birth links only, so it cannot be given with
 `--all-links`.
 
+`descendants --number register` or `--number ngsq` makes a numbered
+descendant report. The person given is listed first as 1, then each numbered
+person's children in number order, family by family, each child with a
+lowercase roman numeral (i, ii, iii) that starts again for each family, in
+birth order where the children have dates. The rows gain the fields `number`,
+`carried_forward` (`+` when the person's children are listed under them),
+`child_numeral`, `parent` (the parent's number) and `family` before
+`descendants`' fields, and `same_as` after them. `ngsq` (the Record system)
+numbers every descendant in order of listing; `register` (the NEHGS Register
+system) numbers only those carried forward and anyone reached more than
+once, and the rest have no number (JSON `null`). A descendant reached by more
+than one path, as when descendants marry each other, is listed in full the
+first time; each later mention has no number or dates and a last field
+`see N` (JSON `same_as`).
+
 ```sh
 gedcom ancestors family.ged @I1@
 gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@
 gedcom descendants --generations 2 family.ged I1
+gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
