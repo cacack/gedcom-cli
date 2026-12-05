@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.13.0](https://github.com/cacack/gedcom-cli/compare/v0.12.1...v0.13.0) (2026-12-05)
+
+
+### Features
+
+* **ancestors:** number ancestors in Ahnentafel order with --number ahnentafel ([5c4a22a](https://github.com/cacack/gedcom-cli/commit/5c4a22a2c9823bed54cfe2a584d7d2e8ffd0231d))
+* **chart:** add chart descendants, drawing a drop-line chart of a person's descendants as SVG ([99c6b7a](https://github.com/cacack/gedcom-cli/commit/99c6b7a7edab14f0ce3eac88a04d11f2e7b799d1))
+* **chart:** add chart fan, drawing a fan chart of a person's ancestors as SVG ([c63845e](https://github.com/cacack/gedcom-cli/commit/c63845e78523515745652004d4a9bc34e52b5c28))
+* **chart:** add chart pedigree, drawing a box pedigree chart as SVG ([24ec8d6](https://github.com/cacack/gedcom-cli/commit/24ec8d663a031861efe3d8e73f9ff05b1954ea7e))
+* **chart:** add chart tree, writing the whole tree as a Graphviz DOT graph ([68eaa12](https://github.com/cacack/gedcom-cli/commit/68eaa12bfc1140ac9ed454f48434aceb62072740))
+* **descendants:** number descendants in Register or NGSQ style with --number ([3247796](https://github.com/cacack/gedcom-cli/commit/3247796c0fddcaec359c724b60e6c2fa89d42bf4))
+
+
+### Bug Fixes
+
+* **ancestors:** size the Ahnentafel depth cap to int and document the first-family rule ([9f12393](https://github.com/cacack/gedcom-cli/commit/9f12393fbae3d372e2ed628416930ae094ec65b5))
+* **chart:** reject a missing --all -o directory and share the input guard ([4cb510e](https://github.com/cacack/gedcom-cli/commit/4cb510e18246308a4b3a4aadf4a2a71861bf7e5a))
+* **chart:** state chart descendants' JSON types and tie its people to descendants ([f4d362b](https://github.com/cacack/gedcom-cli/commit/f4d362b616e1b81c35237e828fd8464693e5e62f))
+* **descendants:** list a doubled FAMS or CHIL link once in --number ([4de3b8d](https://github.com/cacack/gedcom-cli/commit/4de3b8d4ca9e6c10f721d889bce08c080643ff41))
+
 ## [0.12.1](https://github.com/cacack/gedcom-cli/compare/v0.12.0...v0.12.1) (2026-12-02)
 
 
