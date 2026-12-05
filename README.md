@@ -52,6 +52,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
 | [`chart tree`](#chart-tree) | Write the whole family tree as a Graphviz DOT graph, one row per generation |
 | [`chart pedigree`](#chart-pedigree) | Draw a box pedigree chart of a person's ancestors as SVG |
+| [`chart fan`](#chart-fan) | Draw a fan chart of a person's ancestors as SVG |
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
@@ -399,6 +400,31 @@ ancestor reached twice, as in a cousin marriage, is drawn in full once and
 elsewhere as a dashed box reading "see chart N, no. M". Only birth links are
 followed, as in [`ancestors`](#ancestors-and-descendants). `--format json`
 writes the charts' boxes instead of SVG.
+
+### chart fan
+
+Draws a fan chart as SVG: the person at the center, each generation of
+ancestors in a ring beyond, the father's ancestors on the left half and the
+mother's on the right, for `--generations N` (default 5, at most 8). `--arc`
+spans 180 degrees (the default), 240 or 360. Like `chart pedigree` it needs
+no Graphviz; convert the SVG to PDF with `rsvg-convert` or print it from a
+browser.
+
+```sh
+gedcom chart fan family.ged @I1@ -o fan.svg && rsvg-convert -f pdf -o fan.pdf fan.svg
+gedcom chart fan --generations 7 --arc 360 --color line family.ged I1 -o fan.svg
+```
+
+Each segment is the place of an Ahnentafel number and holds the name and the
+years of birth and death; in the outer rings, from the fifth generation on,
+the name alone runs along the radius. Text shrinks to fit its segment, and a
+name too long for it is cut to the surname. An ancestor not in the file
+leaves their segment, and their ancestors', empty but outlined. `--color
+generation` (the default) colors each ring; `--color line` colors the four
+grandparents' quarters. An ancestor reached twice fills every segment they
+hold. Only birth links are followed, as in
+[`ancestors`](#ancestors-and-descendants). `--format json` writes the
+segments, empty ones included, instead of SVG.
 
 ### validate
 

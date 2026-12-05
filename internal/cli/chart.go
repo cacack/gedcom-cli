@@ -20,9 +20,11 @@ the CLI and written as SVG. To chart a branch, cut it first with
 'gedcom extract'.
 
   tree      the whole file as DOT, one row per generation
-  pedigree  a person's ancestors as an SVG box chart`,
+  pedigree  a person's ancestors as an SVG box chart
+  fan       a person's ancestors as an SVG fan chart`,
 		Example: `  gedcom chart tree family.ged --home @I1@ | dot -Tsvg -o tree.svg
-  gedcom chart pedigree family.ged @I1@ -o chart.svg`,
+  gedcom chart pedigree family.ged @I1@ -o chart.svg
+  gedcom chart fan family.ged @I1@ -o fan.svg`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return usageError{fmt.Errorf("unknown chart command %q; see 'gedcom chart --help'", args[0])}
@@ -31,7 +33,7 @@ the CLI and written as SVG. To chart a branch, cut it first with
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newChartTreeCmd(), newChartPedigreeCmd())
+	cmd.AddCommand(newChartTreeCmd(), newChartPedigreeCmd(), newChartFanCmd())
 	return cmd
 }
 

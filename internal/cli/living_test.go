@@ -163,6 +163,8 @@ func TestRedactLiving(t *testing.T) {
 		{"descendants", []string{"descendants", living, "@I1@"}, ExitOK, []string{"1\t@I3@\tLiving", "2\t@I5@\tLiving"}},
 		{"chart tree", []string{"chart", "tree", living, "--home", "@I3@"}, ExitOK, []string{`"@I3@" [label="Living", fillcolor=`, `"@I5@" [label="Living", fillcolor=`, "Ann /Example/"}},
 		{"chart pedigree", []string{"chart", "pedigree", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/", "m. 1 JUN 1925, Oldtown, Example County"}},
+		{"chart fan", []string{"chart", "fan", living, "@I5@"}, ExitOK, []string{"<title>@I3@</title>", `font-weight="bold">Living</text>`, "Ann /Example/"}},
+		{"chart fan json", []string{"chart", "fan", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"chart pedigree json", []string{"chart", "pedigree", "--format", "json", living, "@I5@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"chart tree json", []string{"chart", "tree", "--format", "json", living, "--home", "@I3@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"relatives", []string{"relatives", living, "@I3@"}, ExitOK, []string{"self\t\t@I3@\tLiving", "child\t@F2@\t@I5@\tLiving", "Bob /Example/"}},
