@@ -12,13 +12,17 @@ import (
 func newChartCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "chart",
-		Short: "Write a file's people as a Graphviz DOT graph, for dot to render",
-		Long: `Write a chart of a file's people as a Graphviz DOT graph, on stdout or to -o.
-Rendering is left to Graphviz: pipe the graph to 'dot -Tsvg' or 'dot -Tpdf'.
-To chart a branch, cut it first with 'gedcom extract'.
+		Short: "Write a chart of a file's people: a Graphviz DOT graph or an SVG",
+		Long: `Write a chart of a file's people, on stdout or to -o. A graph of the whole
+tree is written as Graphviz DOT, for Graphviz to render: pipe it to
+'dot -Tsvg' or 'dot -Tpdf'. A chart of one person's ancestry is laid out by
+the CLI and written as SVG. To chart a branch, cut it first with
+'gedcom extract'.
 
-  tree  the whole file, one row per generation`,
-		Example: `  gedcom chart tree family.ged --home @I1@ | dot -Tsvg -o tree.svg`,
+  tree      the whole file as DOT, one row per generation
+  pedigree  a person's ancestors as an SVG box chart`,
+		Example: `  gedcom chart tree family.ged --home @I1@ | dot -Tsvg -o tree.svg
+  gedcom chart pedigree family.ged @I1@ -o chart.svg`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {
 				return usageError{fmt.Errorf("unknown chart command %q; see 'gedcom chart --help'", args[0])}
@@ -27,7 +31,7 @@ To chart a branch, cut it first with 'gedcom extract'.
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newChartTreeCmd())
+	cmd.AddCommand(newChartTreeCmd(), newChartPedigreeCmd())
 	return cmd
 }
 

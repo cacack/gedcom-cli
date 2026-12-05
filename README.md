@@ -51,6 +51,7 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 | [`descendants`](#ancestors-and-descendants) | List a person's descendants by generation |
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
 | [`chart tree`](#chart-tree) | Write the whole family tree as a Graphviz DOT graph, one row per generation |
+| [`chart pedigree`](#chart-pedigree) | Draw a box pedigree chart of a person's ancestors as SVG |
 | [`validate`](#validate) | Report what the decoder could not read cleanly and what validation finds |
 | [`duplicates`](#duplicates) | Report people in one file who may be the same as people in another |
 | [`diff`](#diff) | Compare two versions of a file record by record |
@@ -373,6 +374,31 @@ in a warning on stderr. `--splines` sets Graphviz's `splines`: the default
 `polyline` renders a few thousand people in seconds, `ortho` (elbow
 connectors) is far slower. `--format json` writes the numbering instead of
 the graph. To chart a branch, cut it first with [`extract`](#extract).
+
+### chart pedigree
+
+Draws a classic box pedigree chart as SVG: the person at the left, parents
+to the right, grandparents beyond, one column per generation for
+`--generations N` (default 4). The CLI lays it out itself; no Graphviz is
+needed. Convert the SVG to PDF with `rsvg-convert`, or print it from a
+browser.
+
+```sh
+gedcom chart pedigree family.ged @I1@ -o chart.svg && rsvg-convert -f pdf -o chart.pdf chart.svg
+gedcom chart pedigree --generations 5 --all family.ged I1 -o charts/
+```
+
+Boxes are numbered as in an Ahnentafel (the person is 1, the father of n is
+2n, the mother 2n+1) and hold the name and the birth, death and marriage
+dates and places the file holds; the marriage is on the father's box. An
+ancestor in the last column with parents in the file is marked "continued on
+chart N"; `--all` writes those continuation charts too, each reading "from
+chart N, no. M", into the directory `-o` names (`pedigree-1.svg`, ...) or
+under the file prefix it names (`-o smith` writes `smith-1.svg`, ...). An
+ancestor reached twice, as in a cousin marriage, is drawn in full once and
+elsewhere as a dashed box reading "see chart N, no. M". Only birth links are
+followed, as in [`ancestors`](#ancestors-and-descendants). `--format json`
+writes the charts' boxes instead of SVG.
 
 ### validate
 
@@ -1337,7 +1363,8 @@ These hold for every command, so scripts and agents can rely on them:
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
   once the whole output is written, keeping that file's permissions. A
-  `chart` command's `-o` is optional: its graph goes to stdout without it.
+  `chart` command's `-o` is optional: its chart goes to stdout without it,
+  except under `chart pedigree --all`, which writes one file per chart.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,
