@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -248,6 +249,47 @@ func TestChartDescendantsAllLinks(t *testing.T) {
 	// Olga, born 1935, comes after Lou.
 	if r := rects["box-1.4"]; r.xref != "@I14@" {
 		t.Errorf("box 1.4 is %+v, want the adopted Olga", r)
+	}
+}
+
+// TestChartDescendantsMatchesDescendants checks that the chart, which picks
+// birth children family by family, charts the same people as descendants,
+// which wraps gedcom-go's walk.
+func TestChartDescendantsMatchesDescendants(t *testing.T) {
+	xrefs := func(args ...string) []string {
+		t.Helper()
+		code, stdout, stderr := run(t, args...)
+		if code != ExitOK || stderr != "" {
+			t.Fatalf("%v: exit = %d, stderr = %q", args, code, stderr)
+		}
+		var rows []struct {
+			XRef string `json:"xref"`
+			See  *string
+		}
+		if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		var got []string
+		for _, r := range rows {
+			if r.See == nil {
+				got = append(got, r.XRef)
+			}
+		}
+		slices.Sort(got)
+		return got
+	}
+	for _, tt := range []struct{ file, xref string }{
+		{chartDescendants, "@I1@"}, {chartDescendantsCollapse, "@I1@"}, {pedigree, "@I3@"}, {pedigree, "@I4@"},
+	} {
+		for _, flags := range [][]string{nil, {"--all-links"}} {
+			chart := xrefs(append(append([]string{"chart", "descendants", "--format", "json"}, flags...), tt.file, tt.xref)...)
+			walk := xrefs(append(append([]string{"descendants", "--format", "json"}, flags...), tt.file, tt.xref)...)
+			want := append([]string{tt.xref}, walk...)
+			slices.Sort(want)
+			if !slices.Equal(chart, want) {
+				t.Errorf("%s %s %v: chart draws %v, descendants lists %v", tt.file, tt.xref, flags, chart, want)
+			}
+		}
 	}
 }
 

@@ -86,9 +86,11 @@ the name and "see N", the number of the full entry, without their families.
 
 --format json writes the chart's data instead of SVG: an array of the
 descendants' places in reading order, each with no, generation, xref, name,
-birth and death (dates as written), living, see (null or a number) and
-families; each family has xref, spouse (null, or xref, name, birth, death,
-living and see) and children (their numbers).
+birth and death (dates as written), living, see and families. no and see
+are d'Aboville numbers as strings, such as "1.2.1"; see is null for a full
+entry, and a repeat has empty birth and death and no families. Each family,
+one per FAMS in drawing order, has xref, spouse (null, or xref, name, birth,
+death, living and see) and children (their no strings).
 
 With --redact-living a presumed-living person's box reads Living, with no
 dates.
