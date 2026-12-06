@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -110,12 +111,12 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 		return nil, err
 	}
 	doc := res.Document
-	frag, err := decodeHeaderFragment(cmd, header)
+	given, diags, err := decodeHeaderFragment(cmd, header, doc)
 	if err != nil {
 		return nil, err
 	}
 
-	findings := decodeFindings(frag.Diagnostics)
+	findings := decodeFindings(diags)
 	report := &putHeaderReport{
 		Input:    in,
 		Header:   header,
@@ -127,17 +128,6 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 		return report, fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(header), outputName(out))
 	}
 
-	// The decoder reads any lines as a document, so what makes them a
-	// header alone is checked on what it read.
-	given := frag.Document
-	switch {
-	case given.Layout.Head != 1:
-		return nil, fmt.Errorf(`%s: the first line is not "0 HEAD"`, inputName(header))
-	case len(given.Records) > 0:
-		return nil, fmt.Errorf("%s: holds records after the header; 'gedcom put' puts records", inputName(header))
-	case given.Layout.Trailer != 0:
-		return nil, fmt.Errorf("%s: holds a TRLR line; give the header only", inputName(header))
-	}
 	old := doc.Header
 	if old == nil {
 		old = &gedcom.Header{}
@@ -147,24 +137,21 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 		return nil, err
 	}
 	for _, path := range [][]string{{"GEDC", "VERS"}, {"CHAR"}} {
-		was, is := headerValue(printed, path), headerValue(given.Header, path)
+		was, is := headerValue(printed, path), headerValue(given, path)
 		if was != is {
 			return nil, fmt.Errorf("%s: %s %s differs from the file's %s; use 'gedcom convert' to change it",
 				inputName(header), strings.Join(path, "."), is, was)
 		}
 	}
 
-	same, err := sameHeaderLines(old, given.Header)
+	same, err := sameHeaderLines(old, given)
 	if err != nil {
 		return nil, err
 	}
 	if !same {
-		// Line numbers of header.ged would name lines of the file's source,
-		// whose layout the encoder would then borrow; the new lines have none.
-		for _, tag := range given.Header.Tags {
-			tag.LineNumber = 0
+		if err := doc.ReplaceHeader(given); err != nil {
+			return nil, err
 		}
-		doc.Header, doc.Vendor, doc.Schema = given.Header, given.Vendor, given.Schema
 		report.Replaced = true
 	}
 
@@ -175,25 +162,26 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 	return report, nil
 }
 
-// decodeHeaderFragment decodes the header lines at path, or stdin for "-", as
-// a document of their own, recording its layout.
-func decodeHeaderFragment(cmd *cobra.Command, path string) (*decoder.DecodeResult, error) {
+// decodeHeaderFragment reads the header-only fragment at path, or stdin for
+// "-", as a header of doc.
+func decodeHeaderFragment(cmd *cobra.Command, path string, doc *gedcom.Document) (*gedcom.Header, decoder.Diagnostics, error) {
 	var r io.Reader = cmd.InOrStdin()
 	if path != stdio {
 		f, err := os.Open(filepath.Clean(path))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		defer f.Close()
 		r = f
 	}
-	opts := decoder.DefaultOptions()
-	opts.PreserveLayout = true
-	res, err := decoder.DecodeWithDiagnostics(r, opts)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", inputName(path), err)
+	header, diags, err := decoder.DecodeHeader(r, doc, decoder.DefaultOptions())
+	if errors.Is(err, decoder.ErrNotHeader) {
+		return nil, nil, fmt.Errorf("%s: %w; give the header only, as 'gedcom get <file> HEAD' prints it", inputName(path), err)
 	}
-	return res, nil
+	if err != nil {
+		return nil, nil, fmt.Errorf("%s: %w", inputName(path), err)
+	}
+	return header, diags, nil
 }
 
 // printedHeader is h as 'gedcom get <file> HEAD' prints it, read back. The

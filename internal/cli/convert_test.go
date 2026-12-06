@@ -113,9 +113,10 @@ func TestConvertReportsDataLossText(t *testing.T) {
 		"  NO tags\tTag not supported in GEDCOM 5.5.1\t@I1@\n",
 		"  EXID tags\tTag not supported in GEDCOM 5.5.1\t@I1@\n",
 		"  SCHMA schema definitions\t",
-		"dropped (2)\n",
+		"dropped (3)\n",
 		"  Individual @I1@ > NO\tNO\t\tTag not supported in GEDCOM 5.5.1\n",
 		"  Individual @I1@ > EXID\tEXID\t\tTag not supported in GEDCOM 5.5.1\n",
+		"  Header > SCHMA\tSCHMA\t\tSCHMA tag not supported in GEDCOM 5.5.1\n",
 	} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("stdout missing %q:\n%s", want, stdout)
@@ -148,7 +149,7 @@ func TestConvertReportsDataLossJSON(t *testing.T) {
 			t.Errorf("dataLoss missing %q: %+v", want, got.DataLoss)
 		}
 	}
-	if len(got.Dropped) != 2 || got.Dropped[0].Path != "Individual @I1@ > NO" {
+	if len(got.Dropped) != 3 || got.Dropped[0].Path != "Individual @I1@ > NO" {
 		t.Errorf("dropped = %+v", got.Dropped)
 	}
 }
