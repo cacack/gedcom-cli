@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.13.1](https://github.com/cacack/gedcom-cli/compare/v0.13.0...v0.13.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **put-header:** read the header with the library's DecodeHeader ([8cb8182](https://github.com/cacack/gedcom-cli/commit/8cb8182d5d42d421b92af6906393d2c2cb874cbf))
+
 ## [0.13.0](https://github.com/cacack/gedcom-cli/compare/v0.12.1...v0.13.0) (2026-12-05)
 
 
