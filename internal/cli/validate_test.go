@@ -88,7 +88,7 @@ func TestValidateProblemsText(t *testing.T) {
 	for _, want := range []string{
 		"@I1@ line 13\tINVALID_LEVEL\t",
 		"\tdecode\n",
-		"@I1@\tDEATH_BEFORE_BIRTH\t",
+		"@I1@ line 16\tDEATH_BEFORE_BIRTH\t",
 		"@I1@ line 18\tORPHANED_FAMS\t",
 		"(related: @F9@)",
 		"@I2@ line 19\tMISSING_NAME\t",
