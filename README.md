@@ -6,8 +6,8 @@ GEDCOM genealogy files. It is a thin wrapper over
 terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
-**Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `hoist`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `fold-publ`, `keep-latest-chan`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+From v1.0 a breaking change to the command line or the JSON output comes only
+in a new major version; [Compatibility](#compatibility) says what that covers.
 
 ## Install
 
@@ -38,6 +38,16 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 ```
 
 `gedcom --version` reports the release either way.
+
+**Shell completion.** `gedcom completion` writes a completion script for bash,
+zsh, fish or PowerShell. For bash:
+
+```sh
+source <(gedcom completion bash)   # add to ~/.bashrc to keep it
+```
+
+`gedcom completion --help` lists the shells, and `gedcom completion <shell>
+--help` shows how to install each one for every session.
 
 ## Usage
 
@@ -1584,6 +1594,28 @@ These hold for every command, so scripts and agents can rely on them:
   `--reference-year` (default `0`, the current year). A person with no dates
   at all is presumed living. Fix `--reference-year` for reproducible output.
 
+## Compatibility
+
+From v1.0, a change that breaks any of these comes only in a new major
+version:
+
+- command and subcommand names;
+- flag names and what they mean;
+- JSON keys, their types and the shape of each command's `--format json`
+  output;
+- exit codes and their meaning, as listed in [Conventions](#conventions);
+- the content of a file a command writes, given the same input and flags;
+  gedcom-go encodes the file, so a library release that fixes its encoding
+  may still change how a line is written.
+
+These may change in any release:
+
+- the wording of text output, and of error messages on stderr (errors are
+  text even with `--format json`);
+- new keys added to a JSON object;
+- new commands and new flags;
+- new `validate` finding codes.
+
 ## Development
 
 ```sh
@@ -1599,8 +1631,9 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 Releases are cut by release-please from the commits on `main`: `feat` and `fix`
 (including Dependabot's `fix(deps)`) and `perf` open or update a release PR,
 and merging it tags the release and publishes the binaries. Other types, such
-as `docs`, `ci` and `chore`, do not release on their own. Until v1.0 a breaking
-change bumps the minor version.
+as `docs`, `ci` and `chore`, do not release on their own. A breaking change
+(`!` or a `BREAKING CHANGE:` footer) bumps the major version; see
+[Compatibility](#compatibility) for what counts as one.
 
 Link issues from the pull request description (`Closes #N`, or `Refs #N` for
 partial work), not from commit messages. release-please writes any issue a

@@ -114,6 +114,9 @@ func allCommands(root *cobra.Command) []*cobra.Command {
 }
 
 // TestCommandsDocumented is the check for CONSTITUTION.md criterion C3.
+// It covers the commands this repository defines, not Cobra's own help and
+// completion commands: Cobra adds those when the command runs, so they are
+// not in newRootCmd's tree, and their help is Cobra's to write.
 func TestCommandsDocumented(t *testing.T) {
 	for _, cmd := range allCommands(newRootCmd()) {
 		if cmd.Short == "" {

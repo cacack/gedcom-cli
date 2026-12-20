@@ -40,7 +40,10 @@ code waits for the library release, then bumps the version in `go.mod`.
 
 Every command keeps the contracts in README
 ["Conventions"](README.md#conventions). The table shows where each is
-implemented and which test holds it.
+implemented and which test holds it. Once released, a command's names, flags,
+JSON and exit codes are held to README
+["Compatibility"](README.md#compatibility): breaking them needs a new major
+version.
 
 | Rule | Use | Held by |
 | --- | --- | --- |
