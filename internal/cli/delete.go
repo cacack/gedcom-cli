@@ -113,7 +113,7 @@ func deleteRecords(cmd *cobra.Command, in string, xrefs []string, out string, fo
 		return nil, err
 	}
 
-	report := &deleteReport{Input: in, Output: out, Deleted: []string{}, References: []pointer{}}
+	report := &deleteReport{Input: inputName(in), Output: outputName(out), Deleted: []string{}, References: []pointer{}}
 	deleted := make(map[string]bool, len(records))
 	for _, record := range records {
 		if deleted[record.XRef] {

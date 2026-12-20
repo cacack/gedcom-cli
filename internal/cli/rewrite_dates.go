@@ -131,7 +131,7 @@ and the report to stderr.`,
 				return err
 			}
 			report := rewriteDates(res.Document, opts)
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}

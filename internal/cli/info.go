@@ -48,7 +48,7 @@ func newInfoCmd() *cobra.Command {
 
 func readInfo(path string, doc *gedcom.Document) *fileInfo {
 	info := &fileInfo{
-		File:        path,
+		File:        inputName(path),
 		Records:     len(doc.Records),
 		RecordTypes: make(map[string]int),
 	}

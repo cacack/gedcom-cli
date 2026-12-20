@@ -143,7 +143,7 @@ was read, so an empty table writes the file byte-identical.`,
 				return err
 			}
 			report := applyPlaces(res.Document, table)
-			report.Input, report.Table, report.Output = args[0], args[1], out
+			report.Input, report.Table, report.Output = inputName(args[0]), args[1], outputName(out)
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}

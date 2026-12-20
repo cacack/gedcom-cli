@@ -156,7 +156,7 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 	opts.StrictDataLoss = failOnLoss
 	converted, lib, err := converter.ConvertWithOptions(res.Document, to, opts)
 	if lib == nil {
-		return nil, fmt.Errorf("convert %s: %w", in, err)
+		return nil, fmt.Errorf("convert %s: %w", inputName(in), err)
 	}
 	report := newConvertReport(in, out, lib)
 	report.Decode = decode
@@ -168,7 +168,7 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 			in, to, plural(len(lib.DataLoss), "item", "items"), outputName(out)))
 	}
 	if err != nil {
-		return nil, fmt.Errorf("convert %s: %w", in, err)
+		return nil, fmt.Errorf("convert %s: %w", inputName(in), err)
 	}
 
 	if err := writeOutput(cmd, out, converted); err != nil {
@@ -180,8 +180,8 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 
 func newConvertReport(in, out string, r *gedcom.ConversionReport) *convertReport {
 	report := &convertReport{
-		Input:            in,
-		Output:           out,
+		Input:            inputName(in),
+		Output:           outputName(out),
 		SourceVersion:    string(r.SourceVersion),
 		TargetVersion:    string(r.TargetVersion),
 		DataLoss:         []dataLossItem{},

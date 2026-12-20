@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/cacack/gedcom-go/v3/gedcom"
@@ -200,11 +199,9 @@ once the whole file is written.
 }
 
 // readXRefs is the xrefs given, with "-" replaced by the xrefs on stdin:
-// separated by spaces or newlines, lines starting with # skipped.
+// separated by spaces or newlines, lines starting with # skipped. stdinOnce
+// has made sure "-" is given once at most.
 func readXRefs(stdin io.Reader, args []string) ([]string, error) {
-	if i := slices.Index(args, stdio); i >= 0 && slices.Contains(args[i+1:], stdio) {
-		return nil, usageError{errors.New(`"-" may be given only once`)}
-	}
 	var xrefs []string
 	for _, arg := range args {
 		if arg != stdio {

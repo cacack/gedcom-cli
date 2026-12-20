@@ -1545,6 +1545,22 @@ These hold for every command, so scripts and agents can rely on them:
   once the whole output is written, keeping that file's permissions. A
   `chart` command's `-o` is optional: its chart goes to stdout without it,
   except under `chart pedigree --all`, which writes one file per chart.
+- **`-` reads the GEDCOM file from stdin**, for every command that takes
+  one, so edits chain without a temporary file:
+
+  ```sh
+  gedcom remove family.ged OBJE._OID -o - | gedcom validate -
+  gedcom retag family.ged INDI._MILT EVEN -o - | gedcom rewrite-dates - -o out.ged
+  ```
+
+  Messages and reports name that input `stdin`, and an output given as
+  `-o -` `stdout`. Besides the GEDCOM file, `-` reads from stdin only where a
+  command says so in its help: the xrefs of `get`, `extract` and the other
+  commands that take a list of them, the records of `put` and the header of
+  `put-header`. A table (`<table.tsv>`, `--batch`) is always read from a
+  path. Stdin is read once, so `-` may stand for one of those arguments
+  only: given for both the file and the xrefs of `get`, the records of `put`
+  or the second file of `diff`, it is a usage error (exit `2`) naming both.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,

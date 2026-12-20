@@ -150,7 +150,7 @@ Exit 1 when any reference is missing or any crop lies outside its image.`,
 				problems = append(problems, fmt.Sprintf("%d crops outside their image", n))
 			}
 			if len(problems) > 0 {
-				return found(fmt.Errorf("%s in %s", strings.Join(problems, " and "), args[0]))
+				return found(fmt.Errorf("%s in %s", strings.Join(problems, " and "), inputName(args[0])))
 			}
 			return nil
 		},
@@ -162,7 +162,7 @@ Exit 1 when any reference is missing or any crop lies outside its image.`,
 
 // checkMedia resolves every FILE line in doc's records against root.
 func checkMedia(doc *gedcom.Document, file, root string, withUnreferenced bool) (*mediaCheckReport, error) {
-	report := &mediaCheckReport{File: file, Root: root, References: []mediaRef{}}
+	report := &mediaCheckReport{File: inputName(file), Root: root, References: []mediaRef{}}
 	referenced := &referencedFiles{names: map[string]bool{}, bySize: map[int64][]os.FileInfo{}}
 	for _, record := range doc.Records {
 		for _, tag := range record.Tags {

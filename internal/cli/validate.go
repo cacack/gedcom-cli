@@ -157,9 +157,9 @@ individual and that line. Give codes, comma-separated or repeated, or "all";
 			if errs := countSeverities(slices.DeleteFunc(slices.Clone(all), func(f finding) bool {
 				return f.Source == sourceValidate && slices.Contains(style, f.Code)
 			})).Error; errs == 1 {
-				return found(fmt.Errorf("1 error in %s", args[0]))
+				return found(fmt.Errorf("1 error in %s", inputName(args[0])))
 			} else if errs > 1 {
-				return found(fmt.Errorf("%d errors in %s", errs, args[0]))
+				return found(fmt.Errorf("%d errors in %s", errs, inputName(args[0])))
 			}
 			return nil
 		},
@@ -301,7 +301,7 @@ func newValidateReport(path string, all []finding, minSeverity string) validateR
 			shown = append(shown, f)
 		}
 	}
-	return validateReport{File: path, MinSeverity: minSeverity, Counts: countSeverities(shown), Findings: shown}
+	return validateReport{File: inputName(path), MinSeverity: minSeverity, Counts: countSeverities(shown), Findings: shown}
 }
 
 func countSeverities(findings []finding) severityCounts {

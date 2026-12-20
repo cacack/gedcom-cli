@@ -152,7 +152,7 @@ and the report to stderr.`,
 			if report == nil {
 				return editErr
 			}
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if editErr != nil {
 				editErr = fmt.Errorf("%w; %s not written", editErr, outputName(out))
 			}
