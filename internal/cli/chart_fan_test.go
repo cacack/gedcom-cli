@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"html"
 	"math"
@@ -11,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -163,7 +163,7 @@ func TestChartFanRenders(t *testing.T) {
 	for _, args := range [][]string{
 		{chartPedigree},
 		{"--arc", "240", chartPedigreeCollapse},
-		{"--arc", "360", "--color", "line", "--generations", "8", chartPedigree},
+		{"--arc", "360", "--color", "line", "--generations", "7", chartPedigree},
 	} {
 		_, svg, _ := run(t, append(append([]string{"chart", "fan"}, args...), "@I1@")...)
 		var pdf, errOut bytes.Buffer
@@ -175,7 +175,7 @@ func TestChartFanRenders(t *testing.T) {
 	}
 }
 
-// TestChartFanFits draws seven generations of long names, one ancestor
+// TestChartFanFits draws the person and six generations of long names, one ancestor
 // missing, at each arc.
 func TestChartFanFits(t *testing.T) {
 	file := fanFile(t, 7, 5, func(n int) string {
@@ -183,7 +183,7 @@ func TestChartFanFits(t *testing.T) {
 	})
 	for _, arc := range fanArcs {
 		t.Run(strconv.Itoa(arc), func(t *testing.T) {
-			_, svg, stderr := run(t, "chart", "fan", "--generations", "7", "--arc", strconv.Itoa(arc), file, "@I1@")
+			_, svg, stderr := run(t, "chart", "fan", "--generations", "6", "--arc", strconv.Itoa(arc), file, "@I1@")
 			segments := fanSegmentsOf(t, svg)
 			if len(segments) != 127 {
 				t.Fatalf("%d segments, want 127; stderr = %q", len(segments), stderr)
@@ -261,30 +261,30 @@ func TestChartFanCollapse(t *testing.T) {
 }
 
 func TestChartFanJSON(t *testing.T) {
-	code, stdout, stderr := run(t, "chart", "fan", "--format", "json", "--generations", "4", chartPedigreeCollapse, "I1")
+	code, stdout, stderr := run(t, "chart", "fan", "--format", "json", "--generations", "3", chartPedigreeCollapse, "I1")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var segments []fanSegment
-	if err := json.Unmarshal([]byte(stdout), &segments); err != nil {
+	if err := unmarshalKey([]byte(stdout), "segments", &segments); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(segments) != 15 {
-		t.Fatalf("%d segments, want 15", len(segments))
-	}
-	for n, s := range segments {
-		if s.No != n+1 || s.Generation != bits.Len(uint(n+1))-1 {
-			t.Errorf("segment %d = %+v", n+1, s)
+	// Segments 10 to 13, whose ancestors are not in the file, are left out.
+	var numbers []int
+	for _, s := range segments {
+		numbers = append(numbers, s.No)
+		if s.Generation != bits.Len(uint(s.No))-1 || s.XRef == "" {
+			t.Errorf("segment %d = %+v", s.No, s)
 		}
+	}
+	if want := []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15}; !slices.Equal(numbers, want) {
+		t.Fatalf("segments %v, want %v", numbers, want)
 	}
 	if s := segments[0]; s.XRef != "@I1@" || s.Name != "Ann /Example/" || s.Birth != "12 MAR 1995" || !s.Living {
 		t.Errorf("segment 1 = %+v", s)
 	}
-	if s := segments[13]; s.XRef != "@I8@" || s.Birth != "1900" || s.Death != "1970" {
+	if s := segments[9]; s.XRef != "@I8@" || s.Birth != "1900" || s.Death != "1970" {
 		t.Errorf("segment 14 = %+v, want Hal", s)
-	}
-	if s := segments[9]; s.XRef != "" || s.Name != "" {
-		t.Errorf("segment 10 = %+v, want empty", s)
 	}
 }
 
@@ -314,8 +314,8 @@ func TestChartFanErrors(t *testing.T) {
 		args []string
 		code int
 	}{
-		{"generations too few", []string{"chart", "fan", "--generations", "1", chartPedigree, "I1"}, ExitUsage},
-		{"generations too many", []string{"chart", "fan", "--generations", "9", chartPedigree, "I1"}, ExitUsage},
+		{"generations too few", []string{"chart", "fan", "--generations", "0", chartPedigree, "I1"}, ExitUsage},
+		{"generations too many", []string{"chart", "fan", "--generations", "8", chartPedigree, "I1"}, ExitUsage},
 		{"arc", []string{"chart", "fan", "--arc", "270", chartPedigree, "I1"}, ExitUsage},
 		{"color", []string{"chart", "fan", "--color", "sex", chartPedigree, "I1"}, ExitUsage},
 		{"one argument", []string{"chart", "fan", chartPedigree}, ExitUsage},

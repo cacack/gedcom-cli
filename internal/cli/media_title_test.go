@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,7 +55,7 @@ func TestMediaTitleReplace70(t *testing.T) {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
 	var results []mediaTitleResult
-	if err := json.Unmarshal([]byte(stdout), &results); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &results); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	wantResult := mediaTitleResult{Object: "@O1@", File: "photos/scan0001.jpg", Title: "Example portrait", Action: "unchanged"}
@@ -87,19 +86,11 @@ func TestMediaTitleSet70(t *testing.T) {
 func TestMediaTitleSeveralFiles(t *testing.T) {
 	file, _ := mediaFixture(t, mediaTitle70GED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "title", file, "@O3@", "Example portrait", "-o", out)
-	if code != ExitError || stdout != "" {
-		t.Fatalf("exit = %d, stdout = %q", code, stdout)
-	}
-	if want := "@O3@ has 2 FILE lines; name one with --file"; !strings.Contains(stderr, want) {
-		t.Errorf("stderr = %q, want %q", stderr, want)
-	}
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		t.Errorf("output written: %v", err)
-	}
+	assertMediaRefusal(t, out, reasonSeveralFiles, "@O3@ has 2 FILE lines; name one with --file",
+		[]string{"media", "title", file, "@O3@", "Example portrait", "-o", out})
 
 	// Named, the file is titled.
-	code, stdout, stderr = run(t, "media", "title", file, "@O3@", "Example portrait", "--file", `photos\a.jpg`, "-o", out)
+	code, stdout, stderr := run(t, "media", "title", file, "@O3@", "Example portrait", "--file", `photos\a.jpg`, "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("named: exit = %d, stderr = %q", code, stderr)
 	}
@@ -115,27 +106,19 @@ func TestMediaTitleSeveralFiles(t *testing.T) {
 func TestMediaTitleRefuses(t *testing.T) {
 	file, _ := mediaFixture(t, mediaTitle70GED)
 	tests := []struct {
-		name string
-		args []string
-		want string
+		name   string
+		args   []string
+		reason string // "" for an error, exit 3
+		want   string
 	}{
-		{"not OBJE", []string{"@I1@", "x"}, "@I1@ is a INDI record; want an OBJE record"},
-		{"unknown", []string{"@O9@", "x"}, "no such record: @O9@"},
-		{"no such file", []string{"@O3@", "x", "--file", "photos/c.jpg"}, "@O3@ has 0 FILE lines naming photos/c.jpg; want exactly one"},
+		{"not OBJE", []string{"@I1@", "x"}, "", "@I1@ is a INDI record; want an OBJE record"},
+		{"unknown", []string{"@O9@", "x"}, "", "no such record: @O9@"},
+		{"no such file", []string{"@O3@", "x", "--file", "photos/c.jpg"}, reasonNoMatchingFile, "@O3@ has no FILE line naming photos/c.jpg"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
-			code, stdout, stderr := run(t, append([]string{"media", "title", file, "-o", out}, tt.args...)...)
-			if code != ExitError || stdout != "" {
-				t.Fatalf("exit = %d, stdout = %q", code, stdout)
-			}
-			if !strings.Contains(stderr, tt.want) {
-				t.Errorf("stderr = %q, want %q", stderr, tt.want)
-			}
-			if _, err := os.Stat(out); !os.IsNotExist(err) {
-				t.Errorf("output written: %v", err)
-			}
+			assertMediaRefusal(t, out, tt.reason, tt.want, append([]string{"media", "title", file, "-o", out}, tt.args...))
 		})
 	}
 }
@@ -285,16 +268,8 @@ func TestMediaTitleSharedTitle(t *testing.T) {
 	// 5.5: a new title would go beside both FILEs, so it is refused.
 	file, _ = mediaFixture(t, replaceOnce(t, mediaTitleSharedGED, "2 VERS 7.0\n", "2 VERS 5.5\n"))
 	out = filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr = run(t, "media", "title", file, "@O1@", "Example portrait", "--file", "photos/a.jpg", "-o", out)
-	if code != ExitError || stdout != "" {
-		t.Fatalf("5.5: exit = %d, stdout = %q", code, stdout)
-	}
-	if want := "@O1@ has 2 FILE lines; a GEDCOM 5.5 TITL beside them would title them all"; !strings.Contains(stderr, want) {
-		t.Errorf("stderr = %q, want %q", stderr, want)
-	}
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		t.Errorf("output written: %v", err)
-	}
+	assertMediaRefusal(t, out, reasonSharedTitle, "@O1@ has 2 FILE lines; a GEDCOM 5.5 TITL beside them would title them all",
+		[]string{"media", "title", file, "@O1@", "Example portrait", "--file", "photos/a.jpg", "-o", out})
 }
 
 func TestMediaTitleSet551(t *testing.T) {

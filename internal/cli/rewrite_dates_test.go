@@ -38,9 +38,9 @@ var rewrittenDates = [][2]string{
 
 // rewriteDatesSkipped is the text report's lines for the values of
 // rewriteDatesGED that are left as written.
-const rewriteDatesSkipped = "  skipped\t@I2@\tline 18\tnot a date\t7 June 1882\n" +
-	"  skipped\t@I2@\tline 20\tnot a date\tabout 1923\n" +
-	"  skipped\t@I2@\tline 40\tdate phrase\t(after the harvest)\n"
+const rewriteDatesSkipped = "  skipped\t@I2@\tline 18\tnot-a-date\t7 June 1882\n" +
+	"  skipped\t@I2@\tline 20\tnot-a-date\tabout 1923\n" +
+	"  skipped\t@I2@\tline 40\tphrase\t(after the harvest)\n"
 
 // runRewriteDates runs rewrite-dates on in, returning the file written and
 // the report, without the "wrote <out>: " that starts a text report.
@@ -164,9 +164,9 @@ func TestRewriteDatesJSON(t *testing.T) {
 		t.Errorf("dates[0] = %+v, want %+v", report.Dates[0], first)
 	}
 	wantSkipped := []skippedDate{
-		{XRef: "@I2@", Line: 18, Value: "7 June 1882", Reason: "not a date"},
-		{XRef: "@I2@", Line: 20, Value: "about 1923", Reason: "not a date"},
-		{XRef: "@I2@", Line: 40, Value: "(after the harvest)", Reason: "date phrase"},
+		{XRef: "@I2@", Line: 18, Value: "7 June 1882", Reason: "not-a-date"},
+		{XRef: "@I2@", Line: 20, Value: "about 1923", Reason: "not-a-date"},
+		{XRef: "@I2@", Line: 40, Value: "(after the harvest)", Reason: "phrase"},
 	}
 	if !reflect.DeepEqual(report.Skipped, wantSkipped) {
 		t.Errorf("skipped = %+v, want %+v", report.Skipped, wantSkipped)
@@ -222,7 +222,7 @@ func TestRewriteDatesContinued(t *testing.T) {
 	if written != input {
 		t.Errorf("written =\n%s\nwant\n%s", written, input)
 	}
-	if want := "0 DATE rewritten, 1 skipped, 0 records changed\n  skipped\t@I1@\tline 9\tcontinued on CONC or CONT\tabt 18\n"; report != want {
+	if want := "0 DATE rewritten, 1 skipped, 0 records changed\n  skipped\t@I1@\tline 9\tcontinued\tabt 18\n"; report != want {
 		t.Errorf("report = %q, want %q", report, want)
 	}
 }

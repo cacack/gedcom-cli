@@ -100,18 +100,20 @@ func TestExtractJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
+	from := "gedcom-cli-test"
 	want := extractReport{
-		Output: out, Records: 9, Individuals: 2, Families: 2, Stamped: true, StampedFrom: "gedcom-cli-test",
+		writeReport: writeReport{Input: extractFixture, Output: out, Written: true, Stamped: true, StampedFrom: &from},
+		RecordCount: 9, IndividualCount: 2, FamilyCount: 2,
 		Dropped: []droppedPointer{
-			{XRef: "@F1@", Tag: "HUSB", Target: "@I2@", Restorable: true, Position: 1},
-			{XRef: "@F1@", Tag: "WIFE", Target: "@I3@", Restorable: true, Position: 2},
-			{XRef: "@F2@", Tag: "HUSB", Target: "@I4@", Restorable: true, Position: 1},
+			{From: "@F1@", Path: "FAM.HUSB", To: "@I2@", Restorable: true, Position: 1},
+			{From: "@F1@", Path: "FAM.WIFE", To: "@I3@", Restorable: true, Position: 2},
+			{From: "@F2@", Path: "FAM.HUSB", To: "@I4@", Restorable: true, Position: 1},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("report = %+v, want %+v", got, want)
 	}
-	for _, key := range []string{`"output"`, `"records"`, `"individuals"`, `"families"`, `"stamped"`, `"dropped"`, `"xref"`, `"tag"`, `"target"`, `"restorable"`, `"position"`} {
+	for _, key := range []string{`"input"`, `"output"`, `"written"`, `"record_count"`, `"individual_count"`, `"family_count"`, `"stamped"`, `"dropped"`, `"from"`, `"path"`, `"to"`, `"restorable"`, `"position"`} {
 		if !strings.Contains(stdout, key) {
 			t.Errorf("JSON lacks key %s:\n%s", key, stdout)
 		}
@@ -126,7 +128,7 @@ func TestExtractStdin(t *testing.T) {
 		t.Fatalf("descendants: exit = %d, stderr = %q", code, errOut)
 	}
 	var rows []struct{ XRef string }
-	if err := json.Unmarshal([]byte(xrefs), &rows); err != nil {
+	if err := unmarshalKey([]byte(xrefs), "descendants", &rows); err != nil {
 		t.Fatal(err)
 	}
 	var lines strings.Builder
@@ -284,7 +286,7 @@ func TestExtractErrors(t *testing.T) {
 func TestExtractHelp(t *testing.T) {
 	_, stdout, _ := run(t, "extract", "--help")
 	for _, want := range []string{
-		"gedcom descendants --format json tree.ged I1 | jq -r '.[].xref' | gedcom extract tree.ged - -o branch.ged",
+		"gedcom descendants --format json tree.ged I1 | jq -r '.descendants[].xref' | gedcom extract tree.ged - -o branch.ged",
 		"--strip-submitter",
 		"carries the submitter's name, address, phone and email",
 		"gedcom extract --format json tree.ged I3 I4 -o b.ged > b.json",

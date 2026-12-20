@@ -1,14 +1,18 @@
 {
   "input": "testdata/keep-latest-chan.ged",
   "output": "TMP/001/out.ged",
-  "records": [],
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "xrefs": [],
   "changed": [
     {
       "xref": "@I1@",
-      "kept": {
+      "latest": {
         "line": 14,
         "date": "8 DEC 2007",
-        "time": "09:54:54"
+        "time": "09:54:54",
+        "notes": []
       },
       "removed": [
         {
@@ -23,20 +27,24 @@
     },
     {
       "xref": "@F1@",
-      "kept": {
+      "latest": {
         "line": 25,
         "date": "1 JAN 2011",
-        "time": "10:00"
+        "time": "10:00",
+        "notes": []
       },
       "removed": [
         {
           "line": 28,
           "date": "1 JAN 2011",
-          "time": "9:30:15.5"
+          "time": "9:30:15.5",
+          "notes": []
         },
         {
           "line": 31,
-          "date": "5 MAY 2009"
+          "date": "5 MAY 2009",
+          "time": null,
+          "notes": []
         }
       ]
     }
@@ -45,7 +53,7 @@
     {
       "xref": "@S1@",
       "reason": "tie",
-      "lines": [
+      "chan_lines": [
         35,
         37
       ]
@@ -53,7 +61,7 @@
     {
       "xref": "@R1@",
       "reason": "unreadable",
-      "lines": [
+      "chan_lines": [
         41
       ]
     }

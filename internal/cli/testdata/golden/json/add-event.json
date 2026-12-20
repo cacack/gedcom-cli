@@ -1,10 +1,12 @@
 {
   "input": "testdata/add-event.ged",
-  "table": "TMP/009/events.tsv",
   "output": "TMP/001/out.ged",
   "written": true,
-  "added": 1,
-  "citations": 1,
+  "stamped": false,
+  "stamped_from": null,
+  "table": "TMP/009/events.tsv",
+  "events_added": 1,
+  "citations_added": 1,
   "records_changed": 1,
   "events": [
     {
@@ -20,7 +22,8 @@
       "rows": [
         3
       ],
-      "existing": 0
+      "existing_line": null,
+      "existing_rows": []
     }
   ],
   "refused": [
@@ -37,7 +40,8 @@
       "rows": [
         2
       ],
-      "existing": 23
+      "existing_line": 23,
+      "existing_rows": []
     }
   ],
   "counts": {

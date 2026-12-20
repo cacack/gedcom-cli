@@ -159,15 +159,16 @@ func TestKeepLatestChanJSON(t *testing.T) {
 	if s := report.Skipped[0]; s.XRef != "@S1@" || s.Reason != chanTie || len(s.Lines) != 2 {
 		t.Errorf("skipped = %+v", s)
 	}
-	// With no record named, records is an empty array.
+	// With no record named, xrefs is an empty array.
 	_, stdout, _ = run(t, "keep-latest-chan", "--format", "json", keepLatestChanGED, "-o", out)
-	if !strings.Contains(stdout, `"records": []`) {
+	if !strings.Contains(stdout, `"xrefs": []`) {
 		t.Errorf("stdout = %s", stdout)
 	}
 }
 
 // TestKeepLatestChanNotes checks that a removed CHAN's NOTE and 7.0 SNOTE
-// are reported, a pointer by its xref, and the kept CHAN's NOTE is not.
+// are reported, a pointer by its xref, and the kept CHAN's NOTE in JSON
+// only.
 func TestKeepLatestChanNotes(t *testing.T) {
 	input := "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @N1@ SNOTE Shared\n0 @I1@ INDI\n" +
 		"1 CHAN\n2 DATE 1 JAN 2000\n2 SNOTE @N1@\n2 NOTE Merged\n" +
@@ -189,7 +190,7 @@ func TestKeepLatestChanNotes(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(report.Changed) != 1 || report.Changed[0].Kept.Notes != nil ||
+	if len(report.Changed) != 1 || !slices.Equal(report.Changed[0].Kept.Notes, []string{"Current"}) ||
 		!slices.Equal(report.Changed[0].Removed[0].Notes, []string{"@N1@", "Merged"}) {
 		t.Errorf("changed = %+v", report.Changed)
 	}

@@ -53,13 +53,13 @@ func TestRepeatedNamesReport(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []repeatedGroup
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := []repeatedGroup{{XRef: "@I3@", Tag: "NAME", Members: [][]string{
-		{"1 NAME Cleo /Sample/"},
-		{"1 NAME Cleo /Sample/", "2 NOTE Copied from the register"},
-		{"1 NAME CLEO /SAMPLE/"},
+	want := []repeatedGroup{{XRef: "@I3@", Tag: "NAME", Members: []repeatedMember{
+		{1, []string{"1 NAME Cleo /Sample/"}},
+		{2, []string{"1 NAME Cleo /Sample/", "2 NOTE Copied from the register"}},
+		{3, []string{"1 NAME CLEO /SAMPLE/"}},
 	}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("json = %+v, want %+v", got, want)
@@ -70,7 +70,7 @@ func TestRepeatedNamesReport(t *testing.T) {
 		code, stdout, stderr = run(t, "repeated-names", "--format", format, records)
 		want := ""
 		if format == "json" {
-			want = "[]\n"
+			want = "{\n  \"groups\": []\n}\n"
 		}
 		if code != ExitOK || stderr != "" || stdout != want {
 			t.Errorf("%s, none: exit = %d, stderr = %q, stdout = %q, want %q", format, code, stderr, stdout, want)
@@ -129,8 +129,8 @@ func TestRepeatedNamesFoldJSON(t *testing.T) {
 		Lines: []string{"1 NAME john  sample, jr", "2 SOUR @S1@", "3 PAGE 1", "2 SOUR @S1@", "3 PAGE 2"},
 		Into:  []string{"1 NAME John /Sample/ Jr.", "2 GIVN John", "2 SURN Sample", "2 NSFX Jr.", "2 SOUR @S1@", "3 PAGE 1", "2 SOUR @S1@", "3 PAGE 2"},
 	}}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("json = %+v, want %+v", got, want)
+	if !got.Written || !reflect.DeepEqual(got.Folded, want.Folded) {
+		t.Errorf("json = %+v, want written and %+v", got, want)
 	}
 }
 

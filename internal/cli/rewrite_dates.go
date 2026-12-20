@@ -13,8 +13,7 @@ import (
 
 // rewriteDatesReport is what rewrite-dates did.
 type rewriteDatesReport struct {
-	Input  string `json:"input"`
-	Output string `json:"output"`
+	writeReport
 	// Rewritten is the number of DATE lines whose value changed.
 	Rewritten      int `json:"rewritten"`
 	RecordsChanged int `json:"records_changed"`
@@ -29,8 +28,8 @@ type rewriteDatesReport struct {
 type rewrittenDate struct {
 	XRef string `json:"xref"`
 	Line int    `json:"line"`
-	Old  string `json:"old"`
-	New  string `json:"new"`
+	Old  string `json:"before"`
+	New  string `json:"after"`
 }
 
 // skippedDate is a DATE line left as written, and why.
@@ -82,11 +81,11 @@ between its words, the form of a calendar (@#DJULIAN@ or JULIAN) and
 everything else about it stay as written. Every other DATE value is left as
 it is and reported as skipped, with its xref, its input line and the reason:
 
-  not a date                 gedcom-go does not parse it: "7 June 1882",
-                             "about 1923", "1882-06-07", or a calendar in
-                             lower case ("julian 1700")
-  date phrase                a 5.5.1 phrase in parentheses: "(in the spring)"
-  continued on CONC or CONT  the line holds only part of the value
+  not-a-date   gedcom-go does not parse it: "7 June 1882", "about 1923",
+               "1882-06-07", or a calendar in lower case ("julian 1700")
+  phrase       a 5.5.1 phrase in parentheses: "(in the spring)"
+  continued    the line holds only part of the value, the rest on CONC or
+               CONT lines
 
 A DATE with no value is not a date to rewrite and is not reported. The phrase
 of a 5.5.1 interpreted date is kept as written: "int 1850 (about then)"
@@ -102,7 +101,8 @@ rewritten.
 
 The report gives the DATE lines rewritten, the lines skipped and the records
 changed; with --format json it also gives each rewritten line's xref, input
-line, old value and new value. With --redact-living, the values of a
+line, old value and new value ("dates"), and each skipped line's xref, line,
+value and reason ("skipped"). With --redact-living, the values of a
 presumed-living person, and of a family with one as a spouse, read Living;
 the file written is not redacted.
 
@@ -111,7 +111,7 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom rewrite-dates family.ged -o out.ged
   gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.skipped[] | [.xref, .line, .value] | @tsv'
-  gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.dates[] | [.old, .new] | @tsv' | sort -u`,
+  gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.dates[] | [.before, .after] | @tsv' | sort -u`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -135,6 +135,7 @@ and the report to stderr.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)
@@ -170,7 +171,7 @@ func rewriteDates(doc *gedcom.Document, opts livingOptions) *rewriteDatesReport 
 			}
 			written, reason := writtenDate(tag.Value, stripZeros)
 			if childTag(record, tag, "CONC") != nil || childTag(record, tag, "CONT") != nil {
-				reason = "continued on CONC or CONT"
+				reason = "continued"
 			}
 			switch {
 			case reason != "":
@@ -201,9 +202,9 @@ func writtenDate(value string, stripZeros bool) (written, reason string) {
 	date, err := gedcom.ParseDate(value)
 	switch {
 	case err != nil:
-		return "", "not a date"
+		return "", "not-a-date"
 	case date.IsPhrase:
-		return "", "date phrase"
+		return "", "phrase"
 	}
 	// The phrase of an interpreted date, "INT 1850 (text)", is not a word of
 	// the date.

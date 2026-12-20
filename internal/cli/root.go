@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cacack/gedcom-go/v3/decoder"
@@ -74,19 +75,27 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	err := root.Execute()
+	cmd, err := root.ExecuteC()
 	if err == nil {
 		return ExitOK
 	}
-	fmt.Fprintf(stderr, "gedcom: %v\n", err)
 	var ue usageError
 	if errors.As(err, &ue) {
+		fmt.Fprintf(stderr, "gedcom: %v\n", err)
 		return ExitUsage
 	}
 	var fe foundError
 	if errors.As(err, &fe) {
+		// With -o -, a JSON report is on stderr, which then holds only
+		// that JSON; the report says what the summary would.
+		format, _ := cmd.Flags().GetString("format")
+		output, _ := cmd.Flags().GetString("output")
+		if format != formatJSON || output != stdio {
+			fmt.Fprintf(stderr, "gedcom: %v\n", err)
+		}
 		return ExitFound
 	}
+	fmt.Fprintf(stderr, "gedcom: %v\n", err)
 	return ExitError
 }
 
@@ -97,29 +106,48 @@ func newRootCmd() *cobra.Command {
 		Version:       version(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown command %q; see 'gedcom --help'", args[0])}
-			}
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Args:          noSubcommand,
+		RunE:          func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 		// Cobra runs only the nearest PersistentPreRunE, so a subcommand
-		// with its own would skip this check: none may set one
+		// with its own would skip these checks: none may set one
 		// (TestNoSubcommandPersistentPreRun).
-		PersistentPreRunE: func(cmd *cobra.Command, args []string) error { return stdinOnce(cmd, args) },
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := redactLivingUsed(cmd); err != nil {
+				return err
+			}
+			return stdinOnce(cmd, args)
+		},
 	}
 	root.PersistentFlags().String("format", formatText, `output format: "text" or "json"`)
 	addLivingFlags(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	root.AddCommand(newInfoCmd(), newGetCmd(), newRefsCmd(), newListCmd(), newAncestorsCmd(), newDescendantsCmd(), newRelativesCmd(), newChartCmd(), newMediaCmd(), newPlacesCmd(), newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd(), newFoldPublCmd(), newKeepLatestChanCmd(), newValidateCmd(), newDuplicatesCmd(), newExtractCmd(), newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newNameCmd(), newRetagCmd(), newRemoveCmd(), newHoistCmd(), newMoveValueCmd(), newAddEventCmd(), newRewriteDatesCmd(), newConvertCmd(), newDiffCmd(), newCombineCmd())
+	// The root help lists the commands under these groups, in this order.
+	groups := []struct {
+		group    cobra.Group
+		commands []*cobra.Command
+	}{
+		{cobra.Group{ID: "read", Title: "Read:"}, []*cobra.Command{newInfoCmd(), newListCmd(), newGetCmd(), newRefsCmd(), newRelativesCmd(), newAncestorsCmd(), newDescendantsCmd(), newChartCmd()}},
+		{cobra.Group{ID: "check", Title: "Check:"}, []*cobra.Command{newValidateCmd(), newDuplicatesCmd(), newDiffCmd()}},
+		{cobra.Group{ID: "edit", Title: "Edit records:"}, []*cobra.Command{newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newEditNameCmd(), newAddEventCmd(), newMediaCmd(), newPlacesCmd()}},
+		{cobra.Group{ID: "bulk", Title: "Bulk edits by tag path:"}, []*cobra.Command{newStripCmd(), newRetagCmd(), newHoistCmd(), newMoveValueCmd(), newRewriteDatesCmd(), newFoldPublCmd(), newKeepLatestChanCmd()}},
+		{cobra.Group{ID: "merge", Title: "Merge and fold:"}, []*cobra.Command{newMergeGroupCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd()}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []*cobra.Command{newExtractCmd(), newCombineCmd(), newConvertCmd()}},
+	}
+	for _, g := range groups {
+		root.AddGroup(&g.group)
+		for _, cmd := range g.commands {
+			cmd.GroupID = g.group.ID
+			root.AddCommand(cmd)
+		}
+	}
 	documentStdin(root)
 	return root
 }
 
 // stdinArgs names, for each command that reads stdin, the arguments that
 // read it when given as "-", as the command's Use names them: the GEDCOM
-// file, and the xrefs, records or header some commands take. Any other
+// file, and the xrefs, records or header some commands take: every list of
+// xrefs reads "-" (TestXRefListsReadStdin). Any other
 // argument given as "-", such as a <table.tsv>, or --batch, is a path.
 // stdinOnce counts only these arguments, and stdinNote names them in the
 // command's help.
@@ -140,11 +168,11 @@ var stdinArgs = map[string][]string{
 	"media set":          {"<file>"},
 	"media title":        {"<file>"},
 	"places apply":       {"<file>"},
-	"merge-people":       {"<file>"},
-	"merge-families":     {"<file>"},
-	"merge-sources":      {"<file>"},
-	"merge-repositories": {"<file>"},
-	"merge-media":        {"<file>"},
+	"merge people":       {"<file>", "<drop>"},
+	"merge families":     {"<file>", "<drop>"},
+	"merge sources":      {"<file>", "<drop>"},
+	"merge repositories": {"<file>", "<drop>"},
+	"merge media":        {"<file>", "<drop>"},
 	"repeated-events":    {"<file>", "<xref>"},
 	"repeated-names":     {"<file>", "<xref>"},
 	"fold-event":         {"<file>"},
@@ -155,10 +183,10 @@ var stdinArgs = map[string][]string{
 	"extract":            {"<file>", "<xref>"},
 	"put":                {"<file>", "<records.ged>"},
 	"put-header":         {"<file>", "<header.ged>"},
-	"delete":             {"<file>"},
-	"name":               {"<file>"},
+	"delete":             {"<file>", "<xref>"},
+	"edit-name":          {"<file>"},
 	"retag":              {"<file>"},
-	"remove":             {"<file>", "<xref>"},
+	"strip":              {"<file>", "<xref>"},
 	"hoist":              {"<file>", "<xref>"},
 	"move-value":         {"<file>"},
 	"add-event":          {"<file>"},
@@ -251,21 +279,55 @@ func outputFormat(cmd *cobra.Command) (string, error) {
 	return format, nil
 }
 
-// exactArgs is cobra.ExactArgs reporting a usageError.
+// noSubcommand is the Args of a command that only holds others (the root,
+// chart, media, merge, places): an argument is a command it does not have,
+// reported with Cobra's suggestions for it (Levenshtein distance, prefix and
+// each command's SuggestFor).
+func noSubcommand(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	kind := "command"
+	if cmd.HasParent() {
+		kind = cmd.Name() + " command"
+	}
+	msg := fmt.Sprintf("unknown %s %q", kind, args[0])
+	// Cobra's default distance, which it sets only on the error it writes
+	// itself.
+	if cmd.SuggestionsMinimumDistance <= 0 {
+		cmd.SuggestionsMinimumDistance = 2
+	}
+	if suggestions := cmd.SuggestionsFor(args[0]); len(suggestions) > 0 {
+		quoted := make([]string, len(suggestions))
+		for i, s := range suggestions {
+			quoted[i] = strconv.Quote(s)
+		}
+		msg += fmt.Sprintf(" (did you mean %s?)", strings.Join(quoted, " or "))
+	}
+	return usageError{fmt.Errorf("%s; see '%s --help'", msg, cmd.CommandPath())}
+}
+
+// argCountError is the usage error for a wrong number of arguments to cmd:
+// err, then cmd's usage line, which names the arguments it takes.
+func argCountError(cmd *cobra.Command, err error) error {
+	return usageError{fmt.Errorf("%w\nusage: %s", err, cmd.UseLine())}
+}
+
+// exactArgs is cobra.ExactArgs reporting an argCountError.
 func exactArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := cobra.ExactArgs(n)(cmd, args); err != nil {
-			return usageError{err}
+			return argCountError(cmd, err)
 		}
 		return nil
 	}
 }
 
-// minArgs is cobra.MinimumNArgs reporting a usageError.
+// minArgs is cobra.MinimumNArgs reporting an argCountError.
 func minArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := cobra.MinimumNArgs(n)(cmd, args); err != nil {
-			return usageError{err}
+			return argCountError(cmd, err)
 		}
 		return nil
 	}
@@ -315,6 +377,30 @@ func writeJSON(w io.Writer, v any) error {
 	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// optString is a string that is null in JSON when it is empty: a value the
+// file does not have, or that does not apply. A report never gives "" for
+// "none" (CONTRIBUTING.md, "JSON keys"); text output prints it empty.
+type optString string
+
+func (s optString) MarshalJSON() ([]byte, error) {
+	if s == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(s))
+}
+
+// optInt is a line number or a position, counted from 1, that is null in JSON
+// when it is 0: one that is not known or does not apply. A count is a plain
+// int, whose 0 is a value.
+type optInt int
+
+func (n optInt) MarshalJSON() ([]byte, error) {
+	if n == 0 {
+		return []byte("null"), nil
+	}
+	return json.Marshal(int(n))
 }
 
 // buildVersion is set by GoReleaser through -ldflags for release binaries.

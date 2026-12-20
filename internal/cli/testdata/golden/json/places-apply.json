@@ -1,7 +1,10 @@
 {
   "input": "testdata/places.ged",
-  "table": "testdata/places.tsv",
   "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "table": "testdata/places.tsv",
   "places_rewritten": 5,
   "maps_added": 3,
   "maps_updated": 1,

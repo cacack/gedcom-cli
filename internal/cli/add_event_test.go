@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -167,16 +168,15 @@ func TestAddEventFailsWritingNothing(t *testing.T) {
 }
 
 func TestAddEventTableErrors(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "out.ged")
 	for name, table := range map[string]string{
-		"no header":      "",
 		"missing column": "xref\ttag\n",
 		"column twice":   "xref\ttag\tdate\tdate\n",
 	} {
 		t.Run(name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "out.ged")
 			code, _, stderr := run(t, "add-event", addEventGED, writeTemp(t, "events.tsv", table), "-o", out)
 			if code != ExitError || stderr == "" {
-				t.Errorf("exit = %d, stderr = %q; want exit 1 with an error", code, stderr)
+				t.Errorf("exit = %d, stderr = %q; want exit 3 with an error", code, stderr)
 			}
 			if _, err := os.Stat(out); !os.IsNotExist(err) {
 				t.Errorf("%s written", out)
@@ -197,8 +197,8 @@ func TestAddEventJSON(t *testing.T) {
 	}
 	var report struct {
 		Written        bool `json:"written"`
-		Added          int  `json:"added"`
-		Citations      int  `json:"citations"`
+		Added          int  `json:"events_added"`
+		Citations      int  `json:"citations_added"`
 		RecordsChanged int  `json:"records_changed"`
 		Events         []struct {
 			XRef      string `json:"xref"`
@@ -212,7 +212,7 @@ func TestAddEventJSON(t *testing.T) {
 		} `json:"events"`
 		Refused []struct {
 			XRef     string `json:"xref"`
-			Existing int    `json:"existing"`
+			Existing int    `json:"existing_line"`
 			Rows     []int  `json:"rows"`
 		} `json:"refused"`
 		Findings []any `json:"findings"`
@@ -233,7 +233,8 @@ func TestAddEventJSON(t *testing.T) {
 }
 
 // TestAddEventJSONRefusedByTable checks that an event refused because an
-// earlier event of the table added its tag says so with "existing": 0.
+// earlier event of the table added its tag says so with a null
+// "existing_line" and that event's table rows in "existing_rows".
 func TestAddEventJSONRefusedByTable(t *testing.T) {
 	code, _, stdout, _ := runAddEvent(t, addEventGED,
 		"@F12@\tMARR\t3 MAY 1901\t\t\n@F12@\tMARR\t1902\t\t\n", "--format", "json")
@@ -249,8 +250,11 @@ func TestAddEventJSONRefusedByTable(t *testing.T) {
 	if len(report.Refused) != 1 {
 		t.Fatalf("refused = %+v", report.Refused)
 	}
-	if existing, ok := report.Refused[0]["existing"]; !ok || existing != float64(0) {
-		t.Errorf("refused[0] existing = %v (present %v), want 0", existing, ok)
+	if existing, ok := report.Refused[0]["existing_line"]; !ok || existing != nil {
+		t.Errorf("refused[0] existing_line = %v (present %v), want null", existing, ok)
+	}
+	if rows := report.Refused[0]["existing_rows"]; !reflect.DeepEqual(rows, []any{float64(2)}) {
+		t.Errorf("refused[0] existing_rows = %v, want [2]", rows)
 	}
 }
 

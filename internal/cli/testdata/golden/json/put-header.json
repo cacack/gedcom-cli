@@ -1,9 +1,11 @@
 {
   "input": "testdata/header-mixed.ged",
-  "header": "TMP/007/records.ged",
   "output": "TMP/001/out.ged",
   "written": true,
-  "replaced": true,
+  "stamped": false,
+  "stamped_from": null,
+  "fragment": "TMP/007/records.ged",
+  "header_replaced": true,
   "counts": {
     "error": 0,
     "warning": 0,

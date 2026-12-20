@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,7 +18,7 @@ import (
 // an associate.
 const mergeFixture = "testdata/merge.ged"
 
-// mergeI2IntoI1 is merge-people's report for @I2@ into @I1@.
+// mergeI2IntoI1 is merge people's report for @I2@ into @I1@.
 const mergeI2IntoI1 = "conflict\tBIRT\t1 BIRT | 2 DATE 1802 | 2 SOUR @S1@\n" +
 	"moved\tDEAT\t1 DEAT | 2 DATE 14 NOV 1878\n" +
 	"moved\tFAMS\t1 FAMS @F2@\n" +
@@ -32,12 +31,12 @@ const mergeI2IntoI1 = "conflict\tBIRT\t1 BIRT | 2 DATE 1802 | 2 SOUR @S1@\n" +
 	"collapsed\t@F3@\tFAM.CHIL\n" +
 	"candidate\t@I3@\t@F1@\t@F2@\n"
 
-// runMerge runs a merge command on in, writing to a temporary file, and
+// runMerge runs merge cmd on in, writing to a temporary file, and
 // returns the output file's path with stdout.
 func runMerge(t *testing.T, cmd, in string, args ...string) (out, stdout string) {
 	t.Helper()
 	out = filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, append(append([]string{cmd, in}, args...), "-o", out)...)
+	code, stdout, stderr := run(t, append(append([]string{"merge", cmd, in}, args...), "-o", out)...)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -58,7 +57,7 @@ func TestMergePeopleText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, stdout := runMerge(t, "merge-people", mergeFixture, "@I1@", "I2")
+	out, stdout := runMerge(t, "people", mergeFixture, "@I1@", "I2")
 	if stdout != mergeI2IntoI1 {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, mergeI2IntoI1)
 	}
@@ -95,8 +94,8 @@ func TestMergePeopleText(t *testing.T) {
 }
 
 func TestMergePeopleJSON(t *testing.T) {
-	_, stdout := runMerge(t, "merge-people", mergeFixture, "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout := runMerge(t, "people", mergeFixture, "--format", "json", "I1", "I2")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	if got.Keep != "@I1@" || got.Drop != "@I2@" {
 		t.Errorf("keep, drop = %s, %s", got.Keep, got.Drop)
 	}
@@ -112,10 +111,10 @@ func TestMergePeopleJSON(t *testing.T) {
 	if len(got.Deduplicated) != 3 || got.Deduplicated[1].Tag != "SEX" {
 		t.Errorf("deduplicated = %+v", got.Deduplicated)
 	}
-	if want := []mergeRef{{"@I6@", "INDI.ASSO"}, {"@F2@", "FAM.WIFE"}}; !reflect.DeepEqual(got.Repointed, want) {
+	if want := []pointer{{"@I6@", "INDI.ASSO", "@I1@"}, {"@F2@", "FAM.WIFE", "@I1@"}}; !reflect.DeepEqual(got.Repointed, want) {
 		t.Errorf("repointed = %+v, want %+v", got.Repointed, want)
 	}
-	if want := []mergeRef{{"@F3@", "FAM.CHIL"}}; !reflect.DeepEqual(got.Collapsed, want) {
+	if want := []pointer{{"@F3@", "FAM.CHIL", "@I1@"}}; !reflect.DeepEqual(got.Collapsed, want) {
 		t.Errorf("collapsed = %+v, want %+v", got.Collapsed, want)
 	}
 	if want := []familyCandidate{{Partner: "@I3@", Families: []string{"@F1@", "@F2@"}}}; got.Candidates == nil || !reflect.DeepEqual(*got.Candidates, want) {
@@ -128,7 +127,7 @@ func TestMergePeopleJSON(t *testing.T) {
 // partner there are no candidates. The second SEX is left for validate to
 // report, not made valid.
 func TestMergePeopleConflicts(t *testing.T) {
-	out, stdout := runMerge(t, "merge-people", mergeFixture, "I1", "I3")
+	out, stdout := runMerge(t, "people", mergeFixture, "I1", "I3")
 	want := "conflict\tNAME\t1 NAME Carl /Example/\n" +
 		"conflict\tSEX\t1 SEX M\n" +
 		"moved\tFAMS\t1 FAMS @F2@\n" +
@@ -156,7 +155,7 @@ const onceOnlyFixture = "0 HEAD\n1 GEDC\n2 VERS 7.0\n" +
 // citation under the dropped one, and is not a conflict.
 func TestMergePeopleFoldsOnceOnlyLine(t *testing.T) {
 	in := writeTemp(t, "once.ged", onceOnlyFixture)
-	out, stdout := runMerge(t, "merge-people", in, "I1", "I2")
+	out, stdout := runMerge(t, "people", in, "I1", "I2")
 	want := "conflict\tNAME\t1 NAME Ann /Exampel/\n" +
 		"folded\tSEX\t1 SEX F | 2 SOUR @S1@\t1 SEX F | 2 SOUR @S1@\n"
 	if stdout != want {
@@ -182,7 +181,7 @@ func TestMergePeopleRepeatableConflict(t *testing.T) {
 	if err := os.WriteFile(in, []byte(data), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	_, stdout := runMerge(t, "merge-people", in, "I1", "I2")
+	_, stdout := runMerge(t, "people", in, "I1", "I2")
 	want := "conflict\tOCCU\t1 OCCU Miller\n" +
 		"deduplicated\tNAME\t1 NAME Hal /Example/\n" +
 		"deduplicated\tOCCU\t1 OCCU Farmer\n"
@@ -206,7 +205,7 @@ const foldFixture = "0 HEAD\n1 SOUR Test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-L
 // kept and reported as a conflict.
 func TestMergePeopleFoldEvents(t *testing.T) {
 	in := writeTemp(t, "fold.ged", foldFixture)
-	out, stdout := runMerge(t, "merge-people", in, "--fold-events", "I1", "I2")
+	out, stdout := runMerge(t, "people", in, "--fold-events", "I1", "I2")
 	want := "conflict\tCHR\t1 CHR | 2 DATE 8 JAN 1978\n" +
 		"folded\tBIRT\t1 BIRT | 2 DATE 07 Dec 1977 | 2 SOUR @S2@ | 2 NOTE Baptism register\t" +
 		"1 BIRT | 2 DATE 7 DEC 1977 | 2 PLAC Oldtown | 2 SOUR @S1@ | 2 SOUR @S2@ | 2 NOTE Baptism register\n" +
@@ -224,8 +223,8 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 		t.Errorf("get @I1@ = %q, want %q", stdout, wantI1)
 	}
 
-	_, stdout = runMerge(t, "merge-people", in, "--fold-events", "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "people", in, "--fold-events", "--format", "json", "I1", "I2")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	wantFolded := []mergedFold{{
 		Tag:   "BIRT",
 		Lines: []string{"1 BIRT", "2 DATE 07 Dec 1977", "2 SOUR @S2@", "2 NOTE Baptism register"},
@@ -240,13 +239,13 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 
 	// Without the flag nothing folds: both births are kept, and the report's
 	// folded list is empty, not missing.
-	_, stdout = runMerge(t, "merge-people", in, "--format", "json", "I1", "I2")
+	_, stdout = runMerge(t, "people", in, "--format", "json", "I1", "I2")
 	if !strings.Contains(stdout, "\"folded\": []") || !strings.Contains(stdout, "\"2 DATE 07 Dec 1977\"") {
 		t.Errorf("without --fold-events, the report should move the birth and fold nothing:\n%s", stdout)
 	}
 
 	// Ida is presumed living, so --redact-living hides the folded lines.
-	code, stdout, stderr := run(t, "--redact-living", "--reference-year", referenceYear, "merge-people", "--fold-events", in, "I1", "I2", "-o", filepath.Join(t.TempDir(), "out.ged"))
+	code, stdout, stderr := run(t, "--redact-living", "--reference-year", referenceYear, "merge", "people", "--fold-events", in, "I1", "I2", "-o", filepath.Join(t.TempDir(), "out.ged"))
 	if code != ExitOK || !strings.Contains(stdout, "folded\tBIRT\tLiving\tLiving\n") || strings.Contains(stdout, "Oldtown") || strings.Contains(stdout, "1977") {
 		t.Errorf("redacted: exit = %d, stderr = %q, stdout:\n%s", code, stderr, stdout)
 	}
@@ -256,7 +255,7 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 // lines are as they were but for the FAMS added, every other substructure of
 // drop is reported as discarded, and every pointer to drop names keep.
 func TestMergePeopleLinksOnly(t *testing.T) {
-	out, stdout := runMerge(t, "merge-people", mergeFixture, "--links-only", "I1", "I2")
+	out, stdout := runMerge(t, "people", mergeFixture, "--links-only", "I1", "I2")
 	want := "moved\tFAMS\t1 FAMS @F2@\n" +
 		"deduplicated\tFAMC\t1 FAMC @F3@\n" +
 		"discarded\tNAME\t1 NAME Ada /Example/\n" +
@@ -287,8 +286,8 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 		t.Errorf("get = %q, want %q", stdout, wantRecords)
 	}
 
-	_, stdout = runMerge(t, "merge-people", mergeFixture, "--links-only", "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "people", mergeFixture, "--links-only", "--format", "json", "I1", "I2")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	wantDiscarded := []mergedPart{
 		{Tag: "NAME", Lines: []string{"1 NAME Ada /Example/"}},
 		{Tag: "SEX", Lines: []string{"1 SEX F"}},
@@ -300,13 +299,13 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 		t.Errorf("discarded = %+v, want %+v", got.Discarded, wantDiscarded)
 	}
 	// Without the flag there is no discarded key.
-	if _, stdout = runMerge(t, "merge-people", mergeFixture, "--format", "json", "I1", "I2"); strings.Contains(stdout, "discarded") {
+	if _, stdout = runMerge(t, "people", mergeFixture, "--format", "json", "I1", "I2"); strings.Contains(stdout, "discarded") {
 		t.Errorf("without --links-only, the report has a discarded key:\n%s", stdout)
 	}
 
 	// Several pairs, by argument or --batch, give the runs one pair at a time.
-	one, oneOut := runMerge(t, "merge-people", mergeFixture, "--links-only", "I1", "I2")
-	two, twoOut := runMerge(t, "merge-people", one, "--links-only", "I1", "I3")
+	one, oneOut := runMerge(t, "people", mergeFixture, "--links-only", "I1", "I2")
+	two, twoOut := runMerge(t, "people", one, "--links-only", "I1", "I3")
 	var wantReport string
 	for line := range strings.Lines(oneOut) {
 		wantReport += "@I1@\t@I2@\t" + line
@@ -316,7 +315,7 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 	}
 	pairs := writeTemp(t, "pairs.tsv", "I1\tI2\nI1\tI3\n")
 	for _, args := range [][]string{{"I1", "I2", "I3"}, {"--batch", pairs}} {
-		out, stdout := runMerge(t, "merge-people", mergeFixture, append([]string{"--links-only"}, args...)...)
+		out, stdout := runMerge(t, "people", mergeFixture, append([]string{"--links-only"}, args...)...)
 		assertSameFile(t, out, two)
 		if stdout != wantReport {
 			t.Errorf("%v: stdout:\n%s\nwant:\n%s", args, stdout, wantReport)
@@ -324,28 +323,42 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 	}
 
 	// Every pair is checked before anything is merged: each drop without
-	// family links is named, by line. A keep given links by an earlier pair
-	// may then be dropped.
+	// family links is refused, exit 1, with the report. A keep given links
+	// by an earlier pair may then be dropped.
 	input, err := os.ReadFile(mergeFixture)
 	if err != nil {
 		t.Fatal(err)
 	}
 	noLinks := writeTemp(t, "nolinks.ged", strings.Replace(string(input), "1 NAME Emil /Example/\n1 SEX M\n1 FAMC @F2@\n", "1 NAME Emil /Example/\n1 SEX M\n", 1))
 	bad := writeTemp(t, "bad.tsv", "I1\tI6\nI1\tI2\nI1\tI5\n")
-	code, stdout, stderr := run(t, "merge-people", "--links-only", noLinks, "--batch", bad, "-o", filepath.Join(t.TempDir(), "out.ged"))
-	wantErr := "gedcom: " + bad + " line 1: @I6@ has no family links (FAMC, FAMS) for --links-only to take\n" +
-		bad + " line 3: @I5@ has no family links (FAMC, FAMS) for --links-only to take\n"
-	if code != ExitError || stdout != "" || stderr != wantErr {
-		t.Errorf("exit = %d, stdout = %q, stderr:\n%s\nwant:\n%s", code, stdout, stderr, wantErr)
+	refusedOut := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "merge", "people", "--links-only", noLinks, "--batch", bad, "-o", refusedOut)
+	wantOut := "refused\t@I1@\t@I6@\t@I6@ has no family links (FAMC, FAMS) for --links-only to take\n" +
+		"refused\t@I1@\t@I5@\t@I5@ has no family links (FAMC, FAMS) for --links-only to take\n"
+	wantErr := "gedcom: 2 pairs refused; " + refusedOut + " not written\n"
+	if code != ExitFound || stdout != wantOut || stderr != wantErr {
+		t.Errorf("exit = %d, stdout:\n%s\nwant:\n%s\nstderr:\n%s\nwant:\n%s", code, stdout, wantOut, stderr, wantErr)
+	}
+	if _, err := os.Stat(refusedOut); err == nil {
+		t.Error("an output file was written")
+	}
+	code, stdout, _ = run(t, "merge", "people", "--format", "json", "--links-only", noLinks, "--batch", bad, "-o", refusedOut)
+	var refused []mergeRefusal
+	if err := unmarshalKey([]byte(stdout), "refused", &refused); err != nil {
+		t.Fatalf("stdout has no list \"refused\": %v\n%s", err, stdout)
+	}
+	wantRefused := []mergeRefusal{{Row: 1, Keep: "@I1@", Drop: "@I6@", Reason: reasonNoFamilyLinks}, {Row: 3, Keep: "@I1@", Drop: "@I5@", Reason: reasonNoFamilyLinks}}
+	if code != ExitFound || !slices.Equal(refused, wantRefused) || !strings.Contains(stdout, `"written": false`) {
+		t.Errorf("exit = %d, refused = %+v, want %+v; stdout:\n%s", code, refused, wantRefused, stdout)
 	}
 	chain := writeTemp(t, "chain.tsv", "I6\tI2\nI1\tI6\n")
-	out, _ = runMerge(t, "merge-people", mergeFixture, "--links-only", "--batch", chain)
+	out, _ = runMerge(t, "people", mergeFixture, "--links-only", "--batch", chain)
 	assertValid(t, out)
 
 	// Ida is presumed living, so --redact-living hides the discarded lines.
 	living := strings.Replace(foldFixture, "0 @I2@ INDI\n", "0 @I2@ INDI\n1 FAMC @F9@\n", 1)
 	in := writeTemp(t, "living.ged", strings.Replace(living, "0 TRLR\n", "0 @F9@ FAM\n1 CHIL @I2@\n0 TRLR\n", 1))
-	code, stdout, stderr = run(t, "--redact-living", "--reference-year", referenceYear, "merge-people", "--links-only", in, "I1", "I2", "-o", filepath.Join(t.TempDir(), "out.ged"))
+	code, stdout, stderr = run(t, "--redact-living", "--reference-year", referenceYear, "merge", "people", "--links-only", in, "I1", "I2", "-o", filepath.Join(t.TempDir(), "out.ged"))
 	wantRedacted := "moved\tFAMC\tLiving\n" +
 		"discarded\tNAME\tLiving\n" +
 		"discarded\tSEX\tLiving\n" +
@@ -360,7 +373,7 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 	// discarded substructure, and are not reported as discarded.
 	pedi := strings.Replace(foldFixture, "2 NOTE Baptism register\n", "2 NOTE Baptism register\n1 FAMC @F9@\n2 PEDI adopted\n", 1)
 	in = writeTemp(t, "pedi.ged", strings.Replace(pedi, "0 TRLR\n", "0 @F9@ FAM\n1 CHIL @I2@\n0 TRLR\n", 1))
-	out, stdout = runMerge(t, "merge-people", in, "--links-only", "I1", "I2")
+	out, stdout = runMerge(t, "people", in, "--links-only", "I1", "I2")
 	if !strings.Contains(stdout, "moved\tFAMC\t1 FAMC @F9@ | 2 PEDI adopted\n") || !strings.Contains(stdout, "discarded\tBIRT\t1 BIRT | 2 DATE 07 Dec 1977 | 2 SOUR @S2@ | 2 NOTE Baptism register\n") {
 		t.Errorf("stdout:\n%s", stdout)
 	}
@@ -376,7 +389,7 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 		"0 @I1@ INDI\n1 NAME Hal /Example/\n1 SEX M\n1 FAMS @F1@\n1 FAMS @F2@\n"+
 		"0 @F1@ FAM\n1 HUSB @I1@\n1 MARR\n2 DATE 5 MAY 2000\n"+
 		"0 @F2@ FAM\n1 HUSB @I1@\n1 MARR\n2 DATE 05 May 2000\n2 PLAC Newtown\n0 TRLR\n")
-	out, stdout := runMerge(t, "merge-families", in, "--fold-events", "F1", "F2")
+	out, stdout := runMerge(t, "families", in, "--fold-events", "F1", "F2")
 	want := "folded\tMARR\t1 MARR | 2 DATE 05 May 2000 | 2 PLAC Newtown\t1 MARR | 2 DATE 5 MAY 2000 | 2 PLAC Newtown\n" +
 		"deduplicated\tHUSB\t1 HUSB @I1@\n" +
 		"collapsed\t@I1@\tINDI.FAMS\n"
@@ -389,8 +402,8 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 	}
 
 	// JSON reports the same fold.
-	_, stdout = runMerge(t, "merge-families", in, "--fold-events", "--format", "json", "F1", "F2")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "families", in, "--fold-events", "--format", "json", "F1", "F2")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	marr := mergedFold{Tag: "MARR", Lines: []string{"1 MARR", "2 DATE 05 May 2000", "2 PLAC Newtown"}, Into: []string{"1 MARR", "2 DATE 5 MAY 2000", "2 PLAC Newtown"}}
 	if len(got.Folded) != 1 || !reflect.DeepEqual(got.Folded[0], marr) {
 		t.Errorf("folded = %+v, want [%+v]", got.Folded, marr)
@@ -401,7 +414,7 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 	two := writeTemp(t, "fold-two.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n"+
 		"0 @F1@ FAM\n1 MARR\n2 DATE 5 MAY 2000\n"+
 		"0 @F2@ FAM\n1 MARR\n2 DATE 5 MAY 2000\n2 NOTE one\n1 MARR\n2 DATE 05 May 2000\n2 NOTE two\n0 TRLR\n")
-	_, stdout = runMerge(t, "merge-families", two, "--fold-events", "F1", "F2")
+	_, stdout = runMerge(t, "families", two, "--fold-events", "F1", "F2")
 	want = "folded\tMARR\t1 MARR | 2 DATE 5 MAY 2000 | 2 NOTE one\t1 MARR | 2 DATE 5 MAY 2000 | 2 NOTE one | 2 NOTE two\n" +
 		"folded\tMARR\t1 MARR | 2 DATE 05 May 2000 | 2 NOTE two\t1 MARR | 2 DATE 5 MAY 2000 | 2 NOTE one | 2 NOTE two\n"
 	if stdout != want {
@@ -409,7 +422,7 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 	}
 }
 
-// TestMergeFamiliesOnceOnlyLines pins merge-families' rule for a line a
+// TestMergeFamiliesOnceOnlyLines pins merge families' rule for a line a
 // family may hold once: a CHAN with keep's DATE is folded, its note added
 // under keep's; a RESN with another value, or a CHAN with another DATE, is a
 // conflict that validate then reports as a repeat.
@@ -418,7 +431,7 @@ func TestMergeFamiliesOnceOnlyLines(t *testing.T) {
 	in := writeTemp(t, "once-fam.ged", head+
 		"0 @F1@ FAM\n1 HUSB @I1@\n1 RESN PRIVACY\n1 CHAN\n2 DATE 1 JAN 2000\n"+
 		"0 @F2@ FAM\n1 HUSB @I1@\n1 RESN CONFIDENTIAL\n1 CHAN\n2 DATE 1 JAN 2000\n2 NOTE Checked\n0 TRLR\n")
-	out, stdout := runMerge(t, "merge-families", in, "F1", "F2")
+	out, stdout := runMerge(t, "families", in, "F1", "F2")
 	want := "conflict\tRESN\t1 RESN CONFIDENTIAL\n" +
 		"folded\tCHAN\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\t1 CHAN | 2 DATE 1 JAN 2000 | 2 NOTE Checked\n" +
 		"deduplicated\tHUSB\t1 HUSB @I1@\n" +
@@ -431,7 +444,7 @@ func TestMergeFamiliesOnceOnlyLines(t *testing.T) {
 	dates := writeTemp(t, "chan-fam.ged", head+
 		"0 @F1@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 1 JAN 2000\n"+
 		"0 @F2@ FAM\n1 HUSB @I1@\n1 CHAN\n2 DATE 2 JAN 2000\n0 TRLR\n")
-	out, stdout = runMerge(t, "merge-families", dates, "F1", "F2")
+	out, stdout = runMerge(t, "families", dates, "F1", "F2")
 	if !strings.HasPrefix(stdout, "conflict\tCHAN\t1 CHAN | 2 DATE 2 JAN 2000\n") {
 		t.Errorf("CHAN with another DATE, stdout:\n%s", stdout)
 	}
@@ -455,8 +468,8 @@ func assertRepeated(t *testing.T, path string, want ...string) {
 }
 
 func TestMergeFamilies(t *testing.T) {
-	people, _ := runMerge(t, "merge-people", mergeFixture, "I1", "I2")
-	out, stdout := runMerge(t, "merge-families", people, "F1", "F2")
+	people, _ := runMerge(t, "people", mergeFixture, "I1", "I2")
+	out, stdout := runMerge(t, "families", people, "F1", "F2")
 	want := "moved\tCHIL\t1 CHIL @I5@\n" +
 		"moved\tMARR\t1 MARR | 2 DATE 1820\n" +
 		"deduplicated\tHUSB\t1 HUSB @I3@\n" +
@@ -477,8 +490,8 @@ func TestMergeFamilies(t *testing.T) {
 	}
 
 	// A differing spouse is a conflict.
-	_, stdout = runMerge(t, "merge-families", mergeFixture, "--format", "json", "F1", "F3")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "families", mergeFixture, "--format", "json", "F1", "F3")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	husb := mergedPart{Tag: "HUSB", Lines: []string{"1 HUSB @I7@"}, Conflict: true}
 	if len(got.Moved) == 0 || !reflect.DeepEqual(got.Moved[0], husb) || got.Candidates != nil {
 		t.Errorf("report = %+v, want moved[0] = %+v and no candidates", got, husb)
@@ -501,7 +514,7 @@ func TestMergeKeepsUninvolvedRecords(t *testing.T) {
 	for _, in := range []string{mergeFixture, crlf} {
 		t.Run(filepath.Base(in), func(t *testing.T) {
 			input, _ := os.ReadFile(in)
-			out, _ := runMerge(t, "merge-people", in, "I1", "I2")
+			out, _ := runMerge(t, "people", in, "I1", "I2")
 			output, err := os.ReadFile(out)
 			if err != nil {
 				t.Fatal(err)
@@ -553,30 +566,28 @@ func TestMergeUsage(t *testing.T) {
 		code int
 		msg  string
 	}{
-		{"same xref", []string{"merge-people", mergeFixture, "I1", "@I1@", "-o", out}, ExitUsage, "keep and drop are both @I1@"},
-		{"missing xref", []string{"merge-people", mergeFixture, "I1", "I99", "-o", out}, ExitError, "no such record: @I99@"},
-		{"family to merge-people", []string{"merge-people", mergeFixture, "I1", "F1", "-o", out}, ExitError, "@F1@ is a FAM record; want an individual"},
-		{"person to merge-families", []string{"merge-families", mergeFixture, "I1", "F1", "-o", out}, ExitError, "@I1@ is a INDI record; want a family"},
-		{"missing family", []string{"merge-families", mergeFixture, "F9", "F1", "-o", out}, ExitError, "no such record: @F9@"},
-		{"no output", []string{"merge-people", mergeFixture, "I1", "I2"}, ExitUsage, "--output (-o) is required"},
-		{"output is input", []string{"merge-people", mergeFixture, "I1", "I2", "-o", mergeFixture}, ExitUsage, "is the input file"},
-		{"too few arguments", []string{"merge-families", mergeFixture, "F1", "-o", out}, ExitUsage, "requires at least 3 arg(s)"},
-		{"missing file", []string{"merge-people", "testdata/does-not-exist.ged", "I1", "I2", "-o", out}, ExitError, "does-not-exist.ged"},
-		{"same source", []string{"merge-sources", sourcesFixture, "S1", "@S1@", "-o", out}, ExitUsage, "keep and drop are both @S1@"},
-		{"missing source", []string{"merge-sources", sourcesFixture, "S1", "S99", "-o", out}, ExitError, "no such record: @S99@"},
-		{"repository to merge-sources", []string{"merge-sources", sourcesFixture, "S1", "R1", "-o", out}, ExitError, "@R1@ is a REPO record; want a source"},
-		{"same repository", []string{"merge-repositories", sourcesFixture, "R1", "R1", "-o", out}, ExitUsage, "keep and drop are both @R1@"},
-		{"missing repository", []string{"merge-repositories", sourcesFixture, "R9", "R1", "-o", out}, ExitError, "no such record: @R9@"},
-		{"source to merge-repositories", []string{"merge-repositories", sourcesFixture, "R1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a repository"},
-		{"same media", []string{"merge-media", mergeMediaFixture, "O1", "@O1@", "-o", out}, ExitUsage, "keep and drop are both @O1@"},
-		{"missing media", []string{"merge-media", mergeMediaFixture, "O9", "O1", "-o", out}, ExitError, "no such record: @O9@"},
-		{"source to merge-media", []string{"merge-media", mergeMediaFixture, "O1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a multimedia record"},
-		{"fold-events on merge-media", []string{"merge-media", "--fold-events", mergeMediaFixture, "O1", "O2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
-		{"links-only with fold-events", []string{"merge-people", "--links-only", "--fold-events", mergeFixture, "I1", "I2", "-o", out}, ExitUsage, "give --links-only or --fold-events, not both"},
-		{"links-only without links", []string{"merge-people", "--links-only", mergeFixture, "I1", "I6", "-o", out}, ExitError, "@I6@ has no family links (FAMC, FAMS) for --links-only to take"},
-		{"links-only without links, several", []string{"merge-people", "--links-only", mergeFixture, "I1", "I6", "I2", "I7", "-o", out}, ExitError, "argument 3 (I6): @I6@ has no family links"},
-		{"links-only on merge-families", []string{"merge-families", "--links-only", mergeFixture, "F1", "F2", "-o", out}, ExitUsage, "unknown flag: --links-only"},
-		{"fold-events on merge-sources", []string{"merge-sources", "--fold-events", sourcesFixture, "S1", "S2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
+		{"same xref", []string{"merge", "people", mergeFixture, "I1", "@I1@", "-o", out}, ExitUsage, "keep and drop are both @I1@"},
+		{"missing xref", []string{"merge", "people", mergeFixture, "I1", "I99", "-o", out}, ExitError, "no such record: @I99@"},
+		{"family to merge people", []string{"merge", "people", mergeFixture, "I1", "F1", "-o", out}, ExitError, "@F1@ is a FAM record; want an individual"},
+		{"person to merge families", []string{"merge", "families", mergeFixture, "I1", "F1", "-o", out}, ExitError, "@I1@ is a INDI record; want a family"},
+		{"missing family", []string{"merge", "families", mergeFixture, "F9", "F1", "-o", out}, ExitError, "no such record: @F9@"},
+		{"no output", []string{"merge", "people", mergeFixture, "I1", "I2"}, ExitUsage, "--output (-o) is required"},
+		{"output is input", []string{"merge", "people", mergeFixture, "I1", "I2", "-o", mergeFixture}, ExitUsage, "is the input file"},
+		{"too few arguments", []string{"merge", "families", mergeFixture, "F1", "-o", out}, ExitUsage, "requires at least 3 arg(s)"},
+		{"missing file", []string{"merge", "people", "testdata/does-not-exist.ged", "I1", "I2", "-o", out}, ExitError, "does-not-exist.ged"},
+		{"same source", []string{"merge", "sources", sourcesFixture, "S1", "@S1@", "-o", out}, ExitUsage, "keep and drop are both @S1@"},
+		{"missing source", []string{"merge", "sources", sourcesFixture, "S1", "S99", "-o", out}, ExitError, "no such record: @S99@"},
+		{"repository to merge sources", []string{"merge", "sources", sourcesFixture, "S1", "R1", "-o", out}, ExitError, "@R1@ is a REPO record; want a source"},
+		{"same repository", []string{"merge", "repositories", sourcesFixture, "R1", "R1", "-o", out}, ExitUsage, "keep and drop are both @R1@"},
+		{"missing repository", []string{"merge", "repositories", sourcesFixture, "R9", "R1", "-o", out}, ExitError, "no such record: @R9@"},
+		{"source to merge repositories", []string{"merge", "repositories", sourcesFixture, "R1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a repository"},
+		{"same media", []string{"merge", "media", mergeMediaFixture, "O1", "@O1@", "-o", out}, ExitUsage, "keep and drop are both @O1@"},
+		{"missing media", []string{"merge", "media", mergeMediaFixture, "O9", "O1", "-o", out}, ExitError, "no such record: @O9@"},
+		{"source to merge media", []string{"merge", "media", mergeMediaFixture, "O1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a multimedia record"},
+		{"fold-events on merge media", []string{"merge", "media", "--fold-events", mergeMediaFixture, "O1", "O2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
+		{"links-only with fold-events", []string{"merge", "people", "--links-only", "--fold-events", mergeFixture, "I1", "I2", "-o", out}, ExitUsage, "give --links-only or --fold-events, not both"},
+		{"links-only on merge families", []string{"merge", "families", "--links-only", mergeFixture, "F1", "F2", "-o", out}, ExitUsage, "unknown flag: --links-only"},
+		{"fold-events on merge sources", []string{"merge", "sources", "--fold-events", sourcesFixture, "S1", "S2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -595,29 +606,35 @@ func TestMergeUsage(t *testing.T) {
 }
 
 func TestMergeHelp(t *testing.T) {
-	for _, cmd := range []string{"merge-people", "merge-families", "merge-sources", "merge-repositories", "merge-media"} {
-		code, stdout, _ := run(t, cmd, "--help")
-		if code != ExitOK || !strings.Contains(stdout, "gedcom "+cmd+" family.ged @") {
+	code, stdout, _ := run(t, "merge", "--help")
+	for _, cmd := range []string{"people", "families", "sources", "repositories", "media"} {
+		if code != ExitOK || !strings.Contains(stdout, "\n  "+cmd+" ") {
+			t.Errorf("merge --help: exit = %d, does not list %s:\n%s", code, cmd, stdout)
+		}
+	}
+	for _, cmd := range []string{"people", "families", "sources", "repositories", "media"} {
+		code, stdout, _ := run(t, "merge", cmd, "--help")
+		if code != ExitOK || !strings.Contains(stdout, "gedcom merge "+cmd+" family.ged @") {
 			t.Errorf("%s --help: exit = %d, lacks an example:\n%s", cmd, code, stdout)
 		}
 	}
-	// merge-sources says what it carries and what it reports.
-	_, stdout, _ := run(t, "merge-sources", "--help")
+	// merge sources says what it carries and what it reports.
+	_, stdout, _ = run(t, "merge", "sources", "--help")
 	for _, want := range []string{"is carried", "not carried", "dropped       tag, lines, kept", "conflict      tag, lines", "repointed     xref, path"} {
 		if !strings.Contains(stdout, want) {
-			t.Errorf("merge-sources --help lacks %q", want)
+			t.Errorf("merge sources --help lacks %q", want)
 		}
 	}
-	_, stdout, _ = run(t, "merge-repositories", "--help")
+	_, stdout, _ = run(t, "merge", "repositories", "--help")
 	for _, want := range []string{"is carried", "reported as dropped", "collapsed     xref, path"} {
 		if !strings.Contains(stdout, want) {
-			t.Errorf("merge-repositories --help lacks %q", want)
+			t.Errorf("merge repositories --help lacks %q", want)
 		}
 	}
-	_, stdout, _ = run(t, "merge-media", "--help")
+	_, stdout, _ = run(t, "merge", "media", "--help")
 	for _, want := range []string{"is folded into it", "reported as dropped", "folded        tag, lines, into", "dropped       tag, lines, kept", "collapsed     xref, path"} {
 		if !strings.Contains(stdout, want) {
-			t.Errorf("merge-media --help lacks %q", want)
+			t.Errorf("merge media --help lacks %q", want)
 		}
 	}
 }
@@ -626,7 +643,7 @@ func TestMergeHelp(t *testing.T) {
 // (@I1@), Bert (@I2@) and a note, and as @S3@ under a differing title and
 // _APID, cited by @F1@. @S1@ and @S3@ name the archive @R1@, @S2@ names
 // @R2@, which is the same archive; @R3@ is another one.
-const sourcesFixture = "testdata/merge-sources.ged"
+const sourcesFixture = "testdata/merge-sour.ged"
 
 // citationCount is the number of source citations, at any level, in the
 // GEDCOM file path.
@@ -644,7 +661,7 @@ func TestMergeSources(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, stdout := runMerge(t, "merge-sources", sourcesFixture, "@S1@", "S2")
+	out, stdout := runMerge(t, "sources", sourcesFixture, "@S1@", "S2")
 	want := "moved\tPUBL\t1 PUBL Example Press\n" +
 		"moved\tREPO\t1 REPO @R2@\n" +
 		"moved\tNOTE\t1 NOTE Indexed copy\n" +
@@ -694,7 +711,7 @@ func TestMergeSources(t *testing.T) {
 // not carried and is reported as dropped, its _APID is carried beside keep's
 // and reported as a conflict.
 func TestMergeSourcesConflicts(t *testing.T) {
-	out, stdout := runMerge(t, "merge-sources", sourcesFixture, "S1", "S3")
+	out, stdout := runMerge(t, "sources", sourcesFixture, "S1", "S3")
 	want := "conflict\t_APID\t1 _APID 1,5678::0\n" +
 		"dropped\tTITL\t1 TITL Example parish register, 1800-1850\t1 TITL Example parish register\n" +
 		"deduplicated\tREPO\t1 REPO @R1@\n" +
@@ -711,8 +728,8 @@ func TestMergeSourcesConflicts(t *testing.T) {
 		t.Errorf("get @S1@ = %q, want %q", stdout, want)
 	}
 
-	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "S1", "S3")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "S1", "S3")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	titl := mergedConflict{Tag: "TITL", Lines: []string{"1 TITL Example parish register, 1800-1850"}, Kept: []string{"1 TITL Example parish register"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{titl}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, titl)
@@ -722,23 +739,23 @@ func TestMergeSourcesConflicts(t *testing.T) {
 		t.Errorf("report = %+v, want moved = [%+v] and no candidates", got, apid)
 	}
 
-	// With nothing dropped the list is empty, not missing; merge-people has
+	// With nothing dropped the list is empty, not missing; merge people has
 	// none.
-	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "S1", "S2")
+	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "S1", "S2")
 	if !strings.Contains(stdout, "\"dropped\": []") {
-		t.Errorf("merge-sources JSON lacks an empty dropped list:\n%s", stdout)
+		t.Errorf("merge sources JSON lacks an empty dropped list:\n%s", stdout)
 	}
-	_, stdout = runMerge(t, "merge-people", mergeFixture, "--format", "json", "I1", "I2")
+	_, stdout = runMerge(t, "people", mergeFixture, "--format", "json", "I1", "I2")
 	if strings.Contains(stdout, "\"dropped\"") {
-		t.Errorf("merge-people JSON has a dropped list:\n%s", stdout)
+		t.Errorf("merge people JSON has a dropped list:\n%s", stdout)
 	}
 }
 
 func TestMergeRepositories(t *testing.T) {
 	// Once @S2@ is merged, @S1@ names both @R1@ and @R2@: merging them
 	// leaves one REPO line.
-	sources, _ := runMerge(t, "merge-sources", sourcesFixture, "S1", "S2")
-	out, stdout := runMerge(t, "merge-repositories", sources, "R1", "R2")
+	sources, _ := runMerge(t, "sources", sourcesFixture, "S1", "S2")
+	out, stdout := runMerge(t, "repositories", sources, "R1", "R2")
 	want := "moved\tPHON\t1 PHON 555-0100\n" +
 		"deduplicated\tNAME\t1 NAME Example Archive\n" +
 		"collapsed\t@S1@\tSOUR.REPO\n"
@@ -759,8 +776,8 @@ func TestMergeRepositories(t *testing.T) {
 	}
 
 	// A different name is dropped, and reported with keep's.
-	_, stdout = runMerge(t, "merge-repositories", sourcesFixture, "--format", "json", "R1", "R3")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "repositories", sourcesFixture, "--format", "json", "R1", "R3")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	name := mergedConflict{Tag: "NAME", Lines: []string{"1 NAME Example Library"}, Kept: []string{"1 NAME Example Archive"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{name}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, name)
@@ -771,14 +788,14 @@ func TestMergeRepositories(t *testing.T) {
 // and noted, and a register scan as @O3@, with another RESN. Ada (@I1@)
 // links @O1@ and @O2@ under two titles, Bert's (@I2@) birth links @O2@, and
 // the source @S1@ links @O3@.
-const mergeMediaFixture = "testdata/merge-media.ged"
+const mergeMediaFixture = "testdata/merge-obje.ged"
 
 // TestMergeMedia merges two copies of one photo, then a different file: the
 // same FILE is folded, a second link from one record collapsed with its
 // differing TITL dropped, another FILE carried beside keep's as a conflict,
 // and a differing RESN dropped.
 func TestMergeMedia(t *testing.T) {
-	out, stdout := runMerge(t, "merge-media", mergeMediaFixture, "O1", "O2")
+	out, stdout := runMerge(t, "media", mergeMediaFixture, "O1", "O2")
 	want := "moved\tNOTE\t1 NOTE Scanned from the family album\n" +
 		"folded\tFILE\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\t1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820\n" +
 		"dropped\tTITL\t2 TITL Ada, 1820\t2 TITL Portrait\n" +
@@ -809,7 +826,7 @@ func TestMergeMedia(t *testing.T) {
 
 	// Another file is carried beside keep's, and reported as a conflict only:
 	// it is in the output, so it is not dropped.
-	out, stdout = runMerge(t, "merge-media", mergeMediaFixture, "O1", "O3")
+	out, stdout = runMerge(t, "media", mergeMediaFixture, "O1", "O3")
 	want = "conflict\tFILE\t1 FILE scans/register-p12.tif | 2 FORM image/tiff\n" +
 		"dropped\tRESN\t1 RESN CONFIDENTIAL\t1 RESN PRIVACY\n" +
 		"repointed\t@S1@\tSOUR.OBJE\n"
@@ -822,8 +839,8 @@ func TestMergeMedia(t *testing.T) {
 		t.Errorf("get @O1@ = %q, want %q", stdout, want)
 	}
 
-	_, stdout = runMerge(t, "merge-media", mergeMediaFixture, "--format", "json", "O1", "O3")
-	got := oneReport[mergeReport](t, stdout)
+	_, stdout = runMerge(t, "media", mergeMediaFixture, "--format", "json", "O1", "O3")
+	got := oneReport[mergeReport](t, stdout, "merges")
 	resn := mergedConflict{Tag: "RESN", Lines: []string{"1 RESN CONFIDENTIAL"}, Kept: []string{"1 RESN PRIVACY"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{resn}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, resn)
@@ -845,7 +862,7 @@ func TestMergeMediaFoldsFormWithLinesUnder(t *testing.T) {
 	keep := "0 @O1@ OBJE\n1 FILE photos/example.jpg\n2 FORM image/jpeg\n3 MEDI OTHER\n4 PHRASE image\n2 TITL Photo\n"
 
 	in := writeTemp(t, "same.ged", fmt.Sprintf(ged, "image/jpeg"))
-	out, stdout := runMerge(t, "merge-media", in, "O1", "O2")
+	out, stdout := runMerge(t, "media", in, "O1", "O2")
 	if want := "folded\tFILE\t1 FILE photos/example.jpg | 2 FORM image/jpeg\t" +
 		"1 FILE photos/example.jpg | 2 FORM image/jpeg | 3 MEDI OTHER | 4 PHRASE image | 2 TITL Photo\n" +
 		"collapsed\t@I1@\tINDI.OBJE\n"; stdout != want {
@@ -857,7 +874,7 @@ func TestMergeMediaFoldsFormWithLinesUnder(t *testing.T) {
 	}
 
 	in = writeTemp(t, "other.ged", fmt.Sprintf(ged, "image/png"))
-	out, stdout = runMerge(t, "merge-media", in, "O1", "O2")
+	out, stdout = runMerge(t, "media", in, "O1", "O2")
 	if want := "conflict\tFILE\t1 FILE photos/example.jpg | 2 FORM image/png\n" +
 		"collapsed\t@I1@\tINDI.OBJE\n"; stdout != want {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
@@ -867,24 +884,24 @@ func TestMergeMediaFoldsFormWithLinesUnder(t *testing.T) {
 	}
 }
 
-// TestMergeMediaSeveral takes merge-sources' forms to merge-media.
+// TestMergeMediaSeveral takes merge sources' forms to merge media.
 func TestMergeMediaSeveral(t *testing.T) {
-	want, wantReport := mergeOneByOne(t, "merge-media", mergeMediaFixture, [2]string{"@O1@", "@O2@"}, [2]string{"@O1@", "@O3@"})
-	out, stdout := runMerge(t, "merge-media", mergeMediaFixture, "O1", "O2", "O3")
+	want, wantReport := mergeOneByOne(t, "media", mergeMediaFixture, [2]string{"@O1@", "@O2@"}, [2]string{"@O1@", "@O3@"})
+	out, stdout := runMerge(t, "media", mergeMediaFixture, "O1", "O2", "O3")
 	assertSameFile(t, out, want)
 	if stdout != wantReport || !strings.Contains(stdout, "@O1@\t@O3@\tconflict\tFILE\t") {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
 	}
 	pairs := writeTemp(t, "pairs.tsv", "O1\tO2\nO1\tO3\n")
-	out, stdout = runMerge(t, "merge-media", mergeMediaFixture, "--batch", pairs)
+	out, stdout = runMerge(t, "media", mergeMediaFixture, "--batch", pairs)
 	assertSameFile(t, out, want)
 	if stdout != wantReport {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
 	}
 }
 
-// TestMergeSourcesKeepsUninvolvedRecords settles C2 for merge-sources and
-// merge-repositories and merge-media: every record the merge does not touch
+// TestMergeSourcesKeepsUninvolvedRecords settles C2 for merge sources and
+// merge repositories and merge media: every record the merge does not touch
 // is written byte for byte.
 func TestMergeSourcesKeepsUninvolvedRecords(t *testing.T) {
 	for _, tt := range []struct {
@@ -893,9 +910,9 @@ func TestMergeSourcesKeepsUninvolvedRecords(t *testing.T) {
 		args     []string
 		involved []string // keep, drop and the records repointed
 	}{
-		{"merge-sources", sourcesFixture, []string{"S1", "S2"}, []string{"@S1@", "@S2@", "@I1@", "@I2@", "@N1@"}},
-		{"merge-repositories", sourcesFixture, []string{"R1", "R2"}, []string{"@R1@", "@R2@", "@S2@"}},
-		{"merge-media", mergeMediaFixture, []string{"O1", "O2"}, []string{"@O1@", "@O2@", "@I1@", "@I2@"}},
+		{"sources", sourcesFixture, []string{"S1", "S2"}, []string{"@S1@", "@S2@", "@I1@", "@I2@", "@N1@"}},
+		{"repositories", sourcesFixture, []string{"R1", "R2"}, []string{"@R1@", "@R2@", "@S2@"}},
+		{"media", mergeMediaFixture, []string{"O1", "O2"}, []string{"@O1@", "@O2@", "@I1@", "@I2@"}},
 	} {
 		t.Run(tt.cmd, func(t *testing.T) {
 			input, err := os.ReadFile(tt.in)
@@ -923,7 +940,7 @@ func TestMergeSourcesKeepsUninvolvedRecords(t *testing.T) {
 // TestMergeToStdout checks that -o - writes the merged file to stdout and the
 // report to stderr, as the other write commands do.
 func TestMergeToStdout(t *testing.T) {
-	code, stdout, stderr := run(t, "merge-people", mergeFixture, "I1", "I2", "-o", "-")
+	code, stdout, stderr := run(t, "merge", "people", mergeFixture, "I1", "I2", "-o", "-")
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -938,7 +955,7 @@ func TestMergeToStdout(t *testing.T) {
 	}
 }
 
-// mergeOneByOne merges each pair of in by one run of cmd, each on the last
+// mergeOneByOne merges each pair of in by one run of merge cmd, each on the last
 // run's output, and returns the last output's path with every run's report,
 // each line starting with its pair, as a run merging them all prints it.
 func mergeOneByOne(t *testing.T, cmd, in string, pairs ...[2]string) (out, report string) {
@@ -973,8 +990,8 @@ func assertSameFile(t *testing.T, got, want string) {
 // TestMergeSeveralDrops merges two sources into one in one run: the file and
 // the report are those of the two runs one pair at a time.
 func TestMergeSeveralDrops(t *testing.T) {
-	want, wantReport := mergeOneByOne(t, "merge-sources", sourcesFixture, [2]string{"@S1@", "@S2@"}, [2]string{"@S1@", "@S3@"})
-	out, stdout := runMerge(t, "merge-sources", sourcesFixture, "S1", "S2", "S3")
+	want, wantReport := mergeOneByOne(t, "sources", sourcesFixture, [2]string{"@S1@", "@S2@"}, [2]string{"@S1@", "@S3@"})
+	out, stdout := runMerge(t, "sources", sourcesFixture, "S1", "S2", "S3")
 	assertSameFile(t, out, want)
 	assertValid(t, out)
 	if stdout != wantReport {
@@ -993,9 +1010,9 @@ func TestMergeSeveralDrops(t *testing.T) {
 		}
 	}
 
-	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "S1", "S2", "S3")
+	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "S1", "S2", "S3")
 	var got []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "merges", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].Keep != "@S1@" || got[0].Drop != "@S2@" || got[1].Keep != "@S1@" || got[1].Drop != "@S3@" {
@@ -1011,8 +1028,8 @@ func TestMergeSeveralDrops(t *testing.T) {
 // The second row drops the first row's keep.
 func TestMergeBatch(t *testing.T) {
 	pairs := writeTemp(t, "pairs.tsv", "# keep\tdrop\nS1\tS2\n\n@S3@\t@S1@\r\n")
-	want, wantReport := mergeOneByOne(t, "merge-sources", sourcesFixture, [2]string{"@S1@", "@S2@"}, [2]string{"@S3@", "@S1@"})
-	out, stdout := runMerge(t, "merge-sources", sourcesFixture, "--batch", pairs)
+	want, wantReport := mergeOneByOne(t, "sources", sourcesFixture, [2]string{"@S1@", "@S2@"}, [2]string{"@S3@", "@S1@"})
+	out, stdout := runMerge(t, "sources", sourcesFixture, "--batch", pairs)
 	assertSameFile(t, out, want)
 	assertValid(t, out)
 	if stdout != wantReport {
@@ -1022,54 +1039,54 @@ func TestMergeBatch(t *testing.T) {
 		t.Errorf("stdout lacks the second pair's dropped line:\n%s", stdout)
 	}
 
-	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "--batch", pairs)
+	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "--batch", pairs)
 	var got []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "merges", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].Drop != "@S2@" || got[1].Keep != "@S3@" || got[1].Drop != "@S1@" {
 		t.Errorf("reports = %+v", got)
 	}
 
-	// A batch of one row is still labeled, and an array.
+	// A batch of one row is still a list of reports.
 	one := writeTemp(t, "one.tsv", "S1\tS2\n")
-	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "--batch", one)
-	if !strings.HasPrefix(stdout, "[") {
-		t.Errorf("stdout is not an array:\n%s", stdout)
+	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "--batch", one)
+	if r := oneReport[mergeReport](t, stdout, "merges"); r.Keep != "@S1@" || r.Drop != "@S2@" {
+		t.Errorf("report = %+v, want @S1@ and @S2@", r)
 	}
 }
 
-// TestMergeRepositoriesSeveral takes merge-sources' forms to
-// merge-repositories.
+// TestMergeRepositoriesSeveral takes merge sources' forms to
+// merge repositories.
 func TestMergeRepositoriesSeveral(t *testing.T) {
-	want, wantReport := mergeOneByOne(t, "merge-repositories", sourcesFixture, [2]string{"@R1@", "@R2@"}, [2]string{"@R1@", "@R3@"})
-	out, stdout := runMerge(t, "merge-repositories", sourcesFixture, "R1", "R2", "R3")
+	want, wantReport := mergeOneByOne(t, "repositories", sourcesFixture, [2]string{"@R1@", "@R2@"}, [2]string{"@R1@", "@R3@"})
+	out, stdout := runMerge(t, "repositories", sourcesFixture, "R1", "R2", "R3")
 	assertSameFile(t, out, want)
 	if stdout != wantReport || !strings.Contains(stdout, "@R1@\t@R3@\tdropped\tNAME\t1 NAME Example Library\t1 NAME Example Archive\n") {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
 	}
 	pairs := writeTemp(t, "pairs.tsv", "R1\tR2\nR1\tR3\n")
-	out, stdout = runMerge(t, "merge-repositories", sourcesFixture, "--batch", pairs)
+	out, stdout = runMerge(t, "repositories", sourcesFixture, "--batch", pairs)
 	assertSameFile(t, out, want)
 	if stdout != wantReport {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
 	}
 }
 
-// TestMergePeopleAndFamiliesSeveral checks that merge-people and
-// merge-families take the same forms.
+// TestMergePeopleAndFamiliesSeveral checks that merge people and
+// merge families take the same forms.
 func TestMergePeopleAndFamiliesSeveral(t *testing.T) {
 	people := writeTemp(t, "people.tsv", "I1\tI2\n")
-	want, wantReport := mergeOneByOne(t, "merge-people", mergeFixture, [2]string{"@I1@", "@I2@"})
-	out, stdout := runMerge(t, "merge-people", mergeFixture, "--batch", people)
+	want, wantReport := mergeOneByOne(t, "people", mergeFixture, [2]string{"@I1@", "@I2@"})
+	out, stdout := runMerge(t, "people", mergeFixture, "--batch", people)
 	assertSameFile(t, out, want)
 	if stdout != wantReport {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
 	}
 
 	families := writeTemp(t, "families.tsv", "F1\tF2\n")
-	want, wantReport = mergeOneByOne(t, "merge-families", out, [2]string{"@F1@", "@F2@"})
-	got, stdout := runMerge(t, "merge-families", out, "--batch", families)
+	want, wantReport = mergeOneByOne(t, "families", out, [2]string{"@F1@", "@F2@"})
+	got, stdout := runMerge(t, "families", out, "--batch", families)
 	assertSameFile(t, got, want)
 	if stdout != wantReport {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, wantReport)
@@ -1077,7 +1094,8 @@ func TestMergePeopleAndFamiliesSeveral(t *testing.T) {
 }
 
 // TestMergeManyInvalid checks that an invalid pair is reported by argument or
-// by line, and that nothing is written.
+// by line, and that nothing is written. A bad --batch row exits 3, as a
+// malformed table, where the same mistake in the arguments exits 2.
 func TestMergeManyInvalid(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.ged")
@@ -1086,7 +1104,6 @@ func TestMergeManyInvalid(t *testing.T) {
 	twice := writeTemp(t, "twice.tsv", "S1\tS2\nS3\tS2\n")
 	removed := writeTemp(t, "removed.tsv", "S1\tS2\nS2\tS3\n")
 	malformed := writeTemp(t, "malformed.tsv", "S1\tS2\nS3\n")
-	empty := writeTemp(t, "empty.tsv", "# no pairs\n\n")
 	tests := []struct {
 		name string
 		args []string
@@ -1098,17 +1115,16 @@ func TestMergeManyInvalid(t *testing.T) {
 		{"keep among the drops", []string{"S1", "S2", "S1"}, ExitUsage, "argument 4 (S1): keep and drop are both @S1@"},
 		{"wrong type", []string{"S1", "S2", "R1"}, ExitError, "argument 4 (R1): @R1@ is a REPO record; want a source"},
 		{"missing row", []string{"--batch", missing}, ExitError, missing + " line 2: no such record: @S99@"},
-		{"self row", []string{"--batch", self}, ExitUsage, self + " line 3: keep and drop are both @S3@"},
-		{"drop twice", []string{"--batch", twice}, ExitUsage, twice + " line 2: @S2@ was merged into @S1@ by " + twice + " line 1"},
-		{"keep already dropped", []string{"--batch", removed}, ExitUsage, removed + " line 2: @S2@ was merged into @S1@ by " + removed + " line 1"},
+		{"self row", []string{"--batch", self}, ExitError, self + " line 3: keep and drop are both @S3@"},
+		{"drop twice", []string{"--batch", twice}, ExitError, twice + " line 2: @S2@ was merged into @S1@ by " + twice + " line 1"},
+		{"keep already dropped", []string{"--batch", removed}, ExitError, removed + " line 2: @S2@ was merged into @S1@ by " + removed + " line 1"},
 		{"malformed row", []string{"--batch", malformed}, ExitError, malformed + " line 2: want keep and drop, tab-separated"},
-		{"empty batch", []string{"--batch", empty}, ExitUsage, empty + " has no pairs to merge"},
 		{"batch and pairs", []string{"--batch", missing, "S1", "S2"}, ExitUsage, "give <file> alone"},
 		{"missing batch", []string{"--batch", filepath.Join(dir, "none.tsv")}, ExitError, "none.tsv"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			args := append([]string{"merge-sources", sourcesFixture}, tt.args...)
+			args := append([]string{"merge", "sources", sourcesFixture}, tt.args...)
 			code, stdout, stderr := run(t, append(args, "-o", out)...)
 			if code != tt.code || !strings.Contains(stderr, tt.msg) {
 				t.Errorf("exit = %d, want %d; stderr = %q, want %q", code, tt.code, stderr, tt.msg)
@@ -1123,8 +1139,43 @@ func TestMergeManyInvalid(t *testing.T) {
 	}
 
 	// Every invalid pair is reported, not only the first.
-	code, _, stderr := run(t, "merge-sources", sourcesFixture, "S1", "S99", "S1", "-o", out)
+	code, _, stderr := run(t, "merge", "sources", sourcesFixture, "S1", "S99", "S1", "-o", out)
 	if code != ExitError || !strings.Contains(stderr, "argument 3 (S99)") || !strings.Contains(stderr, "argument 4 (S1)") {
 		t.Errorf("exit = %d, stderr = %q", code, stderr)
+	}
+}
+
+// TestMergeEmptyBatch checks that a --batch with no pairs, only blank lines
+// and comments, merges nothing and writes the file as read, as every command
+// that takes --batch does.
+func TestMergeEmptyBatch(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.ged")
+	empty := writeTemp(t, "empty.tsv", "# no pairs\n\n \t\n")
+	code, stdout, stderr := run(t, "merge", "sources", sourcesFixture, "--batch", empty, "-o", out)
+	if code != ExitOK || stdout != "" || stderr != "" {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if got, want := fileText(t, out), fileText(t, sourcesFixture); got != want {
+		t.Errorf("out.ged differs from %s:\n%s", sourcesFixture, got)
+	}
+}
+
+// TestMergeDropsFromStdin checks that "-" among the drops reads more drops
+// from stdin, merged where it stands, as the same drops given as arguments.
+func TestMergeDropsFromStdin(t *testing.T) {
+	dir := t.TempDir()
+	want := filepath.Join(dir, "want.ged")
+	got := filepath.Join(dir, "got.ged")
+	code, wantReport, stderr := run(t, "merge", "sources", sourcesFixture, "S1", "S2", "S3", "-o", want)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	code, gotReport, stderr := runStdin(t, "# drops\nS2\n", "merge", "sources", sourcesFixture, "S1", "-", "S3", "-o", got)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	assertSameFile(t, got, want)
+	if gotReport != wantReport {
+		t.Errorf("report:\n%s\nwant:\n%s", gotReport, wantReport)
 	}
 }

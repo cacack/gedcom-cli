@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/cacack/gedcom-go/v3/gedcom"
 	"github.com/spf13/cobra"
@@ -18,11 +19,27 @@ import (
 // redactedValue replaces whatever --redact-living hides.
 const redactedValue = "Living"
 
+// withoutRedaction are the commands that have nothing to redact: their
+// reports name records, counts or the header only, and the file they write
+// is the whole tree, unredacted. Each rejects --redact-living rather than
+// ignore it (redactLivingUsed).
+var withoutRedaction = []string{"delete", "media add", "media check", "media set", "media title", "places apply", "put", "put-header"}
+
 func addLivingFlags(root *cobra.Command) {
 	flags := root.PersistentFlags()
-	flags.Bool("redact-living", false, "replace a presumed-living person's name, dates, places, notes and addresses with "+redactedValue+", keeping the xref")
-	flags.Int("living-years", gedcom.DefaultLivingMaxAge, "presume a person living unless they died or a date of theirs is more than this many years before the reference year; affects list indi and --redact-living")
-	flags.Int("reference-year", 0, "the year the living test is made in; 0 means the current year; affects list indi and --redact-living")
+	flags.Bool("redact-living", false, "replace a presumed-living person's name, dates, places, notes and addresses with "+redactedValue+", keeping the xref, in the report; extract and combine redact the file they write too, other write commands write it whole; not taken by "+strings.Join(withoutRedaction, ", "))
+	flags.Int("living-years", gedcom.DefaultLivingMaxAge, "presume a person living unless they died or a date of theirs is more than this many years before the reference year; affects the living field of every report and --redact-living")
+	flags.Int("reference-year", 0, "the year the living test is made in; 0 means the current year; affects the living field of every report and --redact-living")
+}
+
+// redactLivingUsed is a usage error when cmd is given --redact-living and
+// has nothing to redact (withoutRedaction).
+func redactLivingUsed(cmd *cobra.Command) error {
+	name := commandName(cmd)
+	if !cmd.Flags().Changed("redact-living") || !slices.Contains(withoutRedaction, name) {
+		return nil
+	}
+	return usageError{fmt.Errorf("%s does not take --redact-living: it has nothing to redact", name)}
 }
 
 // livingOptions are the living flags of one invocation.
@@ -192,7 +209,7 @@ func familyLinks(links []gedcom.FamilyLink) []gedcom.FamilyLink {
 func redactFindings(all []finding, doc *gedcom.Document, hidden map[*gedcom.Record]bool) {
 	inHidden := hiddenLines(doc, hidden)
 	for i, f := range all {
-		if hidden[doc.GetRecord(f.XRef)] || hidden[doc.GetRecord(f.RelatedXRef)] || inHidden(f.Line) {
+		if hidden[doc.GetRecord(string(f.XRef))] || hidden[doc.GetRecord(string(f.RelatedXRef))] || inHidden(int(f.Line)) {
 			all[i].Message, all[i].Context = redactedValue, ""
 		}
 	}

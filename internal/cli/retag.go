@@ -15,15 +15,13 @@ import (
 // retagReport is what retag did: the lines it renamed and added, and the
 // findings the edit would have added, which stopped the write.
 type retagReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Path    string `json:"path"`
-	Tag     string `json:"tag"`
+	writeReport
+	Path string `json:"path"`
+	Tag  string `json:"tag"`
 	// Renamed is the number of lines at Path given the new tag; Added is the
 	// number of lines put under them.
-	Renamed        int `json:"renamed"`
-	Added          int `json:"added"`
+	Renamed        int `json:"lines_renamed"`
+	Added          int `json:"lines_added"`
 	RecordsChanged int `json:"records_changed"`
 	// Occupied is each structure at Path that already has a line --add would
 	// add, which stopped the write.
@@ -36,7 +34,7 @@ type retagReport struct {
 // under it.
 type retagOccupied struct {
 	XRef string `json:"xref"`
-	Line int    `json:"line,omitempty"`
+	Line optInt `json:"line"`
 	Tag  string `json:"tag"`
 }
 
@@ -86,7 +84,8 @@ writes nothing and exits 1, with those findings reported. A path that matches
 no line is not an error: the report says 0 renamed and the file is written
 byte-identical. Every other line is written exactly as it was read.
 
-The report gives the lines renamed, the lines added and the records changed.
+The report gives the lines renamed, the lines added and the records changed
+(JSON lines_renamed, lines_added and records_changed).
 With --redact-living, a finding about a presumed-living person reads Living;
 the file written is not redacted.
 
@@ -96,7 +95,7 @@ and the report to stderr.`,
 		Example: `  gedcom list --vendor family.ged tags
   gedcom retag family.ged INDI._MILT EVEN --add "TYPE Military Service" -o out.ged
   gedcom retag family.ged SOUR._APID EXID --add "TYPE https://example.com/ids/" -o out.ged
-  gedcom retag --format json family.ged INDI._DEG GRAD -o out.ged | jq .renamed`,
+  gedcom retag --format json family.ged INDI._DEG GRAD -o out.ged | jq .lines_renamed`,
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -217,7 +216,7 @@ func retag(in string, path []string, tag string, add []retagLine, opts livingOpt
 		for _, line := range lines {
 			for _, a := range add {
 				if childTag(record, line, a.tag) != nil {
-					report.Occupied = append(report.Occupied, retagOccupied{XRef: record.XRef, Line: line.LineNumber, Tag: a.tag})
+					report.Occupied = append(report.Occupied, retagOccupied{XRef: record.XRef, Line: optInt(line.LineNumber), Tag: a.tag})
 				}
 			}
 			line.Tag = tag

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -114,8 +115,14 @@ func TestTempPaths(t *testing.T) {
 	}
 }
 
+// writeReportKeys are the keys every write command's report has at its top
+// level (writeReport, write.go).
+var writeReportKeys = []string{"input", "output", "written", "stamped"}
+
 // TestJSONGolden pins each command's --format json output over the synthetic
-// fixtures. It fails for a command with no row.
+// fixtures. It fails for a command with no row, and for a write command with
+// no row that writes (-o). Every report is an object, and a write's has the
+// keys of writeReport.
 func TestJSONGolden(t *testing.T) {
 	dir := t.TempDir()
 	// Every temporary path the output names is under tmp, written as TMP.
@@ -134,62 +141,92 @@ func TestJSONGolden(t *testing.T) {
 		"descendants":        {"descendants", "--reference-year", referenceYear, lineage, "@I8@"},
 		"relatives":          {"relatives", families, "@I1@"},
 		"chart tree":         {"chart", "tree", chartTree, "--home", "I5"},
-		"chart pedigree":     {"chart", "pedigree", "--all", chartPedigreeCollapse, "I1"},
-		"chart fan":          {"chart", "fan", "--generations", "4", chartPedigreeCollapse, "I1"},
+		"chart pedigree":     {"chart", "pedigree", "--continuations", chartPedigreeCollapse, "I1"},
+		"chart fan":          {"chart", "fan", "--generations", "3", chartPedigreeCollapse, "I1"},
 		"chart descendants":  {"chart", "descendants", chartDescendantsCollapse, "I1"},
 		"media check":        {"media", "check", "--root", cropRoot, cropFile},
 		"media add":          {"media", "add", addFile, "F1", "photos/ada.jpg", "--form", "png", "-o", out},
 		"media set":          {"media", "set", setFile, "--root", setRoot, "@O1@", "photos/ada.jpg", "-o", out},
 		"media title":        {"media", "title", titleFile, "O1", "Example portrait", "-o", out},
 		"places apply":       {"places", "apply", placesGED, placesTable, "-o", out},
-		"merge-people":       {"merge-people", mergeFixture, "I1", "I2", "-o", out},
-		"merge-families":     {"merge-families", mergeFixture, "F1", "F3", "-o", out},
-		"merge-sources":      {"merge-sources", sourcesFixture, "S1", "S2", "-o", out},
-		"merge-repositories": {"merge-repositories", sourcesFixture, "R1", "R3", "-o", out},
-		"merge-media":        {"merge-media", mergeMediaFixture, "O1", "O3", "-o", out},
+		"merge people":       {"merge", "people", mergeFixture, "I1", "I2", "-o", out},
+		"merge families":     {"merge", "families", mergeFixture, "F1", "F3", "-o", out},
+		"merge sources":      {"merge", "sources", sourcesFixture, "S1", "S2", "-o", out},
+		"merge repositories": {"merge", "repositories", sourcesFixture, "R1", "R3", "-o", out},
+		"merge media":        {"merge", "media", mergeMediaFixture, "O1", "O3", "-o", out},
 		"repeated-events":    {"repeated-events", repeatedGED, "@F1@"},
 		"repeated-names":     {"repeated-names", repeatedNamesGED, "@I3@"},
-		"fold-event":         {"fold-event", foldEventGED, "@I1@", "BIRT", "--keep", "2", "--drop", "1", "--note-prefix", "Also given as ", "-o", out},
-		"fold-publ":          {"fold-publ", foldPublGED, "-o", out},
-		"keep-latest-chan":   {"keep-latest-chan", keepLatestChanGED, "-o", out},
-		"validate":           {"validate", "--min-severity", "info", problems},
-		"duplicates":         {"duplicates", "--reference-year", referenceYear, duplicatesA, duplicatesB},
-		"extract":            {"extract", extractFixture, "I1", "I5", "-o", out},
-		"put":                {"put", recordsFixture, writeFragment(t, "0 @I9@ INDI\n1 NAME Hal /Example/\n0 @I1@ INDI\n1 NAME Cora /Changed/\n"), "-o", out},
-		"put-header":         {"put-header", headerFixture, writeFragment(t, ownHeader), "-o", out},
-		"delete":             {"delete", "--force", recordsFixture, "I2", "U1", "-o", out},
-		"name":               {"name", names, "@I1@", "2", "--move-to", "1", "--clear-type", "-o", out},
-		"retag":              {"retag", retagGED, "INDI.BIRT.SOUR._APID", "EXID", "-o", out},
-		"remove":             {"remove", removeGED, "OBJE.FILE", "@O2@", "-o", out},
-		"hoist":              {"hoist", hoistGED, "INDI.BIRT.DATE", "-o", out},
-		"move-value":         {"move-value", moveValueGED, writeTemp(t, "moves.tsv", "path\tvalue\taction\tprefix\nINDI.BIRT.ADDR\tExample General Hospital\tprepend PLAC\t\n*.PLAC\tat home\tto NOTE\tPlace given as: \n"), "-o", out},
-		"add-event":          {"add-event", addEventGED, writeTemp(t, "events.tsv", addEventTable+"@F30@\tMARR\tJUN 1922\t@S4@\tLedger, rows 40 and 41\n@F12@\tMARR\t3 MAY 1901\t@S4@\tLedger, row 17\n"), "-o", out},
-		"rewrite-dates":      {"rewrite-dates", rewriteDatesGED, "-o", out},
-		"convert":            {"convert", lossy, "--to", "5.5.1", "-o", out},
-		"diff":               {"diff", diffOld, diffNew},
-		"combine":            {"combine", "--strategy", "prefix", "--prefix", "C_", sample, combineFixture, "-o", out},
+		// A row whose name is not a command's runs a command another way.
+		"repeated-events --fold": {"repeated-events", "--fold", repeatedGED, "@F1@", "-o", out},
+		"repeated-names --fold":  {"repeated-names", "--fold", repeatedNamesGED, "@I1@", "-o", out},
+		"fold-event":             {"fold-event", foldEventGED, "@I1@", "BIRT", "--keep", "2", "--drop", "1", "--note-prefix", "Also given as ", "-o", out},
+		"fold-publ":              {"fold-publ", foldPublGED, "-o", out},
+		"keep-latest-chan":       {"keep-latest-chan", keepLatestChanGED, "-o", out},
+		"validate":               {"validate", "--min-severity", "info", problems},
+		"duplicates":             {"duplicates", "--reference-year", referenceYear, duplicatesA, duplicatesB},
+		"extract":                {"extract", extractFixture, "I1", "I5", "-o", out},
+		"put":                    {"put", recordsFixture, writeFragment(t, "0 @I9@ INDI\n1 NAME Hal /Example/\n0 @I1@ INDI\n1 NAME Cora /Changed/\n"), "-o", out},
+		"put-header":             {"put-header", headerFixture, writeFragment(t, ownHeader), "-o", out},
+		"delete":                 {"delete", "--force", recordsFixture, "I2", "U1", "-o", out},
+		"edit-name":              {"edit-name", names, "@I1@", "2", "--move-to", "1", "--clear-type", "-o", out},
+		"retag":                  {"retag", retagGED, "INDI.BIRT.SOUR._APID", "EXID", "-o", out},
+		"strip":                  {"strip", removeGED, "OBJE.FILE", "@O2@", "-o", out},
+		"hoist":                  {"hoist", hoistGED, "INDI.BIRT.DATE", "-o", out},
+		"move-value":             {"move-value", moveValueGED, writeTemp(t, "moves.tsv", "path\tvalue\taction\tprefix\nINDI.BIRT.ADDR\tExample General Hospital\tprepend PLAC\t\n*.PLAC\tat home\tto NOTE\tPlace given as: \n"), "-o", out},
+		"add-event":              {"add-event", addEventGED, writeTemp(t, "events.tsv", addEventTable+"@F30@\tMARR\tJUN 1922\t@S4@\tLedger, rows 40 and 41\n@F12@\tMARR\t3 MAY 1901\t@S4@\tLedger, row 17\n"), "-o", out},
+		"rewrite-dates":          {"rewrite-dates", rewriteDatesGED, "-o", out},
+		"convert":                {"convert", lossy, "--to", "5.5.1", "-o", out},
+		"diff":                   {"diff", diffOld, diffNew},
+		"combine":                {"combine", "--strategy", "prefix", "--prefix", "C_", sample, combineFixture, "-o", out},
 	}
 	for _, cmd := range allCommands(newRootCmd()) {
 		if cmd.HasSubCommands() {
 			continue
 		}
 		name := strings.TrimPrefix(cmd.CommandPath(), "gedcom ")
-		args, ok := tests[name]
-		if !ok {
+		if _, ok := tests[name]; !ok {
 			t.Errorf("command %q has no row: add one running it with --format json", name)
-			continue
 		}
+		writes := false
+		for row, args := range tests {
+			if (row == name || strings.HasPrefix(row, name+" --")) && slices.Contains(args, "-o") {
+				writes = true
+			}
+		}
+		if isWriteCommand(cmd) && !writes {
+			t.Errorf("write command %q has no row that writes: add one with -o", name)
+		}
+	}
+	for name, args := range tests {
 		t.Run(name, func(t *testing.T) {
 			code, stdout, stderr := run(t, append([]string{"--format", "json"}, args...)...)
 			if code != ExitOK && code != ExitFound {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
+			var report map[string]any
+			if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+				t.Fatalf("stdout is not a JSON object: %v\n%s", err, stdout)
+			}
 			// An empty report pins no shape: give the row an input with results.
-			if stdout == "" || stdout == "[]\n" {
+			if len(report) == 0 {
 				t.Fatalf("stdout = %q, want a report with results; stderr = %q", stdout, stderr)
 			}
+			if slices.Contains(args, "-o") {
+				for _, key := range writeReportKeys {
+					if _, ok := report[key]; !ok {
+						t.Errorf("write report has no %q", key)
+					}
+				}
+			}
 			got := tempPaths(stdout, tmp)
-			checkGolden(t, filepath.Join(goldenDir, "json", strings.ReplaceAll(name, " ", "-")+".json"), got)
+			file := strings.ReplaceAll(strings.ReplaceAll(name, " --", "-"), " ", "-")
+			checkGolden(t, filepath.Join(goldenDir, "json", file+".json"), got)
 		})
 	}
+}
+
+// isWriteCommand reports whether cmd writes GEDCOM: it has the -o of
+// addOutputFlag. A chart command's -o writes a graph and is not one.
+func isWriteCommand(cmd *cobra.Command) bool {
+	return cmd.Flags().Lookup("output") != nil && cmd.Parent().Name() != "chart"
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // samePersonalNameHelp is the rule for two NAME values that are the same
-// name, gedcom-go's SamePersonalName: list names' same_as uses it, and
+// name, gedcom-go's SamePersonalName: list names' see uses it, and
 // repeated-names starts from it.
 const samePersonalNameHelp = `Two NAME values are equal, as gedcom-go decides it, when they hold the same
 words in the same order, case ignored: a word is a run of letters, digits
@@ -49,7 +49,7 @@ presumed-living person read Living; the file written is not redacted.
 		example: `  gedcom repeated-names family.ged
   gedcom repeated-names family.ged @I1@ @I2@
   gedcom repeated-names --fold family.ged -o folded.ged
-  gedcom repeated-names --format json family.ged | jq -r '.[].xref'`,
+  gedcom repeated-names --format json family.ged | jq -r '.groups[].xref'`,
 		types: []gedcom.RecordType{gedcom.RecordTypeIndividual},
 		want:  "an individual",
 		find: func(doc *gedcom.Document, xrefs ...string) []repeatedFound {

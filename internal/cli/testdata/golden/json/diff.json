@@ -1,6 +1,6 @@
 {
-  "old": "testdata/diff-old.ged",
-  "new": "testdata/diff-new.ged",
+  "old_file": "testdata/diff-old.ged",
+  "new_file": "testdata/diff-new.ged",
   "added": [
     {
       "xref": "@I4@",
@@ -20,9 +20,7 @@
       "redacted": false,
       "changes": [
         {
-          "path": [
-            "BIRT"
-          ],
+          "path": "INDI.BIRT",
           "removed": [
             {
               "line": 13,
@@ -37,7 +35,7 @@
           ]
         },
         {
-          "path": [],
+          "path": "INDI",
           "removed": [
             {
               "line": 15,
@@ -59,7 +57,7 @@
       "redacted": false,
       "changes": [
         {
-          "path": [],
+          "path": "FAM",
           "removed": [
             {
               "line": 29,
@@ -74,7 +72,7 @@
           ]
         },
         {
-          "path": [],
+          "path": "FAM",
           "removed": [],
           "added": [
             {

@@ -32,9 +32,8 @@ type placeTable struct {
 
 // placesReport is what places apply did.
 type placesReport struct {
-	Input  string `json:"input"`
-	Table  string `json:"table"`
-	Output string `json:"output"`
+	writeReport
+	Table string `json:"table"`
 	// PlacesRewritten is the number of PLAC lines whose value changed.
 	PlacesRewritten int `json:"places_rewritten"`
 	// MapsAdded and MapsUpdated are the MAP structures added under a PLAC,
@@ -51,19 +50,15 @@ type placesReport struct {
 
 func newPlacesCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "places",
-		Short: "Rewrite PLAC values and set their coordinates from a place table",
+		Use:        "places",
+		SuggestFor: []string{"standardize"},
+		Short:      "Work with the places in a file: standardize them from a place table",
 		Long: `Work with the places inside a GEDCOM file.
 
   apply  rewrite PLAC values, and set MAP coordinates, from a table`,
 		Example: `  gedcom places apply family.ged places.tsv -o out.ged`,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown places command %q; see 'gedcom places --help'", args[0])}
-			}
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Args:    noSubcommand,
+		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newPlacesApplyCmd())
 	return cmd
@@ -89,14 +84,15 @@ Other columns are ignored, so a working list with notes can be passed as it
 is. Cells are not quoted. A place is matched byte for byte, as 'gedcom list
 plac' prints it: values that differ only in spacing or case are different
 places, and an @@ in a 5.x file stays @@. The standard name is written as
-given, and is not looked up in the table again. Empty lines are skipped. A
+given, and is not looked up in the table again. Blank lines and lines
+starting with # are skipped, before the header row too. A
 PLAC whose value is continued on CONC or CONT lines is left as written, since
 'gedcom list plac' shows only its first line.
 
 A row gives both coordinates or neither. A row with one only, a coordinate
 gedcom-go does not read as a latitude (N or S) or a longitude (E or W), an
 empty place, or a place given twice is reported with its line, the exit code
-is 1 and nothing is written.
+is 3 and nothing is written.
 
 Coordinates: a PLAC that has no MAP gets one, with LATI and LONG under it,
 after the PLAC's other lines. A PLAC that already has a MAP keeps it, with its
@@ -122,7 +118,7 @@ was read, so an empty table writes the file byte-identical.`,
 		Example: `  gedcom places apply family.ged places.tsv -o out.ged
   # Start a table from the places in the file and the coordinates they have.
   gedcom list --format json family.ged plac |
-    jq -r '"place\tstandard\tlatitude\tlongitude", (.[] | [.place, "", .latitude // "", .longitude // ""] | join("\t"))' > places.tsv
+    jq -r '"place\tstandard\tlatitude\tlongitude", (.items[] | [.place, "", .latitude // "", .longitude // ""] | join("\t"))' > places.tsv
   gedcom places apply --format json family.ged places.tsv -o out.ged | jq .unmatched`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -147,6 +143,7 @@ was read, so an empty table writes the file byte-identical.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)
@@ -174,8 +171,8 @@ func readPlaceTable(name string) (placeTable, error) {
 	var columns map[string]int
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		if line == "" {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		cells := strings.Split(line, "\t")

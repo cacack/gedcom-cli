@@ -14,17 +14,15 @@ import (
 // repeat of a structure already there, and the findings the edit would have
 // added, which stopped the write.
 type hoistReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Path    string `json:"path"`
+	writeReport
+	Path string `json:"path"`
 	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
-	Records []string `json:"records"`
+	Records []string `json:"xrefs"`
 	// Moved is the number of lines at Path moved to their record; Dropped
 	// is the number removed instead, as equal to one already there.
-	Moved   int            `json:"moved"`
-	Dropped int            `json:"dropped"`
+	Moved   int            `json:"lines_moved"`
+	Dropped int            `json:"lines_dropped"`
 	Changed []hoistChange  `json:"changed"`
 	Counts  severityCounts `json:"counts"`
 	// Findings is the findings the edit adds, which stopped the write.
@@ -34,8 +32,8 @@ type hoistReport struct {
 // hoistChange is one record's lines moved and dropped.
 type hoistChange struct {
 	XRef    string `json:"xref"`
-	Moved   int    `json:"moved"`
-	Dropped int    `json:"dropped"`
+	Moved   int    `json:"lines_moved"`
+	Dropped int    `json:"lines_dropped"`
 }
 
 func newHoistCmd() *cobra.Command {
@@ -61,7 +59,7 @@ value and lines under it, line for line, is dropped rather than repeated, as
 gedcom-go's Record.MoveToParent compares them. The report counts it.
 
 Xrefs after the path limit the edit to the records they name, and "-" reads
-more from stdin, as for 'gedcom remove'. An xref the file does not define, or that names a record of
+more from stdin, as for 'gedcom strip'. An xref the file does not define, or that names a record of
 another type than the path's, is an error and nothing is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
@@ -72,7 +70,9 @@ matches no line is not an error: the report says 0 moved and the file is
 written byte-identical. Every line not moved is written exactly as it was
 read.
 
-The report gives the lines moved and dropped, in all and per record changed.
+The report gives the lines moved and dropped, in all and per record changed
+(JSON lines_moved and lines_dropped, and "changed"), and the xrefs given
+(JSON "xrefs", [] when none were).
 With --redact-living, a finding about a presumed-living person reads Living;
 the file written is not redacted.
 

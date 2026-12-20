@@ -32,10 +32,21 @@ func (p duplicatePair) fields() []string {
 // duplicateGroup is a connected component of the pairs: everyone in A and B
 // that the pairs join, directly or through another member, with those pairs.
 type duplicateGroup struct {
-	A     []string        `json:"a"`
-	B     []string        `json:"b"`
+	A     []string        `json:"a_xrefs"`
+	B     []string        `json:"b_xrefs"`
 	Pairs []duplicatePair `json:"pairs"`
 }
+
+// duplicatePairsReport is duplicates' JSON, and duplicateGroupsReport its
+// JSON with --groups.
+type (
+	duplicatePairsReport struct {
+		Pairs []duplicatePair `json:"pairs"`
+	}
+	duplicateGroupsReport struct {
+		Groups []duplicateGroup `json:"groups"`
+	}
+)
 
 func newDuplicatesCmd() *cobra.Command {
 	cmd := &cobra.Command{
@@ -49,7 +60,7 @@ changed and no combined file is written.
 Text output is one tab-separated line per pair with no header: score, then
 xref, name, birth, death and living from file A, then the same from file B.
 Xrefs are each file's own, so @I1@ on both sides can be two different people.
-In JSON, each pair is an object with score, a and b, where a and b have list
+In JSON, "pairs" lists the pairs, each an object with score, a and b, where a and b have list
 indi's keys. Detection sees both files whole; --redact-living hides what the
 pairs print about a presumed-living person.
 
@@ -82,15 +93,15 @@ four joined by up to four pairs, not four separate pairs. Each group lists
 its members' xrefs in A and in B, in file order, and the pairs that join
 them, in pair order. Groups are in the order of their first pair. In text, a
 group is a line "group N: a <xrefs>; b <xrefs>" followed by its pairs, each
-indented by two spaces and printed as without --groups. In JSON, each group is
-an object with "a" and "b", arrays of xrefs, and "pairs", an array of pair
-objects as without --groups.`,
+indented by two spaces and printed as without --groups. In JSON, "groups" lists the
+groups, each an object with "a_xrefs" and "b_xrefs", arrays of xrefs, and
+"pairs", an array of pair objects as without --groups.`,
 		Example: `  gedcom duplicates old-export.ged family.ged
   gedcom duplicates --min-score 0.9 old-export.ged family.ged
-  gedcom duplicates --format json old-export.ged family.ged | jq '.[] | [.a.xref, .b.xref]'
+  gedcom duplicates --format json old-export.ged family.ged | jq '.pairs[] | [.a.xref, .b.xref]'
   gedcom duplicates --relatives old-export.ged family.ged
   gedcom duplicates --groups old-export.ged family.ged
-  gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.[0].b[]' | gedcom relatives family.ged -`,
+  gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.groups[0].b_xrefs[]' | gedcom relatives family.ged -`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -142,12 +153,12 @@ objects as without --groups.`,
 			pairs := duplicatePairs(a, b, livingA, livingB, report.Pairs, minScore)
 			if groups {
 				if format == formatJSON {
-					return writeJSON(cmd.OutOrStdout(), duplicateGroups(pairs))
+					return writeJSON(cmd.OutOrStdout(), duplicateGroupsReport{Groups: duplicateGroups(pairs)})
 				}
 				return writeGroupsText(cmd.OutOrStdout(), duplicateGroups(pairs))
 			}
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), pairs)
+				return writeJSON(cmd.OutOrStdout(), duplicatePairsReport{Pairs: pairs})
 			}
 			rows := make([]row, len(pairs))
 			for i, p := range pairs {

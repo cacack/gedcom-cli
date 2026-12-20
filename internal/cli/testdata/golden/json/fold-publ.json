@@ -2,7 +2,9 @@
   "input": "testdata/fold-publ.ged",
   "output": "TMP/001/out.ged",
   "written": true,
-  "records": [],
+  "stamped": false,
+  "stamped_from": null,
+  "xrefs": [],
   "folded": [
     {
       "xref": "@S1@",

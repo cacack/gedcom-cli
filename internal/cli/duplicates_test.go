@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -74,11 +73,11 @@ func TestDuplicatesGroupsJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []struct {
-		A     []string        `json:"a"`
-		B     []string        `json:"b"`
+		A     []string        `json:"a_xrefs"`
+		B     []string        `json:"b_xrefs"`
 		Pairs []duplicatePair `json:"pairs"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	type summary struct {
@@ -133,7 +132,7 @@ func TestDuplicatesGroupsMinScore(t *testing.T) {
 		})
 	}
 	code, stdout, stderr := run(t, "duplicates", "--groups", "--format", "json", "--min-score", "1", duplicatesA, duplicatesB)
-	if code != ExitOK || stderr != "" || strings.TrimSpace(stdout) != "[]" {
+	if code != ExitOK || stderr != "" || stdout != "{\n  \"groups\": []\n}\n" {
 		t.Errorf("json: exit = %d, stderr = %q, stdout = %q", code, stderr, stdout)
 	}
 }
@@ -144,11 +143,18 @@ func TestDuplicatesJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
+	// A date the record lacks is null.
+	opt := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
 	person := func(xref, name, birth, death string, living bool) map[string]any {
-		return map[string]any{"xref": xref, "name": name, "birth": birth, "death": death, "living": living}
+		return map[string]any{"xref": xref, "name": name, "birth": opt(birth), "death": opt(death), "living": living}
 	}
 	want := []map[string]any{
 		{"score": 0.9, "a": person("@I1@", "Cora /Sample/", "3 MAR 1901", "14 NOV 1978", false), "b": person("@I2@", "Cora /Sample/", "1901", "", false)},
@@ -189,7 +195,7 @@ func TestDuplicatesMinScore(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []duplicatePair
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			if got == nil {
@@ -256,7 +262,7 @@ func TestDuplicatesMissingValues(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []duplicatePair
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			if len(got) != 1 || got[0].Score != 0.7 {

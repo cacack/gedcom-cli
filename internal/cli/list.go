@@ -46,84 +46,89 @@ type listOptions struct {
 type row interface{ fields() []string }
 
 type indiRow struct {
-	XRef   string `json:"xref"`
-	Name   string `json:"name"`
-	Birth  string `json:"birth"`
-	Death  string `json:"death"`
-	Living bool   `json:"living"`
+	XRef   string    `json:"xref"`
+	Name   optString `json:"name"`
+	Birth  optString `json:"birth"`
+	Death  optString `json:"death"`
+	Living bool      `json:"living"`
 }
 
 // indiReasonRow is an indiRow with, from --living-reason, the rule that
 // decided living and the event it went by.
 type indiReasonRow struct {
 	indiRow
-	LivingReason  string `json:"living_reason"`
-	LivingEvent   string `json:"living_event"`
-	LivingDate    string `json:"living_date"`
-	LivingEventOf string `json:"living_event_of"`
+	LivingReason  string    `json:"living_reason"`
+	LivingEvent   optString `json:"living_event"`
+	LivingDate    optString `json:"living_date"`
+	LivingEventOf optString `json:"living_event_of"`
 }
 
 type famRow struct {
-	XRef     string `json:"xref"`
-	Husband  string `json:"husband"`
-	Wife     string `json:"wife"`
-	Marriage string `json:"marriage"`
-	Children int    `json:"children"`
+	XRef       string    `json:"xref"`
+	Husband    optString `json:"husband"`
+	Wife       optString `json:"wife"`
+	Marriage   optString `json:"marriage"`
+	ChildCount int       `json:"child_count"`
 }
 
 type sourRow struct {
-	XRef   string `json:"xref"`
-	Title  string `json:"title"`
-	Author string `json:"author"`
+	XRef   string    `json:"xref"`
+	Title  optString `json:"title"`
+	Author optString `json:"author"`
 }
 
 type repoRow struct {
-	XRef string `json:"xref"`
-	Name string `json:"name"`
+	XRef string    `json:"xref"`
+	Name optString `json:"name"`
 }
 
 type objeRow struct {
-	XRef   string `json:"xref"`
-	Title  string `json:"title"`
-	File   string `json:"file"`
-	Format string `json:"format"`
+	XRef   string    `json:"xref"`
+	Title  optString `json:"title"`
+	File   optString `json:"media_file"`
+	Format optString `json:"format"`
 }
 
 type submRow struct {
-	XRef string `json:"xref"`
-	Name string `json:"name"`
+	XRef string    `json:"xref"`
+	Name optString `json:"name"`
 }
 
 // noteRow is a shared note record: a 5.x NOTE or a 7.0 SNOTE.
 type noteRow struct {
-	XRef string `json:"xref"`
-	Text string `json:"text"`
+	XRef string    `json:"xref"`
+	Text optString `json:"text"`
 }
 
 // nameRow is one NAME line of an individual. Position counts the person's
 // names from 1, in file order. The parts are the values of the lines under
-// the NAME, as written. SameAs is the position of the person's first earlier
-// name whose value gedcom.SamePersonalName makes equal to this one, or 0.
+// the NAME, as written. See names the person's first earlier name whose
+// value gedcom.SamePersonalName makes equal to this one, or is nil.
 type nameRow struct {
-	XRef      string `json:"xref"`
-	Position  int    `json:"position"`
-	Value     string `json:"value"`
-	Given     string `json:"givn"`
-	Surname   string `json:"surn"`
-	Suffix    string `json:"nsfx"`
-	Nickname  string `json:"nick"`
-	Type      string `json:"type"`
-	Citations int    `json:"citations"`
-	SameAs    int    `json:"same_as"`
+	XRef          string    `json:"xref"`
+	Position      int       `json:"position"`
+	Value         optString `json:"value"`
+	Given         optString `json:"given"`
+	Surname       optString `json:"surname"`
+	Suffix        optString `json:"suffix"`
+	Nickname      optString `json:"nickname"`
+	Type          optString `json:"type"`
+	CitationCount int       `json:"citation_count"`
+	See           *nameRef  `json:"see"`
+}
+
+// nameRef names one of a person's names by its position.
+type nameRef struct {
+	Position int `json:"position"`
 }
 
 // placRow is one distinct PLAC value. The coordinates are those of the MAP
 // under a use of it, as written in the file; they are in JSON only.
 type placRow struct {
-	Count     int    `json:"count"`
-	Place     string `json:"place"`
-	Latitude  string `json:"latitude,omitempty"`
-	Longitude string `json:"longitude,omitempty"`
+	Count     int       `json:"count"`
+	Place     string    `json:"place"`
+	Latitude  optString `json:"latitude"`
+	Longitude optString `json:"longitude"`
 }
 
 // tagRow is one tag path, such as INDI.BIRT.DATE, with its number of lines.
@@ -136,6 +141,11 @@ type tagRow struct {
 type valueRow struct {
 	Count int    `json:"count"`
 	Value string `json:"value"`
+}
+
+// listReport is list's JSON: the rows, in the order text output prints them.
+type listReport struct {
+	Items []row `json:"items"`
 }
 
 // withRow is a record's row with, after its own fields, the record's values at
@@ -174,49 +184,56 @@ func (r withRow) MarshalJSON() ([]byte, error) {
 }
 
 func (r indiRow) fields() []string {
-	return []string{r.XRef, r.Name, r.Birth, r.Death, strconv.FormatBool(r.Living)}
+	return []string{r.XRef, string(r.Name), string(r.Birth), string(r.Death), strconv.FormatBool(r.Living)}
 }
 func (r indiReasonRow) fields() []string {
-	return append(r.indiRow.fields(), r.LivingReason, r.LivingEvent, r.LivingDate, r.LivingEventOf)
+	return append(r.indiRow.fields(), r.LivingReason, string(r.LivingEvent), string(r.LivingDate), string(r.LivingEventOf))
 }
 func (r famRow) fields() []string {
-	return []string{r.XRef, r.Husband, r.Wife, r.Marriage, strconv.Itoa(r.Children)}
+	return []string{r.XRef, string(r.Husband), string(r.Wife), string(r.Marriage), strconv.Itoa(r.ChildCount)}
 }
 func (r nameRow) fields() []string {
-	return []string{r.XRef, strconv.Itoa(r.Position), r.Value, r.Given, r.Surname, r.Suffix, r.Nickname, r.Type,
-		strconv.Itoa(r.Citations), strconv.Itoa(r.SameAs)}
+	see := ""
+	if r.See != nil {
+		see = strconv.Itoa(r.See.Position)
+	}
+	return []string{r.XRef, strconv.Itoa(r.Position), string(r.Value), string(r.Given), string(r.Surname), string(r.Suffix),
+		string(r.Nickname), string(r.Type), strconv.Itoa(r.CitationCount), see}
 }
-func (r sourRow) fields() []string  { return []string{r.XRef, r.Title, r.Author} }
-func (r repoRow) fields() []string  { return []string{r.XRef, r.Name} }
-func (r objeRow) fields() []string  { return []string{r.XRef, r.Title, r.File, r.Format} }
-func (r submRow) fields() []string  { return []string{r.XRef, r.Name} }
-func (r noteRow) fields() []string  { return []string{r.XRef, r.Text} }
+func (r sourRow) fields() []string { return []string{r.XRef, string(r.Title), string(r.Author)} }
+func (r repoRow) fields() []string { return []string{r.XRef, string(r.Name)} }
+func (r objeRow) fields() []string {
+	return []string{r.XRef, string(r.Title), string(r.File), string(r.Format)}
+}
+func (r submRow) fields() []string  { return []string{r.XRef, string(r.Name)} }
+func (r noteRow) fields() []string  { return []string{r.XRef, string(r.Text)} }
 func (r placRow) fields() []string  { return []string{strconv.Itoa(r.Count), r.Place} }
 func (r tagRow) fields() []string   { return []string{strconv.Itoa(r.Count), r.Path} }
 func (r valueRow) fields() []string { return []string{strconv.Itoa(r.Count), r.Value} }
 
 func newListCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "list <file> <type> [<path>]",
-		Short: "List the records of one type (indi, fam, sour, repo, obje, subm, note, snote), the people's names (names), the places (plac), the tag paths (tags) or one tag's values (values), one per line",
+		Use:        "list <file> <type> [<path>]",
+		SuggestFor: []string{"search", "find"},
+		Short:      "List the records of one type, the names, places or tag paths, or a tag's values, one per line",
 		Long: `List the records of one type, one per line, in file order; or, for names,
 each NAME line of each individual, in file order; or, for plac, tags and
 values, the distinct places, tag paths or values of one tag path in
 the file, most used first.
 
-Text output is tab-separated with no header. The fields, which are also the
-JSON keys, are:
+Text output is tab-separated with no header. --format json lists the rows
+under "items". The fields, which are also the JSON keys, are:
 
   indi   xref, name, birth, death, living (true or false)
-  fam    xref, husband, wife, marriage, children (a count)
+  fam    xref, husband, wife, marriage, child_count
   sour   xref, title, author
   repo   xref, name
   obje   xref, title, file, format (of the record's first file)
   subm   xref, name
   note   xref, text (shared NOTE records, GEDCOM 5.x)
   snote  xref, text (shared SNOTE records, GEDCOM 7.0)
-  names  xref, position, value, givn, surn, nsfx, nick, type, citations,
-         same_as
+  names  xref, position, value, given, surname, suffix, nickname, type,
+         citation_count, see
   plac   count, place (JSON adds latitude and longitude)
   tags   count, path
   values count, value (of the tag path given after it)
@@ -225,7 +242,8 @@ These cover every level-0 record type but SUBN (the GEDCOM 5.5 submission
 record) and extension records (tags starting with _); 'gedcom get' prints
 any record by xref.
 
-Dates are printed as written in the file. An absent value is empty. In text
+Dates are printed as written in the file. An absent value is empty in text
+and null in JSON. In text
 output, control characters in a value (a line break in a multi-line title, a
 tab) are printed as spaces; JSON keeps the value as it is.
 
@@ -247,12 +265,13 @@ them empty; 'gedcom get' shows the whole record.
 
 For names, each NAME line of an individual is a row, so a person with three
 names has three rows, in file order. position is the name's place among the
-person's names, from 1. value is the NAME value; givn, surn, nsfx, nick and
-type are the values of the GIVN, SURN, NSFX, NICK and TYPE lines under it,
-as written, and empty when the line is absent (the first, if repeated).
-citations is the number of SOUR lines under it. same_as is the position of
-the person's first earlier name whose value equals this one's, or 0.
---repeated lists only the names with a same_as; on a file with none it
+person's names, from 1. value is the NAME value; given, surname, suffix,
+nickname and type are the values of the GIVN, SURN, NSFX, NICK and TYPE
+lines under it, as written, and empty when the line is absent (the first, if
+repeated). citation_count is the number of SOUR lines under it. see is the
+position of the person's first earlier name whose value equals this one's,
+or empty when there is none (JSON {"position": N}, or null).
+--repeated lists only the names with a see; on a file with none it
 prints nothing. 'gedcom repeated-names' reports, and folds, the repeats whose
 name pieces and TYPE agree too, and 'gedcom validate --style
 NAME_PART_MISMATCH' reports a GIVN or SURN that disagrees with its value. A
@@ -313,11 +332,14 @@ date.`,
   gedcom list --vendor family.ged tags
   gedcom list family.ged values INDI.EVEN.TYPE
   gedcom list --with OBJE.FILE.FORM._SIZE --with OBJE._OID family.ged obje
-  gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
-  gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
-  gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
+  gedcom list --format json family.ged indi | jq '.items[] | select(.name | test("/Example/"))'
+  gedcom list --format json family.ged indi | jq '.items[] | select(.living | not)'
+  gedcom list --living-reason --format json family.ged indi | jq '.items[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
 		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 3 {
+			switch len(args) {
+			case 1:
+				return argCountError(cmd, fmt.Errorf("list needs a type after the file: one of %s", strings.Join(listTypes, ", ")))
+			case 3:
 				return nil // the tag path of values; any other type refuses it below
 			}
 			return exactArgs(2)(cmd, args)
@@ -395,7 +417,7 @@ date.`,
 			}
 			rows := listRows(doc, decisions, kind, opts)
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), rows)
+				return writeJSON(cmd.OutOrStdout(), listReport{Items: rows})
 			}
 			return writeRowsText(cmd.OutOrStdout(), rows)
 		},
@@ -420,7 +442,7 @@ func listRows(doc *gedcom.Document, decisions map[*gedcom.Individual]gedcom.Livi
 			if !opts.livingReason {
 				return r
 			}
-			return indiReasonRow{indiRow: r, LivingReason: string(d.Reason), LivingEvent: d.Tag, LivingDate: d.Date, LivingEventOf: d.XRef}
+			return indiReasonRow{indiRow: r, LivingReason: string(d.Reason), LivingEvent: optString(d.Tag), LivingDate: optString(d.Date), LivingEventOf: optString(d.XRef)}
 		}, opts)
 	case "fam":
 		return recordRows(doc, (*gedcom.Record).GetFamily, newFamRow, opts)
@@ -490,7 +512,7 @@ func rowsOf[T any](entities []T, limit int, toRow func(T) row) []row {
 
 // nameRows lists each NAME line of each individual in doc, in file order, and
 // returns at most limit of them; a limit of 0 means all of them. With
-// repeated, only the names with a same_as are listed. The value and citations
+// repeated, only the names with a see are listed. The value and citations
 // are gedcom-go's; the parts are read from the lines under the NAME, because
 // the library fills a missing GIVN, SURN or NSFX from the value.
 func nameRows(doc *gedcom.Document, repeated bool, limit int) []row {
@@ -505,11 +527,13 @@ func nameRows(doc *gedcom.Document, repeated bool, limit int) []row {
 			if name == nil {
 				continue
 			}
-			r := nameRow{XRef: ind.XRef, Position: i + 1, Value: name.Full, Citations: len(name.SourceCitations),
-				SameAs: slices.IndexFunc(ind.Names[:i], func(earlier *gedcom.PersonalName) bool {
-					return earlier != nil && gedcom.SamePersonalName(earlier.Full, name.Full)
-				}) + 1}
-			if repeated && r.SameAs == 0 {
+			r := nameRow{XRef: ind.XRef, Position: i + 1, Value: optString(name.Full), CitationCount: len(name.SourceCitations)}
+			if k := slices.IndexFunc(ind.Names[:i], func(earlier *gedcom.PersonalName) bool {
+				return earlier != nil && gedcom.SamePersonalName(earlier.Full, name.Full)
+			}); k >= 0 {
+				r.See = &nameRef{Position: k + 1}
+			}
+			if repeated && r.See == nil {
 				continue
 			}
 			// A redacted record has no lines, so its name has no parts.
@@ -525,10 +549,10 @@ func nameRows(doc *gedcom.Document, repeated bool, limit int) []row {
 
 // namePart is the value of the first line tagged tag directly under name, a
 // NAME line of record, or "" when it has none.
-func namePart(record *gedcom.Record, name *gedcom.Tag, tag string) string {
+func namePart(record *gedcom.Record, name *gedcom.Tag, tag string) optString {
 	for _, line := range record.Subtree(name) {
 		if line != nil && line.Level == name.Level+1 && line.Tag == tag {
-			return line.Value
+			return optString(line.Value)
 		}
 	}
 	return ""
@@ -549,7 +573,7 @@ func placeRows(doc *gedcom.Document, limit int) []row {
 			counts[tag.Value]++
 			if _, ok := coordinates[tag.Value]; !ok {
 				if latitude, longitude := placeCoordinates(record.Tags[i:]); latitude != "" && longitude != "" {
-					coordinates[tag.Value] = placRow{Latitude: latitude, Longitude: longitude}
+					coordinates[tag.Value] = placRow{Latitude: optString(latitude), Longitude: optString(longitude)}
 				}
 			}
 		}
@@ -648,7 +672,7 @@ func countedRows(counts map[string]int, limit int, toRow func(key string, count 
 func indiRowOf(i *gedcom.Individual, living bool) indiRow {
 	return indiRow{
 		XRef:   i.XRef,
-		Name:   i.FullName(),
+		Name:   optString(i.FullName()),
 		Birth:  eventDate(i.BirthEvent()),
 		Death:  eventDate(i.DeathEvent()),
 		Living: living,
@@ -657,49 +681,49 @@ func indiRowOf(i *gedcom.Individual, living bool) indiRow {
 
 func newFamRow(f *gedcom.Family) row {
 	return famRow{
-		XRef:     f.XRef,
-		Husband:  f.Husband,
-		Wife:     f.Wife,
-		Marriage: eventDate(f.MarriageEvent()),
-		Children: len(f.Children),
+		XRef:       f.XRef,
+		Husband:    optString(f.Husband),
+		Wife:       optString(f.Wife),
+		Marriage:   eventDate(f.MarriageEvent()),
+		ChildCount: len(f.Children),
 	}
 }
 
 func newSourRow(s *gedcom.Source) row {
-	return sourRow{XRef: s.XRef, Title: s.Title, Author: s.Author}
+	return sourRow{XRef: s.XRef, Title: optString(s.Title), Author: optString(s.Author)}
 }
 
 func newRepoRow(r *gedcom.Repository) row {
-	return repoRow{XRef: r.XRef, Name: r.Name}
+	return repoRow{XRef: r.XRef, Name: optString(r.Name)}
 }
 
 func newSubmRow(s *gedcom.Submitter) row {
-	return submRow{XRef: s.XRef, Name: s.Name}
+	return submRow{XRef: s.XRef, Name: optString(s.Name)}
 }
 
 func newNoteRow(n *gedcom.Note) row {
-	return noteRow{XRef: n.XRef, Text: n.Text}
+	return noteRow{XRef: n.XRef, Text: optString(n.Text)}
 }
 
 func newSharedNoteRow(n *gedcom.SharedNote) row {
-	return noteRow{XRef: n.XRef, Text: n.Text}
+	return noteRow{XRef: n.XRef, Text: optString(n.Text)}
 }
 
 func newObjeRow(o *gedcom.MediaObject) row {
 	r := objeRow{XRef: o.XRef}
 	if len(o.Files) > 0 && o.Files[0] != nil {
-		r.Title, r.File, r.Format = o.Files[0].Title, o.Files[0].FileRef, o.Files[0].Form
+		r.Title, r.File, r.Format = optString(o.Files[0].Title), optString(o.Files[0].FileRef), optString(o.Files[0].Form)
 	}
 	return r
 }
 
-// eventDate is the event's date as written in the file, or "" when the record
-// has no such event.
-func eventDate(e *gedcom.Event) string {
+// eventDate is the event's date as written in the file, or "" (null in JSON)
+// when the record has no such event.
+func eventDate(e *gedcom.Event) optString {
 	if e == nil {
 		return ""
 	}
-	return e.Date
+	return optString(e.Date)
 }
 
 // oneLine replaces each control character in a value with a space. It keeps a

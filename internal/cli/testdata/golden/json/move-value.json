@@ -1,35 +1,38 @@
 {
   "input": "testdata/move-value.ged",
-  "table": "TMP/008/moves.tsv",
   "output": "TMP/001/out.ged",
   "written": true,
-  "moved": 4,
+  "stamped": false,
+  "stamped_from": null,
+  "table": "TMP/008/moves.tsv",
+  "values_moved": 4,
   "maps_removed": 1,
   "records_changed": 3,
-  "rows": [
+  "moves": [
     {
-      "line": 2,
+      "row": 2,
       "path": "INDI.BIRT.ADDR",
       "value": "Example General Hospital",
-      "action": "prepend PLAC",
+      "move": "prepend PLAC",
+      "prefix": null,
       "matched": 1,
-      "moved": 1,
+      "values_moved": 1,
       "maps_removed": 1,
       "records_changed": 1
     },
     {
-      "line": 3,
+      "row": 3,
       "path": "*.PLAC",
       "value": "at home",
-      "action": "to NOTE",
+      "move": "to NOTE",
       "prefix": "Place given as: ",
       "matched": 3,
-      "moved": 3,
+      "values_moved": 3,
       "maps_removed": 0,
       "records_changed": 3
     }
   ],
-  "unmatched": [],
+  "unmatched_rows": [],
   "refused": [],
   "counts": {
     "error": 0,

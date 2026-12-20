@@ -47,11 +47,11 @@ func TestStdinFile(t *testing.T) {
 		"media set":          {"", []string{"media", "set", "-", "--batch", empty, "-o", out}},
 		"media title":        {"", []string{"media", "title", "-", "--batch", empty, "-o", out}},
 		"places apply":       {placesGED, []string{"places", "apply", "-", placesTable, "-o", out}},
-		"merge-people":       {"", []string{"merge-people", "-", "@I1@", "@I2@", "-o", out}},
-		"merge-families":     {living, []string{"merge-families", "-", "@F1@", "@F2@", "-o", out}},
-		"merge-sources":      {sources, []string{"merge-sources", "-", "@S1@", "@S2@", "-o", out}},
-		"merge-repositories": {sources, []string{"merge-repositories", "-", "@R1@", "@R2@", "-o", out}},
-		"merge-media":        {livingWithMedia(t, "1 OBJE @O2@\n"), []string{"merge-media", "-", "@O1@", "@O2@", "-o", out}},
+		"merge people":       {"", []string{"merge", "people", "-", "@I1@", "@I2@", "-o", out}},
+		"merge families":     {living, []string{"merge", "families", "-", "@F1@", "@F2@", "-o", out}},
+		"merge sources":      {sources, []string{"merge", "sources", "-", "@S1@", "@S2@", "-o", out}},
+		"merge repositories": {sources, []string{"merge", "repositories", "-", "@R1@", "@R2@", "-o", out}},
+		"merge media":        {livingWithMedia(t, "1 OBJE @O2@\n"), []string{"merge", "media", "-", "@O1@", "@O2@", "-o", out}},
 		"repeated-events":    {repeatedGED, []string{"repeated-events", "-"}},
 		"repeated-names":     {repeatedNamesGED, []string{"repeated-names", "-"}},
 		"fold-event":         {foldEventGED, []string{"fold-event", "-", "@I1@", "BIRT", "--keep", "2", "--drop", "1", "--note-prefix", "Also ", "-o", out}},
@@ -63,9 +63,9 @@ func TestStdinFile(t *testing.T) {
 		"put":                {"", []string{"put", "-", writeTemp(t, "records.ged", getRecord(t, sample, "@I1@")), "-o", out}},
 		"put-header":         {"", []string{"put-header", "-", head, "-o", out}},
 		"delete":             {"", []string{"delete", "--force", "-", "@U1@", "-o", out}},
-		"name":               {"", []string{"name", "-", "@I1@", "1", "--type", "birth", "-o", out}},
+		"edit-name":          {"", []string{"edit-name", "-", "@I1@", "1", "--type", "birth", "-o", out}},
 		"retag":              {retagGED, []string{"retag", "-", "INDI.BIRT.SOUR._APID", "EXID", "-o", out}},
-		"remove":             {removeGED, []string{"remove", "-", "OBJE.FILE", "@O2@", "-o", out}},
+		"strip":              {removeGED, []string{"strip", "-", "OBJE.FILE", "@O2@", "-o", out}},
 		"hoist":              {hoistGED, []string{"hoist", "-", "INDI.BIRT.DATE", "-o", out}},
 		"move-value":         {moveValueGED, []string{"move-value", "-", writeTemp(t, "moves.tsv", "path\tvalue\taction\tprefix\nINDI.BIRT.ADDR\tExample General Hospital\tprepend PLAC\t\n"), "-o", out}},
 		"add-event":          {addEventGED, []string{"add-event", "-", writeTemp(t, "events.tsv", addEventTable+"@F12@\tMARR\t3 MAY 1901\t@S4@\tLedger, row 17\n"), "-o", out}},
@@ -233,7 +233,7 @@ func TestStdinOnce(t *testing.T) {
 		{[]string{"extract", "-", "@I1@", "-", "-o", out}, `"-" may be given only once: it is given for both <file> and <xref>`},
 		{[]string{"put", "-", "-", "-o", out}, `"-" may be given only once: it is given for both <file> and <records.ged>`},
 		{[]string{"put-header", "-", "-", "-o", out}, `"-" may be given only once: it is given for both <file> and <header.ged>`},
-		{[]string{"remove", "-", "INDI.NOTE", "-", "-o", out}, `"-" may be given only once: it is given for both <file> and <xref>`},
+		{[]string{"strip", "-", "INDI.NOTE", "-", "-o", out}, `"-" may be given only once: it is given for both <file> and <xref>`},
 		{[]string{"diff", "-", "-"}, `"-" may be given only once: it is given for both <old> and <new>`},
 		{[]string{"duplicates", "-", "-"}, `"-" may be given only once: it is given for both <file-a> and <file-b>`},
 		{[]string{"combine", "--strategy", "zip", "-", "-", "-o", out}, `"-" may be given only once: it is given twice for <file>`},
@@ -322,5 +322,37 @@ func TestStdinPipe(t *testing.T) {
 	}
 	if got, want := fileText(t, out), fileText(t, sample); got != want {
 		t.Errorf("out.ged differs from %s:\n%s", sample, got)
+	}
+}
+
+// TestXRefListsReadStdin checks that every list of xrefs a command's Use
+// gives (<xref>..., <drop>...) shows "-" and reads stdin by stdinArgs, and
+// that delete, given "-", deletes the records stdin names.
+func TestXRefListsReadStdin(t *testing.T) {
+	for _, cmd := range allCommands(newRootCmd()) {
+		for _, field := range strings.Fields(cmd.Use)[1:] {
+			field = strings.Trim(field, "()[]")
+			if !strings.HasSuffix(field, "...") || !(strings.HasPrefix(field, "<xref") || strings.HasPrefix(field, "<drop")) {
+				continue
+			}
+			name, _, _ := strings.Cut(field, "|")
+			if !strings.HasSuffix(field, "|->...") || !slices.Contains(stdinArgs[commandName(cmd)], name+">") {
+				t.Errorf("%q: %s does not read \"-\"", cmd.CommandPath(), field)
+			}
+		}
+	}
+
+	dir := t.TempDir()
+	want, got := filepath.Join(dir, "want.ged"), filepath.Join(dir, "got.ged")
+	code, wantReport, stderr := run(t, "delete", "--force", sample, "@U1@", "-o", want)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	code, gotReport, stderr := runStdin(t, "U1\n", "delete", "--force", sample, "-", "-o", got)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if fileText(t, got) != fileText(t, want) || replacePath(gotReport, got, "OUT") != replacePath(wantReport, want, "OUT") {
+		t.Errorf("delete with -:\n%s\nwant:\n%s", gotReport, wantReport)
 	}
 }

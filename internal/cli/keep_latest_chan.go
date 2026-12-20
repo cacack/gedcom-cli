@@ -14,11 +14,10 @@ import (
 
 // keepLatestChanReport is what keep-latest-chan did.
 type keepLatestChanReport struct {
-	Input  string `json:"input"`
-	Output string `json:"output"`
+	writeReport
 	// Records is the xrefs the command line named; empty when
 	// every record was searched.
-	Records []string `json:"records"`
+	Records []string `json:"xrefs"`
 	// Changed is each record whose repeated CHAN lines were reduced to one,
 	// in file order.
 	Changed []chanChange `json:"changed"`
@@ -26,29 +25,29 @@ type keepLatestChanReport struct {
 	Skipped []chanSkip `json:"skipped"`
 }
 
-// chanChange is one record's CHAN kept and those removed.
+// chanChange is one record's CHAN kept, the latest, and those removed.
 type chanChange struct {
 	XRef    string     `json:"xref"`
-	Kept    chanLine   `json:"kept"`
+	Kept    chanLine   `json:"latest"`
 	Removed []chanLine `json:"removed"`
 }
 
-// chanLine is one CHAN: its input line, its DATE and TIME as written, and,
-// for one removed, the NOTE and SNOTE values under it, which may say what the
+// chanLine is one CHAN: its input line, its DATE and TIME as written, and
+// the NOTE and SNOTE values under it, which for one removed may say what the
 // kept one does not.
 type chanLine struct {
-	Line  int      `json:"line"`
-	Date  string   `json:"date"`
-	Time  string   `json:"time,omitempty"`
-	Notes []string `json:"notes,omitempty"`
+	Line  int       `json:"line"`
+	Date  string    `json:"date"`
+	Time  optString `json:"time"`
+	Notes []string  `json:"notes"`
 }
 
-// chanSkip is a record whose CHAN lines were left as read: one at Line
+// chanSkip is a record whose CHAN lines were left as read: one at Lines
 // cannot be read, or Lines tie for the latest.
 type chanSkip struct {
 	XRef   string `json:"xref"`
 	Reason string `json:"reason"`
-	Lines  []int  `json:"lines"`
+	Lines  []int  `json:"chan_lines"`
 }
 
 // The reasons a record is skipped.
@@ -112,6 +111,11 @@ The report starts with a summary line, then lists, tab-separated:
   skipped  xref, lines, reason
                           a record left as read
 
+In JSON, "changed" gives each record's latest CHAN and those removed, each
+with line, date, time (null when it has none) and notes; "skipped" gives
+each record's xref, reason and chan_lines, the input lines of the CHANs it
+names.
+
 With --redact-living, the dates and notes of a presumed-living person, and
 of a family with one as a spouse, read Living; the file written is not
 redacted.
@@ -153,6 +157,7 @@ and the report to stderr.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)
@@ -199,9 +204,7 @@ func keepLatestChan(doc *gedcom.Document, xrefs []string, opts livingOptions) (*
 		if skip == nil {
 			var latest *chanStamp
 			if latest, skip = latestChan(stamps); latest != nil {
-				kept := latest.line
-				kept.Notes = nil // only a removed CHAN's notes are reported
-				change := chanChange{XRef: record.XRef, Kept: kept, Removed: []chanLine{}}
+				change := chanChange{XRef: record.XRef, Kept: latest.line, Removed: []chanLine{}}
 				for _, s := range stamps {
 					if s == latest {
 						continue
@@ -232,12 +235,12 @@ func keepLatestChan(doc *gedcom.Document, xrefs []string, opts livingOptions) (*
 func readChanStamps(record *gedcom.Record, chans []*gedcom.Tag) ([]*chanStamp, *chanSkip) {
 	stamps := make([]*chanStamp, 0, len(chans))
 	for _, c := range chans {
-		s := &chanStamp{tag: c, line: chanLine{Line: c.LineNumber}}
+		s := &chanStamp{tag: c, line: chanLine{Line: c.LineNumber, Notes: []string{}}}
 		date := childTag(record, c, "DATE")
 		if date != nil {
 			s.line.Date = record.FullValue(date)
 			if clock := childTag(record, date, "TIME"); clock != nil {
-				s.line.Time = record.FullValue(clock)
+				s.line.Time = optString(record.FullValue(clock))
 				s.hasTime = true
 			}
 		}
@@ -249,7 +252,7 @@ func readChanStamps(record *gedcom.Record, chans []*gedcom.Tag) ([]*chanStamp, *
 		var ok bool
 		s.date, ok = exactDate(s.line.Date)
 		if ok && s.hasTime {
-			s.clock, ok = timeOfDay(s.line.Time)
+			s.clock, ok = timeOfDay(string(s.line.Time))
 		}
 		if !ok {
 			return nil, &chanSkip{Reason: chanUnreadable, Lines: []int{c.LineNumber}}
@@ -350,7 +353,7 @@ func writeKeepLatestChanText(w io.Writer, r *keepLatestChanReport) error {
 	}
 	b.WriteString("\n")
 	stamp := func(l chanLine) string {
-		return strings.TrimSpace(oneLine(l.Date + " " + l.Time))
+		return strings.TrimSpace(oneLine(l.Date + " " + string(l.Time)))
 	}
 	for _, c := range r.Changed {
 		fmt.Fprintf(&b, "  kept\t%s\tline %d\t%s\n", c.XRef, c.Kept.Line, stamp(c.Kept))

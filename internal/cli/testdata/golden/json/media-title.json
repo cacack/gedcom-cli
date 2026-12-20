@@ -1,8 +1,16 @@
-[
-  {
-    "object": "@O1@",
-    "file": "photos/scan0001.jpg",
-    "title": "Example portrait",
-    "action": "replaced"
-  }
-]
+{
+  "input": "TMP/005/family.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "objects": [
+    {
+      "object": "@O1@",
+      "media_file": "photos/scan0001.jpg",
+      "title": "Example portrait",
+      "action": "replaced"
+    }
+  ],
+  "refused": []
+}

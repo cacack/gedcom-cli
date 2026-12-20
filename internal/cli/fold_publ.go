@@ -19,12 +19,10 @@ const (
 
 // foldPublReport is what fold-publ did, or why it wrote nothing.
 type foldPublReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
+	writeReport
 	// Records is the xrefs the command line named; empty when
 	// every source record was searched.
-	Records []string `json:"records"`
+	Records []string `json:"xrefs"`
 	// Folded are the PUBL lines changed, in file order; when Written is
 	// false, those that would have been, less any with a line refused.
 	Folded []foldPublChange `json:"folded"`
@@ -35,27 +33,27 @@ type foldPublReport struct {
 	Findings []finding         `json:"findings"`
 }
 
-// foldPublChange is one source's PUBL, before and after its DATE and PLAC
-// are folded into it.
+// foldPublChange is one source's PUBL value, old and new: before and after
+// its DATE and PLAC are folded into it.
 type foldPublChange struct {
 	XRef string `json:"xref"`
 	// Line is the PUBL's input line.
-	Line   int    `json:"line,omitempty"`
-	Before string `json:"before"`
-	After  string `json:"after"`
+	Line optInt    `json:"line"`
+	Old  optString `json:"before"`
+	New  string    `json:"after"`
 }
 
 // foldPublRefusal is a DATE or PLAC under a PUBL that cannot be folded.
 type foldPublRefusal struct {
 	XRef string `json:"xref"`
 	// Line is the DATE or PLAC's input line, and Tag its tag.
-	Line int    `json:"line,omitempty"`
+	Line optInt `json:"line"`
 	Tag  string `json:"tag"`
 	// Reason is "repeated" (the PUBL has a second line with Tag) or
 	// "substructures" (the line has lines under it, the first named by
-	// Target).
-	Reason string `json:"reason"`
-	Target string `json:"target,omitempty"`
+	// Target, "" for repeated).
+	Reason string    `json:"reason"`
+	Target optString `json:"target"`
 }
 
 // foldPublEdit is one PUBL to change, with the DATE and PLAC that go.
@@ -112,7 +110,7 @@ fold is written byte-identical.
 
 The report starts with a summary line, then lists, tab-separated:
 
-  folded    xref, before, after
+  folded    xref, old, new
                           a PUBL changed, its value as read and as written
   refused   xref, line, tag, reason
                           a DATE or PLAC that stopped the write
@@ -232,7 +230,7 @@ func foldPubl(in string, xrefs []string, opts livingOptions, write func(*gedcom.
 				e.record.Tags = slices.Delete(e.record.Tags, i, i+len(e.record.Subtree(line)))
 			}
 		}
-		e.record.SetFullValue(e.publ, e.change.After, version)
+		e.record.SetFullValue(e.publ, e.change.New, version)
 	}
 
 	decoder.SyncEntities(doc)
@@ -262,7 +260,7 @@ func planFoldPubl(record *gedcom.Record, publ *gedcom.Tag) (*foldPublEdit, []fol
 			continue
 		}
 		refuse := func(reason, target string) {
-			refused = append(refused, foldPublRefusal{XRef: record.XRef, Line: tag.LineNumber, Tag: tag.Tag, Reason: reason, Target: target})
+			refused = append(refused, foldPublRefusal{XRef: record.XRef, Line: optInt(tag.LineNumber), Tag: tag.Tag, Reason: reason, Target: optString(target)})
 		}
 		slot := &edit.date
 		if tag.Tag == "PLAC" {
@@ -282,10 +280,10 @@ func planFoldPubl(record *gedcom.Record, publ *gedcom.Tag) (*foldPublEdit, []fol
 	}
 	value := record.FullValue(publ)
 	edit.change = foldPublChange{
-		XRef:   record.XRef,
-		Line:   publ.LineNumber,
-		Before: value,
-		After:  publText(record.FullValue(edit.place), value, record.FullValue(edit.date)),
+		XRef: record.XRef,
+		Line: optInt(publ.LineNumber),
+		Old:  optString(value),
+		New:  publText(record.FullValue(edit.place), value, record.FullValue(edit.date)),
 	}
 	return edit, refused
 }
@@ -333,10 +331,10 @@ func writeFoldPublText(w io.Writer, r *foldPublReport) error {
 	}
 	b.WriteString("\n")
 	for _, f := range r.Folded {
-		fmt.Fprintf(&b, "  folded\t%s\t%s\t%s\n", f.XRef, oneLine(f.Before), oneLine(f.After))
+		fmt.Fprintf(&b, "  folded\t%s\t%s\t%s\n", f.XRef, oneLine(string(f.Old)), oneLine(f.New))
 	}
 	for _, f := range r.Refused {
-		fmt.Fprintf(&b, "  refused\t%s\tline %d\t%s\t%s\n", f.XRef, f.Line, f.Tag, foldPublRefusalText[f.Reason](f.Tag, f.Target))
+		fmt.Fprintf(&b, "  refused\t%s\tline %d\t%s\t%s\n", f.XRef, f.Line, f.Tag, foldPublRefusalText[f.Reason](f.Tag, string(f.Target)))
 	}
 	if _, err := io.WriteString(w, b.String()); err != nil {
 		return err

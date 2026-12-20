@@ -1,86 +1,89 @@
 {
   "input": "testdata/rewrite-dates.ged",
   "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "rewritten": 13,
   "records_changed": 3,
   "dates": [
     {
       "xref": "@I1@",
       "line": 8,
-      "old": "07 Jun 1882",
-      "new": "7 JUN 1882"
+      "before": "07 Jun 1882",
+      "after": "7 JUN 1882"
     },
     {
       "xref": "@I1@",
       "line": 10,
-      "old": "abt 1923",
-      "new": "ABT 1923"
+      "before": "abt 1923",
+      "after": "ABT 1923"
     },
     {
       "xref": "@I1@",
       "line": 12,
-      "old": "from 1900 to 1910",
-      "new": "FROM 1900 TO 1910"
+      "before": "from 1900 to 1910",
+      "after": "FROM 1900 TO 1910"
     },
     {
       "xref": "@I2@",
       "line": 22,
-      "old": "bet 01 jan 0096 and 0100",
-      "new": "BET 1 JAN 96 AND 100"
+      "before": "bet 01 jan 0096 and 0100",
+      "after": "BET 1 JAN 96 AND 100"
     },
     {
       "xref": "@I2@",
       "line": 24,
-      "old": "JULIAN 5  mar  1700",
-      "new": "JULIAN 5  MAR  1700"
+      "before": "JULIAN 5  mar  1700",
+      "after": "JULIAN 5  MAR  1700"
     },
     {
       "xref": "@I2@",
       "line": 26,
-      "old": "Cal 1905",
-      "new": "CAL 1905"
+      "before": "Cal 1905",
+      "after": "CAL 1905"
     },
     {
       "xref": "@I2@",
       "line": 29,
-      "old": "Est 1906",
-      "new": "EST 1906"
+      "before": "Est 1906",
+      "after": "EST 1906"
     },
     {
       "xref": "@I2@",
       "line": 31,
-      "old": "bef 03 Feb 1910",
-      "new": "BEF 3 FEB 1910"
+      "before": "bef 03 Feb 1910",
+      "after": "BEF 3 FEB 1910"
     },
     {
       "xref": "@I2@",
       "line": 33,
-      "old": "Aft 1911",
-      "new": "AFT 1911"
+      "before": "Aft 1911",
+      "after": "AFT 1911"
     },
     {
       "xref": "@I2@",
       "line": 35,
-      "old": "to 1920",
-      "new": "TO 1920"
+      "before": "to 1920",
+      "after": "TO 1920"
     },
     {
       "xref": "@I2@",
       "line": 42,
-      "old": "int 01 jan 1930 (new year's day)",
-      "new": "INT 1 JAN 1930 (new year's day)"
+      "before": "int 01 jan 1930 (new year's day)",
+      "after": "INT 1 JAN 1930 (new year's day)"
     },
     {
       "xref": "@I2@",
       "line": 46,
-      "old": "09 dec 2020",
-      "new": "9 DEC 2020"
+      "before": "09 dec 2020",
+      "after": "9 DEC 2020"
     },
     {
       "xref": "@F1@",
       "line": 51,
-      "old": "01 Sep 1920",
-      "new": "1 SEP 1920"
+      "before": "01 Sep 1920",
+      "after": "1 SEP 1920"
     }
   ],
   "skipped": [
@@ -88,19 +91,19 @@
       "xref": "@I2@",
       "line": 18,
       "value": "7 June 1882",
-      "reason": "not a date"
+      "reason": "not-a-date"
     },
     {
       "xref": "@I2@",
       "line": 20,
       "value": "about 1923",
-      "reason": "not a date"
+      "reason": "not-a-date"
     },
     {
       "xref": "@I2@",
       "line": 40,
       "value": "(after the harvest)",
-      "reason": "date phrase"
+      "reason": "phrase"
     }
   ]
 }

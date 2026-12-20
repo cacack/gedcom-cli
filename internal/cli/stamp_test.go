@@ -15,7 +15,7 @@ func stampLines(data string) string {
 }
 
 // stampBody is the records of the stamp fixtures: a submitter and two people
-// merge-people can fold together.
+// merge people can fold together.
 const stampBody = `0 @U1@ SUBM
 1 NAME Test Submitter
 0 @I1@ INDI
@@ -128,9 +128,9 @@ func TestStampKeepsSourceData(t *testing.T) {
 	}
 }
 
-// withFlag is args, a command and its arguments, with flag after the command.
+// withFlag is args, a command and its arguments, with flag after them.
 func withFlag(args []string, flag string) []string {
-	return slices.Insert(slices.Clone(args), 1, flag)
+	return append(slices.Clone(args), flag)
 }
 
 // headerText is the header of the GEDCOM text: its lines up to the first
@@ -144,7 +144,7 @@ func headerText(text string) string {
 func findingKeys(findings []finding) []string {
 	keys := make([]string, len(findings))
 	for i, f := range findings {
-		keys[i] = f.Severity + " " + f.Code + " " + f.XRef
+		keys[i] = f.Severity + " " + f.Code + " " + string(f.XRef)
 	}
 	return keys
 }
@@ -198,7 +198,7 @@ func TestStampNewDatasets(t *testing.T) {
 	}
 }
 
-// TestStampEditingCommands holds that put and merge-people write the header
+// TestStampEditingCommands holds that put and merge people write the header
 // as read, and with --stamp differ from that output only in the header's SOUR
 // structure, saying so in the report.
 func TestStampEditingCommands(t *testing.T) {
@@ -209,7 +209,7 @@ func TestStampEditingCommands(t *testing.T) {
 		text string // the report's line that says the header was stamped
 	}{
 		{"put", func(in, out string) []string { return []string{"put", in, empty, "-o", out} }, "0 unchanged, header stamped (SOUR was ExampleSoft)\n"},
-		{"merge-people", func(in, out string) []string { return []string{"merge-people", in, "@I1@", "@I2@", "-o", out} }, "\nstamped\tHEAD\tExampleSoft\n"},
+		{"merge people", func(in, out string) []string { return []string{"merge", "people", in, "@I1@", "@I2@", "-o", out} }, "\nstamped\tHEAD\tExampleSoft\n"},
 	}
 	for _, fx := range stampFixtures {
 		input := fx.header + stampBody
@@ -253,22 +253,30 @@ func TestStampEditingCommands(t *testing.T) {
 	}
 }
 
-// TestStampMergeSeveral holds that with several pairs every pair's report
-// says the file they share was stamped.
+// TestStampMergeSeveral holds that with several pairs the report says once
+// that the file they share was stamped, and the text gives each pair the line.
 func TestStampMergeSeveral(t *testing.T) {
 	in := writeTemp(t, "in.ged", stampFixtures[0].header+strings.Replace(stampBody, "0 TRLR\n", "0 @I3@ INDI\n1 NAME Ada /Example/\n0 TRLR\n", 1))
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "merge-people", "--stamp", "--format", "json", in, "@I1@", "@I2@", "@I3@", "-o", out)
+	code, stdout, stderr := run(t, "merge", "people", "--stamp", "--format", "json", in, "@I1@", "@I2@", "@I3@", "-o", out)
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	var reports []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &reports); err != nil || len(reports) != 2 {
-		t.Fatalf("%v, %d reports:\n%s", err, len(reports), stdout)
+	var report mergeRunReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil || len(report.Merges) != 2 {
+		t.Fatalf("%v, %d reports:\n%s", err, len(report.Merges), stdout)
 	}
-	for _, r := range reports {
-		if !r.Stamped {
-			t.Errorf("pair %s %s: stamped = false", r.Keep, r.Drop)
+	if !report.Stamped || report.StampedFrom == nil || *report.StampedFrom != "ExampleSoft" {
+		t.Errorf("stamped = %v, stamped_from = %v; want true and ExampleSoft", report.Stamped, report.StampedFrom)
+	}
+
+	code, stdout, stderr = run(t, "merge", "people", "--stamp", in, "@I1@", "@I2@", "@I3@", "-o", out)
+	if code != ExitOK {
+		t.Fatalf("text: exit = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"@I1@\t@I2@\tstamped\tHEAD\tExampleSoft\n", "@I1@\t@I3@\tstamped\tHEAD\tExampleSoft\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("text report lacks %q:\n%s", want, stdout)
 		}
 	}
 }
@@ -283,13 +291,13 @@ func TestStampHelp(t *testing.T) {
 		{"combine", []string{"--keep-header", "header is then stamped", "A stamped header names this tool"}},
 		{"extract", []string{"--keep-header", "The header is the input's, stamped", "A stamped header names this tool"}},
 		{"put", []string{"--stamp", "The header is written as read", "A stamped header names this tool"}},
-		{"merge-people", []string{"--stamp", "The header is written as read", "A stamped header names this tool"}},
-		{"merge-families", []string{"--stamp", "The header is written as read"}},
-		{"merge-sources", []string{"--stamp", "The header is written as read"}},
-		{"merge-repositories", []string{"--stamp", "The header is written as read"}},
-		{"merge-media", []string{"--stamp", "The header is written as read"}},
+		{"merge people", []string{"--stamp", "The header is written as read", "A stamped header names this tool"}},
+		{"merge families", []string{"--stamp", "The header is written as read"}},
+		{"merge sources", []string{"--stamp", "The header is written as read"}},
+		{"merge repositories", []string{"--stamp", "The header is written as read"}},
+		{"merge media", []string{"--stamp", "The header is written as read"}},
 	} {
-		_, stdout, _ := run(t, tt.cmd, "--help")
+		_, stdout, _ := run(t, append(strings.Fields(tt.cmd), "--help")...)
 		for _, want := range tt.says {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("%s --help lacks %q", tt.cmd, want)

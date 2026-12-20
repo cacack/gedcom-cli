@@ -1,244 +1,347 @@
-[
-  {
-    "type": "HEAD",
-    "line": 1,
-    "children": [
-      {
-        "tag": "GEDC",
-        "line": 2,
-        "children": [
-          {
-            "tag": "VERS",
-            "value": "7.0",
-            "line": 3
-          }
-        ]
-      },
-      {
-        "tag": "SOUR",
-        "value": "gedcom-cli-test",
-        "line": 4,
-        "children": [
-          {
-            "tag": "NAME",
-            "value": "Example Program",
-            "line": 5
-          }
-        ]
-      },
-      {
-        "tag": "SUBM",
-        "pointer": "@U1@",
-        "line": 6
-      }
-    ]
-  },
-  {
-    "type": "SUBM",
-    "xref": "@U1@",
-    "line": 7,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Test Submitter",
-        "line": 8
-      }
-    ]
-  },
-  {
-    "type": "INDI",
-    "xref": "@I1@",
-    "line": 9,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Wren /Example/",
-        "line": 10,
-        "children": [
-          {
-            "tag": "GIVN",
-            "value": "Wren",
-            "line": 11
-          },
-          {
-            "tag": "SURN",
-            "value": "Example",
-            "line": 12
-          }
-        ]
-      },
-      {
-        "tag": "SEX",
-        "value": "F",
-        "line": 13
-      },
-      {
-        "tag": "BIRT",
-        "line": 14,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "4 APR 1910",
-            "line": 15
-          },
-          {
-            "tag": "PLAC",
-            "value": "Exampleton",
-            "line": 16
-          },
-          {
-            "tag": "SOUR",
-            "pointer": "@S1@",
-            "line": 17,
-            "children": [
-              {
-                "tag": "PAGE",
-                "value": "p. 12",
-                "line": 18
-              }
-            ]
-          }
-        ]
-      },
-      {
-        "tag": "FAMS",
-        "pointer": "@F1@",
-        "line": 19
-      },
-      {
-        "tag": "NOTE",
-        "pointer": "@N1@",
-        "line": 20
-      },
-      {
-        "tag": "SNOTE",
-        "pointer": "@N2@",
-        "line": 21
-      },
-      {
-        "tag": "_FLAG",
-        "value": "invented",
-        "line": 22
-      }
-    ]
-  },
-  {
-    "type": "INDI",
-    "xref": "@I2@",
-    "line": 23,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Ash /Example/",
-        "line": 24
-      },
-      {
-        "tag": "FAMS",
-        "pointer": "@F1@",
-        "line": 25
-      }
-    ]
-  },
-  {
-    "type": "FAM",
-    "xref": "@F1@",
-    "line": 26,
-    "children": [
-      {
-        "tag": "HUSB",
-        "pointer": "@I2@",
-        "line": 27
-      },
-      {
-        "tag": "WIFE",
-        "pointer": "@I1@",
-        "line": 28
-      },
-      {
-        "tag": "MARR",
-        "line": 29,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "1 MAY 1930",
-            "line": 30
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "type": "SOUR",
-    "xref": "@S1@",
-    "line": 31,
-    "children": [
-      {
-        "tag": "TITL",
-        "value": "Example Parish Register",
-        "line": 32
-      },
-      {
-        "tag": "REPO",
-        "pointer": "@R1@",
-        "line": 33
-      }
-    ]
-  },
-  {
-    "type": "REPO",
-    "xref": "@R1@",
-    "line": 34,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Example Archive",
-        "line": 35
-      }
-    ]
-  },
-  {
-    "type": "OBJE",
-    "xref": "@O1@",
-    "line": 36,
-    "children": [
-      {
-        "tag": "FILE",
-        "value": "photos/wren.jpg",
-        "line": 37,
-        "children": [
-          {
-            "tag": "FORM",
-            "value": "image/jpeg",
-            "line": 38
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "type": "NOTE",
-    "xref": "@N1@",
-    "value": "A note record",
-    "line": 39,
-    "children": [
-      {
-        "tag": "CONT",
-        "value": "on two lines",
-        "line": 40
-      }
-    ]
-  },
-  {
-    "type": "SNOTE",
-    "xref": "@N2@",
-    "value": "A shared note",
-    "line": 41,
-    "children": [
-      {
-        "tag": "CONT",
-        "value": "with a second line",
-        "line": 42
-      }
-    ]
-  }
-]
+{
+  "records": [
+    {
+      "type": "HEAD",
+      "xref": null,
+      "value": null,
+      "line": 1,
+      "substructures": [
+        {
+          "tag": "GEDC",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 2,
+          "substructures": [
+            {
+              "tag": "VERS",
+              "xref": null,
+              "value": "7.0",
+              "pointer": null,
+              "line": 3,
+              "substructures": []
+            }
+          ]
+        },
+        {
+          "tag": "SOUR",
+          "xref": null,
+          "value": "gedcom-cli-test",
+          "pointer": null,
+          "line": 4,
+          "substructures": [
+            {
+              "tag": "NAME",
+              "xref": null,
+              "value": "Example Program",
+              "pointer": null,
+              "line": 5,
+              "substructures": []
+            }
+          ]
+        },
+        {
+          "tag": "SUBM",
+          "xref": null,
+          "value": null,
+          "pointer": "@U1@",
+          "line": 6,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "SUBM",
+      "xref": "@U1@",
+      "value": null,
+      "line": 7,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Test Submitter",
+          "pointer": null,
+          "line": 8,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "INDI",
+      "xref": "@I1@",
+      "value": null,
+      "line": 9,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Wren /Example/",
+          "pointer": null,
+          "line": 10,
+          "substructures": [
+            {
+              "tag": "GIVN",
+              "xref": null,
+              "value": "Wren",
+              "pointer": null,
+              "line": 11,
+              "substructures": []
+            },
+            {
+              "tag": "SURN",
+              "xref": null,
+              "value": "Example",
+              "pointer": null,
+              "line": 12,
+              "substructures": []
+            }
+          ]
+        },
+        {
+          "tag": "SEX",
+          "xref": null,
+          "value": "F",
+          "pointer": null,
+          "line": 13,
+          "substructures": []
+        },
+        {
+          "tag": "BIRT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 14,
+          "substructures": [
+            {
+              "tag": "DATE",
+              "xref": null,
+              "value": "4 APR 1910",
+              "pointer": null,
+              "line": 15,
+              "substructures": []
+            },
+            {
+              "tag": "PLAC",
+              "xref": null,
+              "value": "Exampleton",
+              "pointer": null,
+              "line": 16,
+              "substructures": []
+            },
+            {
+              "tag": "SOUR",
+              "xref": null,
+              "value": null,
+              "pointer": "@S1@",
+              "line": 17,
+              "substructures": [
+                {
+                  "tag": "PAGE",
+                  "xref": null,
+                  "value": "p. 12",
+                  "pointer": null,
+                  "line": 18,
+                  "substructures": []
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "tag": "FAMS",
+          "xref": null,
+          "value": null,
+          "pointer": "@F1@",
+          "line": 19,
+          "substructures": []
+        },
+        {
+          "tag": "NOTE",
+          "xref": null,
+          "value": null,
+          "pointer": "@N1@",
+          "line": 20,
+          "substructures": []
+        },
+        {
+          "tag": "SNOTE",
+          "xref": null,
+          "value": null,
+          "pointer": "@N2@",
+          "line": 21,
+          "substructures": []
+        },
+        {
+          "tag": "_FLAG",
+          "xref": null,
+          "value": "invented",
+          "pointer": null,
+          "line": 22,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "INDI",
+      "xref": "@I2@",
+      "value": null,
+      "line": 23,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Ash /Example/",
+          "pointer": null,
+          "line": 24,
+          "substructures": []
+        },
+        {
+          "tag": "FAMS",
+          "xref": null,
+          "value": null,
+          "pointer": "@F1@",
+          "line": 25,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "FAM",
+      "xref": "@F1@",
+      "value": null,
+      "line": 26,
+      "substructures": [
+        {
+          "tag": "HUSB",
+          "xref": null,
+          "value": null,
+          "pointer": "@I2@",
+          "line": 27,
+          "substructures": []
+        },
+        {
+          "tag": "WIFE",
+          "xref": null,
+          "value": null,
+          "pointer": "@I1@",
+          "line": 28,
+          "substructures": []
+        },
+        {
+          "tag": "MARR",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 29,
+          "substructures": [
+            {
+              "tag": "DATE",
+              "xref": null,
+              "value": "1 MAY 1930",
+              "pointer": null,
+              "line": 30,
+              "substructures": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "SOUR",
+      "xref": "@S1@",
+      "value": null,
+      "line": 31,
+      "substructures": [
+        {
+          "tag": "TITL",
+          "xref": null,
+          "value": "Example Parish Register",
+          "pointer": null,
+          "line": 32,
+          "substructures": []
+        },
+        {
+          "tag": "REPO",
+          "xref": null,
+          "value": null,
+          "pointer": "@R1@",
+          "line": 33,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "REPO",
+      "xref": "@R1@",
+      "value": null,
+      "line": 34,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Example Archive",
+          "pointer": null,
+          "line": 35,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "OBJE",
+      "xref": "@O1@",
+      "value": null,
+      "line": 36,
+      "substructures": [
+        {
+          "tag": "FILE",
+          "xref": null,
+          "value": "photos/wren.jpg",
+          "pointer": null,
+          "line": 37,
+          "substructures": [
+            {
+              "tag": "FORM",
+              "xref": null,
+              "value": "image/jpeg",
+              "pointer": null,
+              "line": 38,
+              "substructures": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "NOTE",
+      "xref": "@N1@",
+      "value": "A note record",
+      "line": 39,
+      "substructures": [
+        {
+          "tag": "CONT",
+          "xref": null,
+          "value": "on two lines",
+          "pointer": null,
+          "line": 40,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "SNOTE",
+      "xref": "@N2@",
+      "value": "A shared note",
+      "line": 41,
+      "substructures": [
+        {
+          "tag": "CONT",
+          "xref": null,
+          "value": "with a second line",
+          "pointer": null,
+          "line": 42,
+          "substructures": []
+        }
+      ]
+    }
+  ]
+}

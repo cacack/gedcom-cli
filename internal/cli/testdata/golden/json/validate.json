@@ -14,6 +14,7 @@
       "message": "invalid level number",
       "line": 13,
       "xref": "@I1@",
+      "related_xref": null,
       "context": "this line is not GEDCOM"
     },
     {
@@ -22,7 +23,9 @@
       "code": "DEATH_BEFORE_BIRTH",
       "message": "death date (1 JAN 1940) is before birth date (4 APR 1950)",
       "line": 16,
-      "xref": "@I1@"
+      "xref": "@I1@",
+      "related_xref": null,
+      "context": null
     },
     {
       "source": "validate",
@@ -31,7 +34,8 @@
       "message": "FAMS reference to non-existent family @F9@",
       "line": 18,
       "xref": "@I1@",
-      "related_xref": "@F9@"
+      "related_xref": "@F9@",
+      "context": null
     },
     {
       "source": "validate",
@@ -39,15 +43,19 @@
       "code": "MISSING_NAME",
       "message": "Individual record has no NAME",
       "line": 19,
-      "xref": "@I2@"
+      "xref": "@I2@",
+      "related_xref": null,
+      "context": null
     },
     {
       "source": "validate",
       "severity": "info",
       "code": "POTENTIAL_DUPLICATE",
       "message": "Potential duplicate: Gwen Mock may be the same as Gwen Mock (96% confidence)",
+      "line": null,
       "xref": "@I3@",
-      "related_xref": "@I4@"
+      "related_xref": "@I4@",
+      "context": null
     }
   ]
 }

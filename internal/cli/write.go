@@ -173,13 +173,40 @@ func stampRequested(cmd *cobra.Command) (bool, error) {
 	return cmd.Flags().GetBool("stamp")
 }
 
+// writeReport is what the report of every write command starts with: the
+// file read, the file written and whether it was, and whether its header was
+// stamped. A command's report embeds it, so these keys lead its JSON.
+type writeReport struct {
+	Input   string `json:"input"`
+	Output  string `json:"output"`
+	Written bool   `json:"written"`
+	Stamped bool   `json:"stamped"`
+	// StampedFrom is the value of the SOUR the stamp replaced: null when the
+	// header was not stamped, or had no SOUR.
+	StampedFrom *string `json:"stamped_from"`
+}
+
+// newWriteReport is the report of a write from in to out, not yet written.
+func newWriteReport(in, out string) writeReport {
+	return writeReport{Input: inputName(in), Output: outputName(out)}
+}
+
+// stamp records that the header was stamped, replacing a SOUR of value from
+// ("" for none).
+func (r *writeReport) stamp(from string) {
+	r.Stamped = true
+	if from != "" {
+		r.StampedFrom = &from
+	}
+}
+
 // stampedText is the end of a summary line that says the header was stamped,
 // and what its SOUR was.
-func stampedText(stamped bool, from string) string {
-	if stamped && from != "" {
-		return ", header stamped (SOUR was " + from + ")"
-	}
-	if stamped {
+func (r writeReport) stampedText() string {
+	switch {
+	case r.Stamped && r.StampedFrom != nil:
+		return ", header stamped (SOUR was " + *r.StampedFrom + ")"
+	case r.Stamped:
 		return ", header stamped"
 	}
 	return ""
@@ -345,10 +372,19 @@ type batchRow struct {
 	fields []string
 }
 
+// tableLine is a line of a table file, a <table.tsv> or a --batch file,
+// without its CR, and whether it is a row: a line that is blank or holds
+// only whitespace, and one starting with #, are skipped (README
+// "Conventions").
+func tableLine(text string) (string, bool) {
+	line := strings.TrimSuffix(text, "\r")
+	return line, strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "#")
+}
+
 // readBatch reads the rows of a --batch file: tab-separated lines of
 // minFields to maxFields fields, the first minFields of them not empty; want
-// names them for the error. Blank lines and lines starting with # are skipped.
-// Every malformed line is reported, by line.
+// names them for the error. Lines tableLine skips are skipped. Every
+// malformed line is reported, by line.
 func readBatch(name string, minFields, maxFields int, want string) ([]batchRow, error) {
 	f, err := os.Open(filepath.Clean(name))
 	if err != nil {
@@ -360,8 +396,8 @@ func readBatch(name string, minFields, maxFields int, want string) ([]batchRow, 
 	var errs []string
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimRight(scanner.Text(), "\r")
-		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		fields := strings.Split(line, "\t")

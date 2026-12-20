@@ -64,8 +64,8 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 	},
 	"extract": extractEveryone,
 	// Moving a name to where it is changes nothing.
-	"name": func(_ *testing.T, in, out string) []string {
-		return []string{"name", in, "@I1@", "1", "--move-to", "1", "-o", out}
+	"edit-name": func(_ *testing.T, in, out string) []string {
+		return []string{"edit-name", in, "@I1@", "1", "--move-to", "1", "-o", out}
 	},
 	// A place table with no rows requests no change.
 	"places apply": func(t *testing.T, in, out string) []string {
@@ -108,8 +108,8 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 		return []string{"keep-latest-chan", in, "-o", out}
 	},
 	// A path no line is at requests no change.
-	"remove": func(_ *testing.T, in, out string) []string {
-		return []string{"remove", in, "INDI._NONE", "-o", out}
+	"strip": func(_ *testing.T, in, out string) []string {
+		return []string{"strip", in, "INDI._NONE", "-o", out}
 	},
 	// A path no line is at requests no change.
 	"hoist": func(_ *testing.T, in, out string) []string {
@@ -147,11 +147,11 @@ var writeCommands = map[string]func(t *testing.T, in, out string) []string{
 var changingWriteCommands = map[string]string{
 	"delete":             "TestDeleteRemovesOnlyTheRecord",
 	"fold-event":         "TestFoldEventChangesOnlyTheFoldedEvents",
-	"merge-people":       "TestMergeKeepsUninvolvedRecords",
-	"merge-families":     "TestMergeKeepsUninvolvedRecords",
-	"merge-sources":      "TestMergeSourcesKeepsUninvolvedRecords",
-	"merge-repositories": "TestMergeSourcesKeepsUninvolvedRecords",
-	"merge-media":        "TestMergeSourcesKeepsUninvolvedRecords",
+	"merge people":       "TestMergeKeepsUninvolvedRecords",
+	"merge families":     "TestMergeKeepsUninvolvedRecords",
+	"merge sources":      "TestMergeSourcesKeepsUninvolvedRecords",
+	"merge repositories": "TestMergeSourcesKeepsUninvolvedRecords",
+	"merge media":        "TestMergeSourcesKeepsUninvolvedRecords",
 }
 
 // TestWriteCommandsListed checks that the commands with an --output flag are

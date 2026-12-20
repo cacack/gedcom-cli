@@ -16,38 +16,43 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// minPedigreeGenerations and maxPedigreeGenerations bound --generations: a
-// chart's first box cannot also be its last column, and the last column
-// holds 2^(N-1) boxes.
-const minPedigreeGenerations, maxPedigreeGenerations = 2, 10
+// minPedigreeGenerations and maxPedigreeGenerations bound --generations,
+// the generations beyond the person: a chart's first box cannot also be its
+// last column, and the last of its N+1 columns holds 2^N boxes.
+const minPedigreeGenerations, maxPedigreeGenerations = 1, 9
 
 // pedigreeChart is one numbered chart of chart pedigree: its boxes in
 // Ahnentafel order, and the box of an earlier chart it continues.
 type pedigreeChart struct {
-	Chart int            `json:"chart"`
-	From  *pedigreeRef   `json:"from"`
-	Boxes []*pedigreeBox `json:"boxes"`
+	Chart     int            `json:"chart"`
+	Continues *pedigreeRef   `json:"continues"`
+	Boxes     []*pedigreeBox `json:"boxes"`
+}
+
+// pedigreeReport is chart pedigree's JSON.
+type pedigreeReport struct {
+	Charts []*pedigreeChart `json:"charts"`
 }
 
 // pedigreeRef names a box: its chart and its number on that chart.
 type pedigreeRef struct {
 	Chart int `json:"chart"`
-	No    int `json:"no"`
+	No    int `json:"number"`
 }
 
 // pedigreeBox is one box of a chart, numbered as in an Ahnentafel: the person
 // is 1, the father of n is 2n and the mother 2n+1. A repeated ancestor's box
 // has only its xref, name and See.
 type pedigreeBox struct {
-	No            int          `json:"no"`
+	No            int          `json:"number"`
 	XRef          string       `json:"xref"`
-	Name          string       `json:"name"`
-	Birth         string       `json:"birth"`
-	BirthPlace    string       `json:"birth_place"`
-	Death         string       `json:"death"`
-	DeathPlace    string       `json:"death_place"`
-	Marriage      string       `json:"marriage"`
-	MarriagePlace string       `json:"marriage_place"`
+	Name          optString    `json:"name"`
+	Birth         optString    `json:"birth"`
+	BirthPlace    optString    `json:"birth_place"`
+	Death         optString    `json:"death"`
+	DeathPlace    optString    `json:"death_place"`
+	Marriage      optString    `json:"marriage"`
+	MarriagePlace optString    `json:"marriage_place"`
 	Living        bool         `json:"living"`
 	ContinuedOn   *int         `json:"continued_on"`
 	See           *pedigreeRef `json:"see"`
@@ -61,8 +66,8 @@ func newChartPedigreeCmd() *cobra.Command {
 		Short: "Draw a box pedigree chart of a person's ancestors as SVG",
 		Long: fmt.Sprintf(`Draw a box pedigree chart of a person's ancestors as SVG, on stdout or to -o:
 the person at the left, their parents to the right, grandparents beyond, one
-column per generation for --generations N (default 4; %d to %d). The xref
-may be given without its @ delimiters. The CLI lays the chart out itself; no
+column per generation. --generations N draws %s (default 3;
+%d to %d). The xref may be given without its @ delimiters. The CLI lays the chart out itself; no
 Graphviz is needed. To make a PDF, convert the SVG with rsvg-convert, or open
 it in a browser and print it:
 
@@ -76,13 +81,13 @@ couple is on the father's box, or the mother's when the father's is not
 drawn in full. The fill is by SEX: blue for M, pink for F, gray otherwise.
 
 An ancestor in the last column with birth parents in the file is marked
-"continued on chart N". --all writes those charts too: chart 1 for the person
-given, then one chart for each such ancestor, which starts from them and
-reads "from chart N, no. M". Charts are numbered in the order they are
-reached: chart 1's continuations top to bottom, then theirs. With --all, -o
-is required and names an existing directory, which gets pedigree-1.svg,
-pedigree-2.svg and so on, or else a file prefix: -o smith writes smith-1.svg,
-smith-2.svg. An -o ending in / always names a directory.
+"continued on chart N". --continuations writes those charts too: chart 1 for
+the person given, then one chart for each such ancestor, which starts from
+them and reads "from chart N, no. M". Charts are numbered in the order they
+are reached: chart 1's continuations top to bottom, then theirs. With
+--continuations, -o is required and names an existing directory, which gets
+pedigree-1.svg, pedigree-2.svg and so on, or else a file prefix: -o smith
+writes smith-1.svg, smith-2.svg. An -o ending in / always names a directory.
 Each file written is listed on stdout.
 
 An ancestor reached more than once (pedigree collapse, such as a cousin
@@ -96,21 +101,23 @@ to it has %s. A parent reached only through
 not drawn. When a person has more than one birth family, the first in FAMC
 order is drawn.
 
---format json writes the charts' data instead of SVG: an array of charts,
-each with chart, from (null or chart and no) and boxes; each box has no,
-xref, name, birth, birth_place, death, death_place, marriage,
-marriage_place, living, continued_on (null or a chart) and see (null or
-chart and no). Without --all only chart 1 is written, to stdout or -o.
+--format json writes the charts' data instead of SVG: "charts", a list of
+charts, each with chart, continues (null, or the chart and number of the box
+it continues) and boxes; each box has number, xref, name, birth, birth_place,
+death, death_place, marriage, marriage_place (as written, null when absent),
+living, continued_on (null or a chart) and see (null, or the chart and number
+of the full box). An unknown ancestor has no box. Without --continuations only
+chart 1 is written, to stdout or -o.
 
 With --redact-living a presumed-living person's box reads Living, with no
 dates or places.
 
-%s`, minPedigreeGenerations, maxPedigreeGenerations, birthPedigree, nonBirthLink, linkRule),
+%s`, generationsBeyond, minPedigreeGenerations, maxPedigreeGenerations, birthPedigree, nonBirthLink, linkRule),
 		Example: `  gedcom chart pedigree family.ged @I1@ -o chart.svg
   gedcom chart pedigree family.ged I1 | rsvg-convert -f pdf -o chart.pdf
-  gedcom chart pedigree --generations 5 --all family.ged I1 -o charts/
+  gedcom chart pedigree --generations 4 --continuations family.ged I1 -o charts/
   gedcom --redact-living chart pedigree family.ged I1 -o chart.svg
-  gedcom chart pedigree --format json --all family.ged I1 | jq '.[].from'`,
+  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.charts[].continues'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -124,7 +131,7 @@ dates or places.
 			if generations < minPedigreeGenerations || generations > maxPedigreeGenerations {
 				return usageError{fmt.Errorf("invalid --generations %d: want %d to %d", generations, minPedigreeGenerations, maxPedigreeGenerations)}
 			}
-			all, err := cmd.Flags().GetBool("all")
+			continuations, err := cmd.Flags().GetBool("continuations")
 			if err != nil {
 				return err
 			}
@@ -132,9 +139,9 @@ dates or places.
 			if err != nil {
 				return err
 			}
-			files := all && format != formatJSON
+			files := continuations && format != formatJSON
 			if files && (out == "" || out == stdio) {
-				return usageError{errors.New("--all writes one file per chart: -o must name a directory or a file prefix")}
+				return usageError{errors.New("--continuations writes one file per chart: -o must name a directory or a file prefix")}
 			}
 			doc, living, err := openDocument(cmd, args[0])
 			if err != nil {
@@ -148,15 +155,16 @@ dates or places.
 			if !ok {
 				return fmt.Errorf("%s is not an individual", found[0].XRef)
 			}
-			charts := pedigreeCharts(doc, person, generations, living)
-			if !all {
+			columns := generations + 1 // the person's own column, then theirs
+			charts := pedigreeCharts(doc, person, columns, living)
+			if !continuations {
 				charts = charts[:1]
 			}
 			switch {
 			case format == formatJSON:
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, charts) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, pedigreeReport{Charts: charts}) })
 			case !files:
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], generations) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], columns) })
 			}
 			paths, err := pedigreePaths(out, len(charts))
 			if err != nil {
@@ -169,7 +177,7 @@ dates or places.
 			}
 			for n, path := range paths {
 				chart := charts[n]
-				if err := writeFileAtomic(path, func(w io.Writer) error { return writePedigreeSVG(w, chart, generations) }); err != nil {
+				if err := writeFileAtomic(path, func(w io.Writer) error { return writePedigreeSVG(w, chart, columns) }); err != nil {
 					return err
 				}
 				fmt.Fprintln(cmd.OutOrStdout(), path)
@@ -177,16 +185,16 @@ dates or places.
 			return nil
 		},
 	}
-	cmd.Flags().Int("generations", 4, "the number of generations, the person's included, on each chart")
-	cmd.Flags().Bool("all", false, "write the continuation charts too; -o names a directory or a file prefix")
+	cmd.Flags().Int("generations", 3, fmt.Sprintf("draw %s on each chart (%d to %d)", generationsBeyond, minPedigreeGenerations, maxPedigreeGenerations))
+	cmd.Flags().Bool("continuations", false, "write the continuation charts too; -o names a directory or a file prefix")
 	addChartOutputFlag(cmd)
 	return cmd
 }
 
-// pedigreeCharts is person's ancestry as numbered charts of generations
-// columns each, by the rules chart pedigree's help states. The first is
+// pedigreeCharts is person's ancestry as numbered charts of columns
+// columns each, the person's included, by the rules chart pedigree's help states. The first is
 // person's own; the rest are its continuations, in the order reached.
-func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations int, living map[*gedcom.Individual]bool) []*pedigreeChart {
+func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, columns int, living map[*gedcom.Individual]bool) []*pedigreeChart {
 	type pending struct {
 		chart *pedigreeChart
 		root  *pedigreeBox
@@ -196,7 +204,7 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations
 	seen := map[*gedcom.Individual]pedigreeRef{person: {Chart: 1, No: 1}}
 	queue := []pending{{&pedigreeChart{Chart: 1}, first, person}}
 	var charts []*pedigreeChart
-	last := 1 << (generations - 1) // the first number in the last column
+	last := 1 << (columns - 1) // the first number in the last column
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -218,14 +226,14 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations
 				}
 				people[no] = parent
 				if ref, ok := seen[parent]; ok {
-					c.Boxes = append(c.Boxes, &pedigreeBox{No: no, XRef: parent.XRef, Name: parent.FullName(), Living: living[parent], See: &ref, sex: parent.Sex})
+					c.Boxes = append(c.Boxes, &pedigreeBox{No: no, XRef: parent.XRef, Name: optString(parent.FullName()), Living: living[parent], See: &ref, sex: parent.Sex})
 					continue
 				}
 				seen[parent] = pedigreeRef{Chart: c.Chart, No: no}
 				parentBox := pedigreeBoxOf(no, parent, living)
 				if !married {
 					marriage := fam.MarriageEvent()
-					parentBox.Marriage, parentBox.MarriagePlace = eventDate(marriage), marriage.PlaceName()
+					parentBox.Marriage, parentBox.MarriagePlace = eventDate(marriage), optString(marriage.PlaceName())
 					married = true
 				}
 				c.Boxes = append(c.Boxes, parentBox)
@@ -245,7 +253,7 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations
 			root := *box
 			from := &pedigreeRef{Chart: c.Chart, No: box.No}
 			root.No, root.ContinuedOn, root.from = 1, nil, from
-			queue = append(queue, pending{&pedigreeChart{Chart: next, From: from}, &root, people[box.No]})
+			queue = append(queue, pending{&pedigreeChart{Chart: next, Continues: from}, &root, people[box.No]})
 		}
 	}
 	return charts
@@ -256,11 +264,11 @@ func pedigreeBoxOf(no int, i *gedcom.Individual, living map[*gedcom.Individual]b
 	return &pedigreeBox{
 		No:         no,
 		XRef:       i.XRef,
-		Name:       i.FullName(),
+		Name:       optString(i.FullName()),
 		Birth:      eventDate(i.BirthEvent()),
-		BirthPlace: i.BirthPlace(),
+		BirthPlace: optString(i.BirthPlace()),
 		Death:      eventDate(i.DeathEvent()),
-		DeathPlace: i.DeathPlace(),
+		DeathPlace: optString(i.DeathPlace()),
 		Living:     living[i],
 		sex:        i.Sex,
 	}
@@ -278,7 +286,7 @@ func birthParents(doc *gedcom.Document, i *gedcom.Individual) (father, mother *g
 	return nil, nil, nil
 }
 
-// pedigreePaths are the files --all writes n charts to: pedigree-N.svg in
+// pedigreePaths are the files --continuations writes n charts to: pedigree-N.svg in
 // out when it is a directory, else out, less any .svg, then -N.svg. An out
 // ending in a path separator names a directory, which must exist.
 func pedigreePaths(out string, n int) ([]string, error) {
@@ -314,22 +322,22 @@ const (
 // pedigreeLines are a box's lines of text: name, then birth, death and
 // marriage as the file holds them, then a note naming another box or chart.
 func (b *pedigreeBox) lines() (name string, facts []string, note string) {
-	name = b.Name
+	name = string(b.Name)
 	if name == "" {
 		name = b.XRef
 	}
 	if b.See != nil {
 		return name, nil, fmt.Sprintf("see chart %d, no. %d", b.See.Chart, b.See.No)
 	}
-	for _, f := range [][3]string{{"b.", b.Birth, b.BirthPlace}, {"d.", b.Death, b.DeathPlace}, {"m.", b.Marriage, b.MarriagePlace}} {
+	for _, f := range [][3]optString{{"b.", b.Birth, b.BirthPlace}, {"d.", b.Death, b.DeathPlace}, {"m.", b.Marriage, b.MarriagePlace}} {
 		var parts []string
 		for _, s := range f[1:] {
 			if s != "" {
-				parts = append(parts, s)
+				parts = append(parts, string(s))
 			}
 		}
 		if len(parts) > 0 {
-			facts = append(facts, f[0]+" "+strings.Join(parts, ", "))
+			facts = append(facts, string(f[0])+" "+strings.Join(parts, ", "))
 		}
 	}
 	switch {
@@ -341,11 +349,11 @@ func (b *pedigreeBox) lines() (name string, facts []string, note string) {
 	return name, facts, note
 }
 
-// writePedigreeSVG draws c, a chart of generations columns, as an SVG
+// writePedigreeSVG draws c, a chart of columns columns, as an SVG
 // document. Box n is in column k when 2^k <= n < 2^(k+1), each column's boxes
 // spread evenly over the height of the last's.
-func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
-	widths := make([]float64, generations)
+func writePedigreeSVG(w io.Writer, c *pedigreeChart, columns int) error {
+	widths := make([]float64, columns)
 	for k := range widths {
 		widths[k] = pedMinWidth
 	}
@@ -360,13 +368,13 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
 		k := column(b.No)
 		widths[k] = max(widths[k], width+2*pedPad)
 	}
-	xs := make([]float64, generations)
+	xs := make([]float64, columns)
 	x := pedMargin
 	for k, width := range widths {
 		xs[k] = x
 		x += width + pedColGap
 	}
-	height := float64(int(1)<<(generations-1)) * pedSlot
+	height := float64(int(1)<<(columns-1)) * pedSlot
 	totalW, totalH := x-pedColGap+pedMargin, pedMargin+pedTitle+height+pedMargin
 	top := func(no int) float64 {
 		k := column(no)
@@ -379,8 +387,8 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
 <svg xmlns="http://www.w3.org/2000/svg" width="%[1]g" height="%[2]g" viewBox="0 0 %[1]g %[2]g" font-family="Helvetica, Arial, sans-serif" font-size="10">
 `, totalW, totalH)
 	title := "Pedigree chart " + strconv.Itoa(c.Chart)
-	if c.From != nil {
-		title += fmt.Sprintf(" · from chart %d, no. %d", c.From.Chart, c.From.No)
+	if c.Continues != nil {
+		title += fmt.Sprintf(" · from chart %d, no. %d", c.Continues.Chart, c.Continues.No)
 	}
 	fmt.Fprintf(&s, "<title>%s</title>\n", svgText(title))
 	fmt.Fprintf(&s, "<rect width=\"100%%\" height=\"100%%\" fill=\"#ffffff\"/>\n")
@@ -392,7 +400,7 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
 	}
 	for _, b := range c.Boxes {
 		k := column(b.No)
-		if k+1 >= generations {
+		if k+1 >= columns {
 			continue
 		}
 		fromX, fromY := xs[k]+widths[k], top(b.No)+pedBoxHeight/2

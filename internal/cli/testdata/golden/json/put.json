@@ -1,14 +1,21 @@
 {
   "input": "testdata/records.ged",
-  "records": "TMP/006/records.ged",
   "output": "TMP/001/out.ged",
   "written": true,
   "stamped": false,
+  "stamped_from": null,
+  "fragment": "TMP/006/records.ged",
   "replaced": [
-    "@I1@"
+    {
+      "xref": "@I1@",
+      "type": "INDI"
+    }
   ],
   "added": [
-    "@I9@"
+    {
+      "xref": "@I9@",
+      "type": "INDI"
+    }
   ],
   "unchanged": [],
   "counts": {

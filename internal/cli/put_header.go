@@ -17,11 +17,9 @@ import (
 // putHeaderReport is what put-header did: whether it replaced the header, and
 // what the decoder could not read cleanly in the header given.
 type putHeaderReport struct {
-	Input    string         `json:"input"`
-	Header   string         `json:"header"`
-	Output   string         `json:"output"`
-	Written  bool           `json:"written"`
-	Replaced bool           `json:"replaced"`
+	writeReport
+	Header   string         `json:"fragment"`
+	Replaced bool           `json:"header_replaced"`
 	Counts   severityCounts `json:"counts"`
 	Findings []finding      `json:"findings"`
 }
@@ -30,10 +28,10 @@ func newPutHeaderCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "put-header <file> <header.ged> -o <out>",
 		Short: "Replace the header of a file from a file of GEDCOM header lines",
-		Long: `Write file to a new file with its header (HEAD) replaced by the lines of
-header.ged, as 'gedcom get <file> HEAD' prints them: a "0 HEAD" line first,
-then its substructures, with no records and no TRLR. "-" reads them from
-stdin. Lines can be removed, changed and added in one run.
+		Long: `Replace the header (HEAD) of file with the lines of header.ged, and write the
+result to --output. The input file is never changed. header.ged holds the
+lines as 'gedcom get <file> HEAD' prints them: a "0 HEAD" line first, then
+its substructures, with no records and no TRLR. "-" reads them from stdin. Lines can be removed, changed and added in one run.
 
 Every line outside the header is written exactly as it was read. A header
 whose lines are unchanged is left as it was, so putting back an unedited copy
@@ -58,8 +56,8 @@ A failure before the report exists (an unreadable file, header.ged not
 starting with "0 HEAD" or holding records or TRLR, a changed GEDC.VERS or
 CHAR) prints no report, only the error on stderr.
 
-With --redact-living the file is written unredacted, and the header is never
-redacted, as in 'gedcom get'.
+--format json gives fragment (the file read), header_replaced (false when the
+lines are unchanged), counts and findings.
 
 -o is required and may not name file or header.ged. An existing output file is
 replaced only once the whole result is written. With -o - the GEDCOM goes to
@@ -71,7 +69,7 @@ stdout and the report to stderr.`,
   gedcom diff --include-header family.ged family-edited.ged
 
   gedcom get family.ged HEAD | grep -v '^1 DEST ' | gedcom put-header family.ged - -o fixed.ged
-  gedcom put-header --format json family.ged head.ged -o family-edited.ged | jq .replaced`,
+  gedcom put-header --format json family.ged head.ged -o family-edited.ged | jq .header_replaced`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -118,11 +116,10 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 
 	findings := decodeFindings(diags)
 	report := &putHeaderReport{
-		Input:    inputName(in),
-		Header:   header,
-		Output:   outputName(out),
-		Counts:   countSeverities(findings),
-		Findings: findings,
+		writeReport: newWriteReport(in, out),
+		Header:      header,
+		Counts:      countSeverities(findings),
+		Findings:    findings,
 	}
 	if n := report.Counts.Error; n > 0 {
 		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(header), outputName(out)))

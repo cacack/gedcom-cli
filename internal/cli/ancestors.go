@@ -24,20 +24,20 @@ func (r relativeRow) fields() []string {
 
 // evidence is what ancestors --evidence adds to a row, by the rules of
 // evidenceRule. A nil *evidence adds no fields and, embedded in a row, no JSON
-// keys.
+// keys. The counts are nil on a row that repeats an earlier one.
 type evidence struct {
-	Citations      int    `json:"citations"`
-	RatedCitations int    `json:"rated_citations"`
-	FAMC           string `json:"famc"`
-	PEDI           string `json:"pedi"`
-	STAT           string `json:"stat"`
+	CitationCount      *int      `json:"citation_count"`
+	RatedCitationCount *int      `json:"rated_citation_count"`
+	Family             optString `json:"family"`
+	Pedigree           optString `json:"pedigree"`
+	LinkStatus         optString `json:"link_status"`
 }
 
 func (e *evidence) fields() []string {
 	if e == nil {
 		return nil
 	}
-	return []string{strconv.Itoa(e.Citations), strconv.Itoa(e.RatedCitations), e.FAMC, e.PEDI, e.STAT}
+	return []string{optionalInt(e.CitationCount), optionalInt(e.RatedCitationCount), string(e.Family), string(e.Pedigree), string(e.LinkStatus)}
 }
 
 // ratingTags are the extension subtags a citation must all carry for
@@ -48,26 +48,28 @@ var ratingTags = []string{"_SOURCE_QUALITY", "_INFORMANT_TYPE", "_EVIDENCE_TYPE"
 const evidenceRule = `--evidence adds five fields at the end of each row, after --number
 ahnentafel's see N field (JSON keys in parentheses): the number of source
 citations on the person's record itself, its level-1 SOUR lines, not those
-under an event or name (citations); how many of those carry all of
+under an event or name (citation_count); how many of those carry all of
 _SOURCE_QUALITY, _INFORMANT_TYPE and _EVIDENCE_TYPE directly beneath the
-SOUR (rated_citations); and the person's own parent link: the first FAMC, in
-file order, that the walk follows, a birth link unless --all-links is given,
-with its PEDI and STAT as written (famc, pedi, stat), all empty when there
-is none. It only counts; it does not score. With --number ahnentafel, a
-"see N" row repeats none of it, as it repeats no dates: its counts are 0 and
-its link empty, so a sum over the rows counts each person once.`
+SOUR (rated_citation_count); and the person's own parent link: the xref of
+the family of the first FAMC, in file order, that the walk follows, a birth
+link unless --all-links is given, with its PEDI and STAT as written (family,
+pedigree, link_status), all empty (JSON null) when there is none. It only
+counts; it does not score. With --number ahnentafel, a "see N" row repeats
+none of it, as it repeats no dates: every field is empty (JSON null), so a
+sum over the rows counts each person once.`
 
 // evidenceOf is i's row of evidence, by the rules of evidenceRule. allLinks
 // is --all-links.
 func evidenceOf(doc *gedcom.Document, i *gedcom.Individual, allLinks bool) *evidence {
-	e := &evidence{Citations: len(i.SourceCitations)}
+	citations, rated := len(i.SourceCitations), 0
 	for _, c := range i.SourceCitations {
 		if hasRatingTags(c) {
-			e.RatedCitations++
+			rated++
 		}
 	}
+	e := &evidence{CitationCount: &citations, RatedCitationCount: &rated}
 	if link := followedFAMC(doc, i, allLinks); link != nil {
-		e.FAMC, e.PEDI, e.STAT = link.FamilyXRef, link.Pedigree, link.Status
+		e.Family, e.Pedigree, e.LinkStatus = optString(link.FamilyXRef), optString(link.Pedigree), optString(link.Status)
 	}
 	return e
 }
@@ -129,13 +131,13 @@ whatever its PEDI.`
 // ahnentafelRule is the paragraph of ancestors' help on --number ahnentafel.
 const ahnentafelRule = `--number ahnentafel numbers the rows as an Ahnentafel: the person given is
 listed as 1, the father of n is 2n and the mother 2n+1. The number is the
-first field (JSON key ahnentafel) and rows are in number order. A person's
+first field (JSON key number) and rows are in number order. A person's
 parents are the husband and wife of their first birth family in FAMC order.
 An unknown ancestor leaves a gap: neither their number nor their ancestors'
 numbers are listed. An ancestor reached by more than one path is listed in
 full at the lowest number; each higher number is a row with their xref and
 name, no dates, and a last field "see N" naming that lowest number (JSON
-same_as: N, null on other rows), and their ancestors are numbered under N
+see: {"number": N}, null on other rows), and their ancestors are numbered under N
 only. --all-links cannot be given with it.`
 
 // maxAhnentafelGenerations is the deepest generation whose numbers fit an
@@ -149,7 +151,7 @@ func newAncestorsCmd() *cobra.Command {
 		(*gedcom.Document).AncestorsWithGenerations)
 	cmd.Long += "\n\n" + ahnentafelRule + "\n\n" + evidenceRule
 	cmd.Example += "\n  gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@" +
-		"\n  gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'"
+		"\n  gedcom ancestors --evidence --format json family.ged @I1@ | jq '.ancestors[] | select(.rated_citation_count == 0)'"
 	cmd.Flags().String("number", "", "number the rows: ahnentafel lists the person as 1, the father of n as 2n and the mother 2n+1")
 	cmd.Flags().Bool("evidence", false, "add each person's citation count, rated citation count and followed FAMC with its PEDI and STAT")
 	list := cmd.RunE
@@ -185,17 +187,22 @@ func newAncestorsCmd() *cobra.Command {
 // with its Ahnentafel number, and for an ancestor already listed at a lower
 // number, that number.
 type ahnentafelRow struct {
-	Ahnentafel int `json:"ahnentafel"`
+	Ahnentafel int `json:"number"`
 	relativeRow
-	SameAs *int `json:"same_as"`
+	See *numberRef `json:"see"`
+}
+
+// numberRef names a row of a numbered report by its number.
+type numberRef struct {
+	Number int `json:"number"`
 }
 
 // fields puts --evidence's fields after the "see N" field, so that it stays
 // the last field of ancestors --number ahnentafel's own.
 func (r ahnentafelRow) fields() []string {
 	see := ""
-	if r.SameAs != nil {
-		see = "see " + strconv.Itoa(*r.SameAs)
+	if r.See != nil {
+		see = "see " + strconv.Itoa(r.See.Number)
 	}
 	fields := append([]string{strconv.Itoa(r.Ahnentafel), strconv.Itoa(r.Generation)}, r.indiRow.fields()...)
 	return append(append(fields, see), r.evidence.fields()...)
@@ -231,7 +238,7 @@ func ahnentafelRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, pe
 			p := numbered{2*n.no + k, n.generation + 1, parent}
 			r := ahnentafelRow{Ahnentafel: p.no, relativeRow: relativeRow{Generation: p.generation, indiRow: indiRowOf(parent, living[parent]), evidence: evidenceOf(parent)}}
 			if no, ok := first[parent]; ok {
-				r.Birth, r.Death, r.SameAs = "", "", &no
+				r.Birth, r.Death, r.See = "", "", &numberRef{Number: no}
 				if r.evidence != nil {
 					r.evidence = &evidence{}
 				}
@@ -256,12 +263,14 @@ func newWalkCmd(name, first, second, link, rules string, birth, all walkFunc) *c
 		Use:   name + " <file> <xref>",
 		Short: fmt.Sprintf("List a person's %s by generation: %s, %s and on", name, first, second),
 		Long: fmt.Sprintf(`List a person's %[1]s, one per line, by generation: 1 is %[2]s,
-2 is %[3]s, and so on. The person given is not listed. The xref may be
-given without its @ delimiters.
+2 is %[3]s, and so on. The person given is not listed. --generations N
+lists %[6]s (default 0, all). The xref may be given without its
+@ delimiters.
 
 Text output is tab-separated with no header. The fields, which are also the
 JSON keys, are generation, xref, name, birth, death and living: the fields of
-'gedcom list indi' with the generation first.
+'gedcom list indi' with the generation first. --format json lists the rows
+under "%[1]s".
 
 Rows are ordered by generation, then in gedcom-go's order within it:
 %[4]s
@@ -269,11 +278,11 @@ Rows are ordered by generation, then in gedcom-go's order within it:
 A person reached by more than one path (pedigree collapse, such as a cousin
 marriage) is listed once, at the generation of the shortest path.
 
-%[5]s`, name, first, second, rules, linkRule),
+%[5]s`, name, first, second, rules, linkRule, generationsBeyond),
 		Example: fmt.Sprintf(`  gedcom %[1]s family.ged @I1@
   gedcom %[1]s --generations 3 family.ged I1
   gedcom %[1]s --all-links family.ged @I1@
-  gedcom %[1]s --format json family.ged @I1@ | jq '.[] | select(.generation == 2)'`, name),
+  gedcom %[1]s --format json family.ged @I1@ | jq '.%[1]s[] | select(.generation == 2)'`, name),
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			w, err := readWalk(cmd, args)
@@ -287,10 +296,14 @@ marriage) is listed once, at the generation of the shortest path.
 			return w.write(cmd, relativeRows(w.doc, w.living, walk(w.doc, w.person.XRef, w.generations), w.evidenceOf))
 		},
 	}
-	cmd.Flags().Int("generations", 0, "list generations 1 to N only; 0 means all")
+	cmd.Flags().Int("generations", 0, "list "+generationsBeyond+"; 0 means all")
 	cmd.Flags().Bool("all-links", false, "follow adoptive, foster, step and other non-birth "+link+" links too")
 	return cmd
 }
+
+// generationsBeyond is what --generations N counts, in the words of every
+// command's help that has it: the person given is generation 0.
+const generationsBeyond = "N generations beyond the person"
 
 // walkInput is what ancestors and descendants read from their flags and
 // arguments: the output format, --generations, --all-links, ancestors'
@@ -344,10 +357,11 @@ func readWalk(cmd *cobra.Command, args []string) (walkInput, error) {
 	return walkInput{format, generations, allLinks, evidence, doc, living, person}, nil
 }
 
-// write writes rows to stdout in w's format.
+// write writes rows to stdout in w's format. JSON lists them under the
+// command's name, "ancestors" or "descendants".
 func (w walkInput) write(cmd *cobra.Command, rows []row) error {
 	if w.format == formatJSON {
-		return writeJSON(cmd.OutOrStdout(), rows)
+		return writeJSON(cmd.OutOrStdout(), map[string][]row{cmd.Name(): rows})
 	}
 	return writeRowsText(cmd.OutOrStdout(), rows)
 }

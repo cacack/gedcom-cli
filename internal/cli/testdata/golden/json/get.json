@@ -1,84 +1,127 @@
-[
-  {
-    "type": "INDI",
-    "xref": "@I1@",
-    "line": 10,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Cora /Sample/",
-        "line": 11
-      },
-      {
-        "tag": "SEX",
-        "value": "F",
-        "line": 12
-      },
-      {
-        "tag": "BIRT",
-        "line": 13,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "3 MAR 1901",
-            "line": 14
-          },
-          {
-            "tag": "PLAC",
-            "value": "Springfield, Example County",
-            "line": 15
-          }
-        ]
-      },
-      {
-        "tag": "DEAT",
-        "line": 16,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "14 NOV 1978",
-            "line": 17
-          }
-        ]
-      },
-      {
-        "tag": "FAMS",
-        "pointer": "@F1@",
-        "line": 18
-      }
-    ]
-  },
-  {
-    "type": "FAM",
-    "xref": "@F1@",
-    "line": 33,
-    "children": [
-      {
-        "tag": "HUSB",
-        "pointer": "@I2@",
-        "line": 34
-      },
-      {
-        "tag": "WIFE",
-        "pointer": "@I1@",
-        "line": 35
-      },
-      {
-        "tag": "CHIL",
-        "pointer": "@I3@",
-        "line": 36
-      },
-      {
-        "tag": "MARR",
-        "line": 37,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "12 JUN 1923",
-            "line": 38
-          }
-        ]
-      }
-    ]
-  }
-]
+{
+  "records": [
+    {
+      "type": "INDI",
+      "xref": "@I1@",
+      "value": null,
+      "line": 10,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Cora /Sample/",
+          "pointer": null,
+          "line": 11,
+          "substructures": []
+        },
+        {
+          "tag": "SEX",
+          "xref": null,
+          "value": "F",
+          "pointer": null,
+          "line": 12,
+          "substructures": []
+        },
+        {
+          "tag": "BIRT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 13,
+          "substructures": [
+            {
+              "tag": "DATE",
+              "xref": null,
+              "value": "3 MAR 1901",
+              "pointer": null,
+              "line": 14,
+              "substructures": []
+            },
+            {
+              "tag": "PLAC",
+              "xref": null,
+              "value": "Springfield, Example County",
+              "pointer": null,
+              "line": 15,
+              "substructures": []
+            }
+          ]
+        },
+        {
+          "tag": "DEAT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 16,
+          "substructures": [
+            {
+              "tag": "DATE",
+              "xref": null,
+              "value": "14 NOV 1978",
+              "pointer": null,
+              "line": 17,
+              "substructures": []
+            }
+          ]
+        },
+        {
+          "tag": "FAMS",
+          "xref": null,
+          "value": null,
+          "pointer": "@F1@",
+          "line": 18,
+          "substructures": []
+        }
+      ]
+    },
+    {
+      "type": "FAM",
+      "xref": "@F1@",
+      "value": null,
+      "line": 33,
+      "substructures": [
+        {
+          "tag": "HUSB",
+          "xref": null,
+          "value": null,
+          "pointer": "@I2@",
+          "line": 34,
+          "substructures": []
+        },
+        {
+          "tag": "WIFE",
+          "xref": null,
+          "value": null,
+          "pointer": "@I1@",
+          "line": 35,
+          "substructures": []
+        },
+        {
+          "tag": "CHIL",
+          "xref": null,
+          "value": null,
+          "pointer": "@I3@",
+          "line": 36,
+          "substructures": []
+        },
+        {
+          "tag": "MARR",
+          "xref": null,
+          "value": null,
+          "pointer": null,
+          "line": 37,
+          "substructures": [
+            {
+              "tag": "DATE",
+              "xref": null,
+              "value": "12 JUN 1923",
+              "pointer": null,
+              "line": 38,
+              "substructures": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

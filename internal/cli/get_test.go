@@ -1,10 +1,10 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,7 +99,7 @@ func TestGetJSON(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 				t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 			}
 			if len(got) != len(tt.want) {
@@ -125,7 +125,7 @@ func TestGetJSONType(t *testing.T) {
 		Type string `json:"type"`
 		XRef string `json:"xref"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	want := []string{"SUBM", "INDI", "FAM", "SOUR", "REPO", "OBJE"}
@@ -152,7 +152,7 @@ func TestGetJSONUntypedRecord(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 1 || got[0]["xref"] != "@X1@" || got[0]["type"] != "_CUST" || !strings.Contains(stdout, `"value": "invented"`) {
@@ -204,21 +204,21 @@ func TestGetHeaderJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []struct {
-		Type     string `json:"type"`
-		XRef     string `json:"xref"`
-		Line     int    `json:"line"`
-		Children []struct {
+		Type          string `json:"type"`
+		XRef          string `json:"xref"`
+		Line          int    `json:"line"`
+		Substructures []struct {
 			Tag string `json:"tag"`
-		} `json:"children"`
+		} `json:"substructures"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].XRef != "@I1@" {
 		t.Fatalf("unexpected output:\n%s", stdout)
 	}
 	header := got[1]
-	if header.Type != "HEAD" || header.XRef != "" || header.Line != 1 || len(header.Children) != 4 {
+	if header.Type != "HEAD" || header.XRef != "" || header.Line != 1 || len(header.Substructures) != 4 {
 		t.Errorf("header = %+v", header)
 	}
 }
@@ -404,7 +404,7 @@ func TestGetJSONGolden(t *testing.T) {
 func TestGetJSONKeysLowercase(t *testing.T) {
 	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
 	var got any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	var walk func(v any)
@@ -431,7 +431,7 @@ func TestGetJSONKeysLowercase(t *testing.T) {
 func TestGetJSONRecoversLines(t *testing.T) {
 	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
 	var got []recordJSON
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	fileLines := strings.Split(strings.TrimSuffix(readFile(t, everyType), "0 TRLR\n"), "\n")
@@ -449,13 +449,13 @@ func TestGetJSONRecoversLines(t *testing.T) {
 	var walk func(level int, lines []*lineJSON)
 	walk = func(level int, lines []*lineJSON) {
 		for _, l := range lines {
-			check(l.Line, join(strconv.Itoa(level), l.XRef, l.Tag, l.Value, l.Pointer))
-			walk(level+1, l.Children)
+			check(int(l.Line), join(strconv.Itoa(level), string(l.XRef), l.Tag, string(l.Value), string(l.Pointer)))
+			walk(level+1, l.Substructures)
 		}
 	}
 	for _, record := range got {
-		check(record.Line, join("0", record.XRef, record.Type, record.Value))
-		walk(1, record.Children)
+		check(int(record.Line), join("0", string(record.XRef), record.Type, string(record.Value)))
+		walk(1, record.Substructures)
 	}
 	if seen != len(fileLines) {
 		t.Errorf("rebuilt %d lines, want the file's %d", seen, len(fileLines))
@@ -504,18 +504,20 @@ func TestGetJSONOwnTypes(t *testing.T) {
 }
 
 // TestGetJSONRedactedLines checks that a record --redact-living replaced is
-// written as the lines the text output prints for it, with no line numbers.
+// written as the lines the text output prints for it, with a null line
+// number.
 func TestGetJSONRedactedLines(t *testing.T) {
 	code, stdout, stderr := run(t, "get", "--redact-living", "--format", "json", living, "@I3@")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if !strings.Contains(stdout, `"value": "Living"`) || strings.Contains(stdout, `"line"`) {
+	numbered := regexp.MustCompile(`"line": \d`)
+	if !strings.Contains(stdout, `"value": "Living"`) || numbered.MatchString(stdout) {
 		t.Errorf("unexpected output:\n%s", stdout)
 	}
 	// A redacted note is only its level-0 line, with a value the file lacks.
 	_, stdout, _ = run(t, "get", "--redact-living", "--format", "json", living, "@N1@")
-	if !strings.Contains(stdout, `"value": "Living"`) || strings.Contains(stdout, `"line"`) {
+	if !strings.Contains(stdout, `"value": "Living"`) || numbered.MatchString(stdout) {
 		t.Errorf("unexpected output:\n%s", stdout)
 	}
 }
@@ -575,11 +577,28 @@ func TestGetJSONLevelZeroOnly(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []recordJSON
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
-	want := []recordJSON{{Type: "_CUST", XRef: "@X1@", Line: 4}, {Type: "SNOTE", XRef: "@N1@", Value: "Just text", Line: 5}}
+	want := []recordJSON{{Type: "_CUST", XRef: "@X1@", Line: 4, Substructures: []*lineJSON{}}, {Type: "SNOTE", XRef: "@N1@", Value: "Just text", Line: 5, Substructures: []*lineJSON{}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+}
+
+// TestGetDefinedTwice checks that get, like refs and delete, refuses an xref
+// the file defines more than once, exit 3, printing nothing: which record
+// it means is a guess.
+func TestGetDefinedTwice(t *testing.T) {
+	dup := writeTemp(t, "dup.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Ada /Example/\n0 @I1@ INDI\n1 NAME Ben /Example/\n0 @F1@ FAM\n1 WIFE @I1@\n0 TRLR\n")
+	for _, cmd := range []string{"get", "refs"} {
+		code, stdout, stderr := run(t, cmd, dup, "@F1@", "I1")
+		if code != ExitError || stdout != "" || !strings.Contains(stderr, "defines @I1@ more than once") {
+			t.Errorf("%s: exit = %d, stdout = %q, stderr = %q", cmd, code, stdout, stderr)
+		}
+	}
+	if code, _, stderr := run(t, "get", dup, "@F1@"); code != ExitOK {
+		t.Errorf("an xref defined once: exit = %d, stderr = %q", code, stderr)
 	}
 }

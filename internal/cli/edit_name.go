@@ -18,18 +18,16 @@ import (
 // nameReport is what name did to one name: its lines before and after, and
 // the findings the edit would have added, which stopped the write.
 type nameReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	XRef    string `json:"xref"`
-	// Name is the position addressed; Position is the name's position in
-	// the output.
-	Name     int            `json:"name"`
-	Position int            `json:"position"`
-	Before   []string       `json:"before"`
-	After    []string       `json:"after"`
-	Counts   severityCounts `json:"counts"`
-	Findings []finding      `json:"findings"`
+	writeReport
+	XRef string `json:"xref"`
+	// Position is the position addressed; NewPosition is the name's
+	// position in the output.
+	Position    int            `json:"position"`
+	NewPosition int            `json:"new_position"`
+	Before      []string       `json:"lines_before"`
+	After       []string       `json:"lines_after"`
+	Counts      severityCounts `json:"counts"`
+	Findings    []finding      `json:"findings"`
 }
 
 // nameEdit is the change asked of one name. A nil field is left as it is; an
@@ -40,9 +38,9 @@ type nameEdit struct {
 	moveTo int
 }
 
-func newNameCmd() *cobra.Command {
+func newEditNameCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "name <file> <xref> <n> -o <out>",
+		Use:   "edit-name <file> <xref> <n> -o <out>",
 		Short: "Edit one of a person's names: reorder it, set its TYPE, value or NICK",
 		Long: `Edit the n-th NAME structure of the individual <xref> and write the result to
 --output. The input file is never changed. Names are counted from 1, in file
@@ -79,17 +77,18 @@ IMMIGRANT, MAIDEN, MARRIED, PROFESSIONAL or OTHER; 5.5.1 takes any text),
 writes nothing and exits 1, with those findings reported.
 
 The report gives the name's lines before and after the edit, joined with
-" | ". An xref that is not an individual, or a position the person has no
+" | " (JSON "lines_before" and "lines_after", with the name's position as given and its
+new_position after --move-to). An xref that is not an individual, or a position the person has no
 name at, is an error and nothing is written. With --redact-living, the lines
 of a presumed-living person read Living; the file written is not redacted.
 
 -o is required and may not name file. An existing output file is replaced
 only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
-		Example: `  gedcom name family.ged @I1@ 2 --move-to 1 -o fixed.ged
-  gedcom name family.ged @I1@ 2 --type married -o fixed.ged
-  gedcom name family.ged I1 1 --value "Anna Maria /Example/" --clear-nick -o fixed.ged
-  gedcom name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .after`,
+		Example: `  gedcom edit-name family.ged @I1@ 2 --move-to 1 -o fixed.ged
+  gedcom edit-name family.ged @I1@ 2 --type married -o fixed.ged
+  gedcom edit-name family.ged I1 1 --value "Anna Maria /Example/" --clear-nick -o fixed.ged
+  gedcom edit-name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .lines_after`,
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -232,13 +231,12 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	}
 	name := blocks[names[pos-1]]
 	report := &nameReport{
-		Input:    inputName(in),
-		Output:   outputName(out),
-		XRef:     old.XRef,
-		Name:     pos,
-		Position: pos,
-		Before:   newMergedPart(merge.Substructure{Tags: name}, redact).Lines,
-		Findings: []finding{},
+		writeReport: newWriteReport(in, out),
+		XRef:        old.XRef,
+		Position:    pos,
+		NewPosition: pos,
+		Before:      newMergedPart(merge.Substructure{Tags: name}, redact).Lines,
+		Findings:    []finding{},
 	}
 
 	if edit.value != nil {
@@ -265,7 +263,7 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	blocks[names[pos-1]] = name
 	if edit.moveTo != 0 {
 		moveBlock(blocks, names, pos-1, edit.moveTo-1)
-		report.Position = edit.moveTo
+		report.NewPosition = edit.moveTo
 	}
 	report.After = newMergedPart(merge.Substructure{Tags: name}, redact).Lines
 	record.Tags = joinBlocks(blocks)
@@ -412,9 +410,9 @@ func addedFindings(doc *gedcom.Document, before map[string]int) []finding {
 func writeNameText(w io.Writer, r *nameReport) error {
 	var b strings.Builder
 	if r.Written {
-		fmt.Fprintf(&b, "wrote %s: %s name %d", outputName(r.Output), oneLine(r.XRef), r.Name)
-		if r.Position != r.Name {
-			fmt.Fprintf(&b, ", now name %d", r.Position)
+		fmt.Fprintf(&b, "wrote %s: %s name %d", outputName(r.Output), oneLine(r.XRef), r.Position)
+		if r.NewPosition != r.Position {
+			fmt.Fprintf(&b, ", now name %d", r.NewPosition)
 		}
 		b.WriteString("\n")
 	} else {

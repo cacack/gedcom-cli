@@ -2,12 +2,15 @@
   "input": "testdata/fold-event.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "folded": [
     {
+      "row": null,
       "xref": "@I1@",
       "tag": "BIRT",
-      "keep": 2,
-      "drop": 1,
+      "keep_position": 2,
+      "drop_position": 1,
       "lines": [
         "1 BIRT",
         "2 DATE 7 DEC 1977",

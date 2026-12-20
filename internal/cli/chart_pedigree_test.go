@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -122,7 +121,7 @@ func TestChartPedigreeContinued(t *testing.T) {
 	}
 
 	dir := t.TempDir()
-	code, listed, stderr := run(t, "chart", "pedigree", "--all", chartPedigree, "@I1@", "-o", dir)
+	code, listed, stderr := run(t, "chart", "pedigree", "--continuations", chartPedigree, "@I1@", "-o", dir)
 	var want []string
 	for _, n := range []string{"1", "2", "3"} {
 		want = append(want, filepath.Join(dir, "pedigree-"+n+".svg"))
@@ -132,7 +131,7 @@ func TestChartPedigreeContinued(t *testing.T) {
 	}
 	first, _ := os.ReadFile(want[0])
 	if string(first) != stdout {
-		t.Errorf("chart 1 differs from the chart without --all")
+		t.Errorf("chart 1 differs from the chart without --continuations")
 	}
 	for n, from := range map[int]struct{ no, xref, father string }{1: {"8", "@I8@", "@I16@"}, 2: {"13", "@I13@", "@I26@"}} {
 		svg, err := os.ReadFile(want[n])
@@ -150,12 +149,12 @@ func TestChartPedigreeContinued(t *testing.T) {
 
 	// -o not naming a directory is a prefix, less any .svg.
 	prefix := filepath.Join(dir, "smith.svg")
-	// At five generations, @I16@, @I17@, @I26@ and @I27@ are continued.
+	// At four generations beyond @I1@, @I16@, @I17@, @I26@ and @I27@ are continued.
 	var smiths string
 	for _, n := range []string{"1", "2", "3", "4", "5"} {
 		smiths += filepath.Join(dir, "smith-"+n+".svg") + "\n"
 	}
-	if code, listed, _ := run(t, "chart", "pedigree", "--all", "--generations", "5", chartPedigree, "@I1@", "-o", prefix); code != ExitOK || listed != smiths {
+	if code, listed, _ := run(t, "chart", "pedigree", "--continuations", "--generations", "4", chartPedigree, "@I1@", "-o", prefix); code != ExitOK || listed != smiths {
 		t.Errorf("prefix: exit = %d, stdout = %q, want %q", code, listed, smiths)
 	}
 
@@ -168,21 +167,21 @@ func TestChartPedigreeContinued(t *testing.T) {
 	if err := os.WriteFile(in, data, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if code, listed, _ := run(t, "chart", "pedigree", "--all", in, "@I1@", "-o", filepath.Join(dir, "in")); code != ExitUsage || listed != "" {
+	if code, listed, _ := run(t, "chart", "pedigree", "--continuations", in, "@I1@", "-o", filepath.Join(dir, "in")); code != ExitUsage || listed != "" {
 		t.Errorf("input as a chart: exit = %d, stdout = %q, want usage and nothing written", code, listed)
 	}
 }
 
 func TestChartPedigreeJSON(t *testing.T) {
-	code, stdout, stderr := run(t, "chart", "pedigree", "--format", "json", "--all", chartPedigreeCollapse, "I1")
+	code, stdout, stderr := run(t, "chart", "pedigree", "--format", "json", "--continuations", chartPedigreeCollapse, "I1")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var charts []pedigreeChart
-	if err := json.Unmarshal([]byte(stdout), &charts); err != nil {
+	if err := unmarshalKey([]byte(stdout), "charts", &charts); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(charts) != 1 || charts[0].From != nil {
+	if len(charts) != 1 || charts[0].Continues != nil {
 		t.Fatalf("charts = %+v, want chart 1 only", charts)
 	}
 	byNo := map[int]*pedigreeBox{}
@@ -243,11 +242,12 @@ func TestChartPedigreeErrors(t *testing.T) {
 		args []string
 		code int
 	}{
-		{"generations too few", []string{"chart", "pedigree", "--generations", "1", chartPedigree, "I1"}, ExitUsage},
-		{"generations too many", []string{"chart", "pedigree", "--generations", "11", chartPedigree, "I1"}, ExitUsage},
-		{"all without -o", []string{"chart", "pedigree", "--all", chartPedigree, "I1"}, ExitUsage},
-		{"all to stdout", []string{"chart", "pedigree", "--all", chartPedigree, "I1", "-o", "-"}, ExitUsage},
-		{"all to a missing directory", []string{"chart", "pedigree", "--all", chartPedigree, "I1", "-o", filepath.Join(t.TempDir(), "charts") + "/"}, ExitUsage},
+		{"generations too few", []string{"chart", "pedigree", "--generations", "0", chartPedigree, "I1"}, ExitUsage},
+		{"generations too many", []string{"chart", "pedigree", "--generations", "10", chartPedigree, "I1"}, ExitUsage},
+		{"all, now continuations", []string{"chart", "pedigree", "--all", chartPedigree, "I1", "-o", t.TempDir()}, ExitUsage},
+		{"continuations without -o", []string{"chart", "pedigree", "--continuations", chartPedigree, "I1"}, ExitUsage},
+		{"continuations to stdout", []string{"chart", "pedigree", "--continuations", chartPedigree, "I1", "-o", "-"}, ExitUsage},
+		{"continuations to a missing directory", []string{"chart", "pedigree", "--continuations", chartPedigree, "I1", "-o", filepath.Join(t.TempDir(), "charts") + "/"}, ExitUsage},
 		{"one argument", []string{"chart", "pedigree", chartPedigree}, ExitUsage},
 		{"no such record", []string{"chart", "pedigree", chartPedigree, "I99"}, ExitError},
 		{"a family", []string{"chart", "pedigree", chartPedigree, "F1"}, ExitError},

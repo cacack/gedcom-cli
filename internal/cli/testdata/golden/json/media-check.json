@@ -5,15 +5,15 @@
     {
       "xref": "@O1@",
       "line": 13,
-      "file": "photos/ada.png",
+      "media_file": "photos/ada.png",
       "status": "ok"
     }
   ],
-  "crops": [
+  "crops_outside": [
     {
       "from": "@I1@",
       "media": "@O1@",
-      "file": "photos/ada.png",
+      "media_file": "photos/ada.png",
       "crop": {
         "left": 10,
         "top": 10,
@@ -23,7 +23,8 @@
       "image": {
         "width": 50,
         "height": 50
-      }
+      },
+      "reason": null
     }
   ],
   "unchecked_crops": []

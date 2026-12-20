@@ -322,10 +322,10 @@ func TestMediaAddReusesObject(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []mediaAdded
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(got) != 1 || got[0] != (mediaAdded{To: "@F1@", Object: "@O1@", Path: "photos/ada.jpg", Action: "linked"}) {
+	if len(got) != 1 || got[0] != (mediaAdded{From: "@F1@", Object: "@O1@", File: "photos/ada.jpg", Action: "linked"}) {
 		t.Errorf("result = %+v", got)
 	}
 	if added := addedLines(t, readFile(t, out), mediaGED); len(added) != 1 || added[0] != "1 OBJE @O1@" {
@@ -714,10 +714,10 @@ func TestMediaAddCitationRecordLevel(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []mediaAdded
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := mediaAdded{To: "@I1@", Object: "@O9@", Path: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}
+	want := mediaAdded{From: "@I1@", Object: "@O9@", File: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("result = %+v, want %+v", got, want)
 	}
@@ -735,21 +735,11 @@ func TestMediaAddCitationPage(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 
 	// Two citations of @S1@ under the second BIRT: refused, both named.
-	code, stdout, stderr := run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "scans/entry4.jpg", "-o", out)
-	if code != ExitError || stdout != "" {
-		t.Fatalf("exit = %d, stdout = %q", code, stdout)
-	}
-	for _, want := range []string{"INDI.BIRT:2.SOUR:1 (PAGE Entry 3)", "INDI.BIRT:2.SOUR:2 (PAGE Entry 4)"} {
-		if !strings.Contains(stderr, want) {
-			t.Errorf("stderr missing %q:\n%s", want, stderr)
-		}
-	}
-	if _, err := os.Stat(out); !os.IsNotExist(err) {
-		t.Fatalf("output written despite an ambiguous citation: %v", err)
-	}
+	assertMediaRefusal(t, out, reasonSeveralCitations, "INDI.BIRT:2.SOUR:1 (PAGE Entry 3); INDI.BIRT:2.SOUR:2 (PAGE Entry 4)",
+		[]string{"media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "scans/entry4.jpg", "-o", out})
 
 	// With the PAGE, only that one.
-	code, stdout, stderr = run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 4", "scans/entry4.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 4", "scans/entry4.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -780,31 +770,21 @@ func TestMediaAddCitationNotFound(t *testing.T) {
 	file, _ := mediaFixture(t, citeGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
 	tests := []struct {
-		name string
-		args []string
-		want []string
+		name   string
+		args   []string
+		reason string // "" for an error, exit 3
+		want   string
 	}{
-		{"other structure", []string{"--source", "S2", "--in", "INDI.NAME"}, []string{"@I1@ has no citation of @S2@ at INDI.NAME", "INDI.BIRT:1.SOUR:2"}},
-		{"no such page", []string{"--source", "S1", "--in", "INDI.BIRT", "--page", "p. 99"}, []string{"with PAGE p. 99", "INDI.NAME:1.SOUR:1 (PAGE p. 1)", "INDI.SOUR:1"}},
-		{"any BIRT", []string{"--source", "S1", "--in", "INDI.BIRT"}, []string{"has 3 citations", "INDI.BIRT:1.SOUR:1 (PAGE p. 12)"}},
-		{"never cited", []string{"--source", "S9", "--in", "INDI"}, []string{"none of @S9@ anywhere"}},
-		{"other record type", []string{"--source", "S1", "--in", "FAM.MARR"}, []string{"@I1@ is a INDI record"}},
+		{"other structure", []string{"--source", "S2", "--in", "INDI.NAME"}, reasonNoCitation, "@I1@ has no citation of @S2@ at INDI.NAME; its citations of @S2@: INDI.BIRT:1.SOUR:2"},
+		{"no such page", []string{"--source", "S1", "--in", "INDI.BIRT", "--page", "p. 99"}, reasonNoCitation, "with PAGE p. 99; its citations of @S1@: INDI.NAME:1.SOUR:1 (PAGE p. 1)"},
+		{"any BIRT", []string{"--source", "S1", "--in", "INDI.BIRT"}, reasonSeveralCitations, "has 3 citations of @S1@ at INDI.BIRT: INDI.BIRT:1.SOUR:1 (PAGE p. 12)"},
+		{"never cited", []string{"--source", "S9", "--in", "INDI"}, reasonNoCitation, "none of @S9@ anywhere"},
+		{"other record type", []string{"--source", "S1", "--in", "FAM.MARR"}, "", "@I1@ is a INDI record"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			args := append([]string{"media", "add", file, "I1", "scans/x.jpg", "-o", out}, tt.args...)
-			code, stdout, stderr := run(t, args...)
-			if code != ExitError || stdout != "" {
-				t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
-			}
-			for _, want := range tt.want {
-				if !strings.Contains(stderr, want) {
-					t.Errorf("stderr missing %q:\n%s", want, stderr)
-				}
-			}
-			if _, err := os.Stat(out); !os.IsNotExist(err) {
-				t.Errorf("output written: %v", err)
-			}
+			assertMediaRefusal(t, out, tt.reason, tt.want, args)
 		})
 	}
 }

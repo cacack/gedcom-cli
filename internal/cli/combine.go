@@ -34,16 +34,14 @@ var combineStrategies = map[string]merge.CollisionStrategy{
 }
 
 // combineReport is what combine prints: the file written, what it holds, what
-// each input's xrefs became, and what could not be joined.
+// each input's xrefs became, and what could not be joined. Its input is the
+// first file, the one the others are added to; inputs lists them all.
 type combineReport struct {
-	Output   string `json:"output"`
-	Strategy string `json:"strategy"`
-	Stamped  bool   `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom     string                  `json:"stamped_from,omitempty"`
-	Records         int                     `json:"records"`
-	Individuals     int                     `json:"individuals"`
-	Families        int                     `json:"families"`
+	writeReport
+	Strategy        string                  `json:"strategy"`
+	RecordCount     int                     `json:"record_count"`
+	IndividualCount int                     `json:"individual_count"`
+	FamilyCount     int                     `json:"family_count"`
 	Inputs          []combineInput          `json:"inputs"`
 	HeaderConflicts []combineHeaderConflict `json:"header_conflicts"`
 	Conflicts       []combineConflict       `json:"conflicts"`
@@ -52,24 +50,25 @@ type combineReport struct {
 // combineInput is one input file: its declared encoding, and each of its xrefs
 // that was renamed in the output.
 type combineInput struct {
-	File     string            `json:"file"`
-	Encoding string            `json:"encoding"`
+	Input    string            `json:"file"`
+	Encoding optString         `json:"encoding"`
 	Remapped map[string]string `json:"remapped"`
 }
 
 // combineHeaderConflict is merge.HeaderConflict naming the input whose value
-// was dropped.
+// was dropped. Kept is "" (null in JSON) when the first file's header has no
+// such value.
 type combineHeaderConflict struct {
-	File    string `json:"file"`
-	Field   string `json:"field"`
-	Kept    string `json:"kept"`
-	Dropped string `json:"dropped"`
+	Input   string    `json:"file"`
+	Field   string    `json:"field"`
+	Kept    optString `json:"kept_value"`
+	Dropped optString `json:"dropped_value"`
 }
 
 // combineConflict is a record zip could not join: the input's record with
 // that xref differs from the one already combined in more than its pointers.
 type combineConflict struct {
-	File   string `json:"file"`
+	Input  string `json:"file"`
 	XRef   string `json:"xref"`
 	Reason string `json:"reason"`
 }
@@ -127,19 +126,29 @@ Zipping extracts back reproduces only the records reachable from the people
 extracted. A record nothing cites (a SUBM, REPO or SOUR with no pointer to
 it) is in no extract, and so not in the output.
 
-The report lists each input's renamed xrefs (JSON "remapped", old to new):
+In JSON, "input" is the first file, the one the others are added to, and
+"inputs" lists every file, each by "file"; an entry of "conflicts" or
+"header_conflicts" names its input file as "file" too. The report lists each
+input's renamed xrefs (JSON "remapped", old to new):
 with prefix, every xref of each file after the first; with renumber, the
 colliding ones; with zip, none. With prefix and renumber every record of
 every input is kept.
+
+A zip conflict is a line (in JSON, an entry of "conflicts") with the input,
+the xref and the reason the copies differ: type (their record types), value
+(their level-0 values), lines (their lines, beyond pointers to people and
+families) or untagged (a record gedcom-go holds without its lines, compared
+whole).
 
 The files must share a GEDCOM version (5.5, 5.5.1 or 7.0); mixing them
 fails. They may declare different encodings (ANSEL, UTF-8, ...): each is
 decoded as it declares, and the output is always UTF-8 (JSON "encoding"
 gives each input's). The header is the first file's alone, under every
 strategy: each structure of a later file's header (its SOUR, DEST, NOTE,
-vendor tags, ...) is dropped, and listed in JSON "header_conflicts" (in
-text, a warning on stderr counts the values that differed or that the first
-file's header lacks).
+vendor tags, ...) is dropped, and listed in JSON "header_conflicts", each
+with file, field, kept_value (null when the first file's header lacks it)
+and dropped_value (in text, a warning on stderr counts the values that
+differed or that the first file's header lacks).
 
 The first file's header is then stamped, since the output is a new dataset
 made by this tool. --keep-header writes it as read instead.
@@ -152,7 +161,7 @@ read. --redact-living applies to the output file, not only to the report.
 		Example: `  gedcom combine paternal.ged maternal.ged --strategy zip -o tree.ged
   gedcom combine paternal.ged maternal.ged --strategy zip --dropped maternal.json -o tree.ged
   gedcom combine mine.ged cousin.ged --strategy prefix --prefix C_ -o both.ged
-  gedcom combine --format json a.ged b.ged c.ged --strategy prefix --prefix B_,C_ -o all.ged
+  gedcom combine --format json a.ged b.ged c.ged --strategy prefix --prefix B_ --prefix C_ -o all.ged
   gedcom combine a.ged b.ged --strategy renumber -o both.ged`,
 		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -166,8 +175,8 @@ read. --redact-living applies to the output file, not only to the report.
 				return err
 			}
 			name, _ := flags.GetString("strategy")
-			prefixes, _ := flags.GetStringSlice("prefix")
-			reports, _ := flags.GetStringSlice("dropped")
+			prefixes, _ := flags.GetStringArray("prefix")
+			reports, _ := flags.GetStringArray("dropped")
 			living, err := readLivingOptions(cmd)
 			if err != nil {
 				return err
@@ -176,8 +185,8 @@ read. --redact-living applies to the output file, not only to the report.
 			if err != nil {
 				return err
 			}
-			// Changed, not the count: an empty --dropped value is no report,
-			// and must not pass for the flag not being given.
+			// Changed, not the count: a --dropped given with --strategy
+			// other than zip is refused even when it names nothing.
 			givenDropped := flags.Changed("dropped")
 			_, ok := combineStrategies[name]
 			switch {
@@ -223,6 +232,7 @@ read. --redact-living applies to the output file, not only to the report.
 			if err != nil {
 				return err
 			}
+			report.writeReport = newWriteReport(args[0], out)
 			report.Strategy = name
 			if len(report.Conflicts) > 0 {
 				if err := printCombineReport(reportWriter(cmd, out), format, report); err != nil {
@@ -245,25 +255,25 @@ read. --redact-living applies to the output file, not only to the report.
 				if err != nil {
 					return err
 				}
-				report.Stamped, report.StampedFrom = true, from
+				report.stamp(from)
 			}
 			if err := writeOutput(cmd, out, doc); err != nil {
 				return err
 			}
+			report.Written = true
 			if n := droppedHeaderValues(report.HeaderConflicts); n > 0 && format != formatJSON {
 				fmt.Fprintf(cmd.ErrOrStderr(), "gedcom: warning: %s from later files dropped (see --format json)\n", plural(n, "differing header value", "differing header values"))
 			}
-			report.Output = outputName(out)
-			report.Records = len(doc.Records)
-			report.Individuals = len(doc.Individuals())
-			report.Families = len(doc.Families())
+			report.RecordCount = len(doc.Records)
+			report.IndividualCount = len(doc.Individuals())
+			report.FamilyCount = len(doc.Families())
 			return printCombineReport(reportWriter(cmd, out), format, report)
 		},
 	}
 	addOutputFlag(cmd)
 	cmd.Flags().String("strategy", "", `how to join records the files share: "zip", "prefix" or "renumber" (required)`)
-	cmd.Flags().StringSlice("prefix", nil, "with --strategy prefix, the prefix for each file after the first, comma-separated or repeated")
-	cmd.Flags().StringSlice("dropped", nil, "with --strategy zip, the saved 'extract --format json' report of each file after the first, comma-separated or repeated")
+	cmd.Flags().StringArray("prefix", nil, "with --strategy prefix, the prefix for each file after the first; repeat it, one per file")
+	cmd.Flags().StringArray("dropped", nil, "with --strategy zip, the saved 'extract --format json' report of each file after the first; repeat it, one per file")
 	addKeepHeaderFlag(cmd)
 	return cmd
 }
@@ -299,6 +309,11 @@ func readDropped(path string) (output string, dropped []gedcom.DroppedPointer, e
 	}
 	dropped = make([]gedcom.DroppedPointer, len(report.Dropped))
 	for i, d := range report.Dropped {
+		// Every pointer names the record holding it and the one it points
+		// to, so one without is from an extract that wrote other keys.
+		if d.From == "" || d.Path == "" || d.To == "" {
+			return "", nil, fmt.Errorf(`%s: dropped pointer %d has no "from", "path" or "to": run extract again to save a report in the current format`, path, i+1)
+		}
 		// Every restorable pointer has a position, so one without is from
 		// an extract that did not record them, and would order nothing.
 		if d.Restorable && d.Position == 0 {
@@ -323,9 +338,9 @@ func combineDocuments(files []string, docs []*gedcom.Document, name string, pref
 		Conflicts:       []combineConflict{},
 	}
 	for i, doc := range docs {
-		report.Inputs[i] = combineInput{File: inputName(files[i]), Remapped: map[string]string{}}
+		report.Inputs[i] = combineInput{Input: inputName(files[i]), Remapped: map[string]string{}}
 		if doc.Header != nil {
-			report.Inputs[i].Encoding = string(doc.Header.Encoding)
+			report.Inputs[i].Encoding = optString(doc.Header.Encoding)
 		}
 	}
 	out := docs[0]
@@ -370,10 +385,10 @@ func combineDocuments(files []string, docs []*gedcom.Document, name string, pref
 			if c.Field == "Encoding" {
 				continue // reported per input, and never written
 			}
-			report.HeaderConflicts = append(report.HeaderConflicts, combineHeaderConflict{File: inputName(files[i]), Field: c.Field, Kept: c.Doc1, Dropped: c.Doc2})
+			report.HeaderConflicts = append(report.HeaderConflicts, combineHeaderConflict{Input: inputName(files[i]), Field: c.Field, Kept: optString(c.Doc1), Dropped: optString(c.Doc2)})
 		}
 		for _, c := range res.RecordConflicts {
-			report.Conflicts = append(report.Conflicts, combineConflict{File: inputName(files[i]), XRef: c.XRef, Reason: string(c.Reason)})
+			report.Conflicts = append(report.Conflicts, combineConflict{Input: inputName(files[i]), XRef: c.XRef, Reason: string(c.Reason)})
 		}
 	}
 	return out, report, nil
@@ -388,20 +403,20 @@ func printCombineReport(w io.Writer, format string, report combineReport) error 
 	}
 	if len(report.Conflicts) > 0 {
 		for _, c := range report.Conflicts {
-			if _, err := fmt.Fprintf(w, "%s\t%s\tconflict\t%s\n", c.File, c.XRef, c.Reason); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\tconflict\t%s\n", c.Input, c.XRef, c.Reason); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
 	if _, err := fmt.Fprintf(w, "wrote %s: %s, %s, %s%s\n", report.Output,
-		plural(report.Records, "record", "records"), plural(report.Individuals, "individual", "individuals"),
-		plural(report.Families, "family", "families"), stampedText(report.Stamped, report.StampedFrom)); err != nil {
+		plural(report.RecordCount, "record", "records"), plural(report.IndividualCount, "individual", "individuals"),
+		plural(report.FamilyCount, "family", "families"), report.stampedText()); err != nil {
 		return err
 	}
 	for _, in := range report.Inputs {
 		for _, old := range slices.Sorted(maps.Keys(in.Remapped)) {
-			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", in.File, old, in.Remapped[old]); err != nil {
+			if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", in.Input, old, in.Remapped[old]); err != nil {
 				return err
 			}
 		}

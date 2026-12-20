@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -264,9 +263,14 @@ func TestChartDescendantsMatchesDescendants(t *testing.T) {
 		}
 		var rows []struct {
 			XRef string `json:"xref"`
-			See  *string
+			See  any    `json:"see"`
 		}
-		if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+		// chart descendants lists its rows as "boxes", descendants under its name.
+		key := "descendants"
+		if args[0] == "chart" {
+			key = "boxes"
+		}
+		if err := unmarshalKey([]byte(stdout), key, &rows); err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
 		var got []string
@@ -323,7 +327,7 @@ func TestChartDescendantsJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var places []descNode
-	if err := json.Unmarshal([]byte(stdout), &places); err != nil {
+	if err := unmarshalKey([]byte(stdout), "boxes", &places); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	var nos []string
@@ -334,11 +338,11 @@ func TestChartDescendantsJSON(t *testing.T) {
 		t.Fatalf("places %v, want %s", nos, want)
 	}
 	if p := places[2]; p.XRef != "@I7@" || p.Generation != 2 || p.Birth != "1960" || p.Death != "2020" || p.See != nil ||
-		len(p.Families) != 1 || p.Families[0].XRef != "@F4@" || p.Families[0].Spouse.XRef != "@I8@" || *p.Families[0].Spouse.See != "1.2.1" ||
-		strings.Join(p.Families[0].Children, " ") != "1.1.1.1" {
+		len(p.Families) != 1 || p.Families[0].XRef != "@F4@" || p.Families[0].Spouse.XRef != "@I8@" || p.Families[0].Spouse.See.Daboville != "1.2.1" ||
+		strings.Join(p.Families[0].Children, " ") != "@I9@" {
 		t.Errorf("place 1.1.1 = %+v", p)
 	}
-	if p := places[6]; p.XRef != "@I9@" || p.See == nil || *p.See != "1.1.1.1" || p.Birth != "" || len(p.Families) != 0 {
+	if p := places[6]; p.XRef != "@I9@" || p.See == nil || p.See.Daboville != "1.1.1.1" || p.Birth != "" || len(p.Families) != 0 {
 		t.Errorf("place 1.2.1.1 = %+v, want a reference to 1.1.1.1", p)
 	}
 	if !strings.Contains(stdout, `"spouse": {`) || !strings.Contains(stdout, `"families": []`) {

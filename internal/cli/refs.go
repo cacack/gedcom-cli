@@ -18,7 +18,7 @@ func newRefsCmd() *cobra.Command {
 		Long: `List every pointer to the records given by xref, one per line: the record
 holding it, the tag path to it and the record it points at, tab-separated, as
 'gedcom delete' reports the pointers that stop it. "-" stands for the header
-(in --format json, a "from" of ""). Pointers are found at any depth
+(in --format json, a "from" of null). Pointers are found at any depth
 (INDI.BIRT.SOUR.OBJE) and in the header; a pointer a record holds to itself is
 not listed. Nothing is changed.
 
@@ -31,8 +31,8 @@ A record nothing points at lists nothing, with exit code 0. An xref the file
 does not define, or defines more than once, is an error, and nothing is
 listed.
 
---format json prints an array of objects with the keys 'gedcom delete' uses:
-from, path and to. Without --media, --redact-living does not change the
+--format json lists the pointers under "references", as 'gedcom delete' does,
+each with the keys from, path and to. Without --media, --redact-living does not change the
 output: it is xrefs and tag paths only.
 
 --media takes source xrefs and lists, instead, the media links under their
@@ -40,17 +40,18 @@ citations: one line per OBJE pointer under a SOUR line citing the source,
 with the record holding the citation, the tag path to the OBJE line, the
 source, the media record and the citation's PAGE (empty when it has none),
 tab-separated; "-" stands for the header or a record with no xref (in --format
-json, a "from" of ""). The PAGE is its first, with CONT and CONC folded in, as written
+json, a "from" of null; the path tells them apart). The PAGE is its first, with CONT and CONC folded in, as written
 in the file ("@@" stays escaped). An OBJE that is no pointer (an inline media
 link, or 7.0's @VOID@) is not listed; a source cited with no OBJE under its
 citations lists nothing. An xref that is not a source is an error. --format
-json gives the keys from, path, source, media and page. With --redact-living,
+json lists them under "links", each with the keys from, path, source, media
+and page (null when the citation has none). With --redact-living,
 the PAGE of a citation a living person or their family holds reads
 Living.`,
 		Example: `  gedcom refs family.ged @O1@
   gedcom refs family.ged S1 R1
-  gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs family.ged -
-  gedcom refs --format json family.ged @S1@ | jq -r '.[].from'
+  gedcom list --format json family.ged obje | jq -r '.items[].xref' | gedcom refs family.ged -
+  gedcom refs --format json family.ged @S1@ | jq -r '.references[].from'
   gedcom refs --media family.ged @S1@`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -82,7 +83,7 @@ Living.`,
 					return err
 				}
 				if format == formatJSON {
-					return writeJSON(cmd.OutOrStdout(), links)
+					return writeJSON(cmd.OutOrStdout(), refsMediaReport{Links: links})
 				}
 				return writeCitationMediaText(cmd.OutOrStdout(), links)
 			}
@@ -91,7 +92,7 @@ Living.`,
 				return err
 			}
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), pointers)
+				return writeJSON(cmd.OutOrStdout(), refsReport{References: pointers})
 			}
 			return writeRefsText(cmd.OutOrStdout(), pointers)
 		},
@@ -100,17 +101,28 @@ Living.`,
 	return cmd
 }
 
+// refsReport is refs' JSON: the pointers to the records given.
+type refsReport struct {
+	References []pointer `json:"references"`
+}
+
+// refsMediaReport is refs --media's JSON: the media links under the
+// citations of the sources given.
+type refsMediaReport struct {
+	Links []citationMedia `json:"links"`
+}
+
 // citationMedia is one media link under a citation of a source.
 type citationMedia struct {
-	// From is the record holding the citation, or "" for the header or a
-	// record with no xref.
-	From string `json:"from"`
+	// From is the record holding the citation, or "" (null in JSON) for the
+	// header or a record with no xref.
+	From optString `json:"from"`
 	// Path is the tag path to the OBJE line, such as INDI.DEAT.SOUR.OBJE.
 	Path   string `json:"path"`
 	Source string `json:"source"`
 	Media  string `json:"media"`
-	// Page is the citation's PAGE, "" when it has none.
-	Page string `json:"page"`
+	// Page is the citation's PAGE, "" (null in JSON) when it has none.
+	Page optString `json:"page"`
 }
 
 // findCitationMedia is every media link under a citation of the sources named
@@ -157,7 +169,7 @@ func findCitationMedia(doc *gedcom.Document, in string, xrefs []string, opts liv
 			}
 			path := strings.Join(append(slices.Clone(citation.Path), "OBJE"), ".")
 			for _, media := range citation.MediaXRefs {
-				links = append(links, citationMedia{From: citation.XRef, Path: path, Source: source, Media: media, Page: page})
+				links = append(links, citationMedia{From: optString(citation.XRef), Path: path, Source: source, Media: media, Page: optString(page)})
 			}
 		}
 	}
@@ -180,11 +192,11 @@ func countXRef(doc *gedcom.Document, xref string) int {
 func writeCitationMediaText(w io.Writer, links []citationMedia) error {
 	var b strings.Builder
 	for _, l := range links {
-		from := l.From
+		from := string(l.From)
 		if from == "" {
 			from = "-"
 		}
-		fmt.Fprintln(&b, strings.Join([]string{oneLine(from), oneLine(l.Path), oneLine(l.Source), oneLine(l.Media), oneLine(l.Page)}, "\t"))
+		fmt.Fprintln(&b, strings.Join([]string{oneLine(from), oneLine(l.Path), oneLine(l.Source), oneLine(l.Media), oneLine(string(l.Page))}, "\t"))
 	}
 	_, err := io.WriteString(w, b.String())
 	return err
@@ -221,7 +233,7 @@ func findPointers(doc *gedcom.Document, in string, xrefs []string) ([]pointer, e
 			return nil, fmt.Errorf("%s defines %s more than once", inputName(in), xref)
 		}
 		for _, ref := range refs {
-			pointers = append(pointers, pointer{From: ref.XRef, Path: strings.Join(ref.Path, "."), To: xref})
+			pointers = append(pointers, pointer{From: optString(ref.XRef), Path: strings.Join(ref.Path, "."), To: xref})
 		}
 	}
 	return pointers, nil

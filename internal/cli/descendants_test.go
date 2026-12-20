@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -96,7 +95,7 @@ func TestDescendantsNumberJSON(t *testing.T) {
 			t.Fatalf("%s %s: exit = %d, stderr = %q", tt.style, tt.file, code, stderr)
 		}
 		var got []map[string]any
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 		}
 		lines := strings.Split(strings.TrimSuffix(tt.text, "\n"), "\n")
@@ -107,16 +106,19 @@ func TestDescendantsNumberJSON(t *testing.T) {
 			f := strings.Split(lines[k], "\t")
 			see := strings.TrimPrefix(f[11], "see ")
 			want := []string{f[0], fmt.Sprint(f[1] == "+"), f[2], f[3], f[4], f[5], f[6], see}
+			var seeNumber any
+			if ref, ok := r["see"].(map[string]any); ok {
+				seeNumber = ref["number"]
+			}
 			have := []string{text(r["number"]), fmt.Sprint(r["carried_forward"]), text(r["child_numeral"]), text(r["parent"]),
-				text(r["family"]), text(r["generation"]), text(r["xref"]), text(r["same_as"])}
+				text(r["family"]), text(r["generation"]), text(r["xref"]), text(seeNumber)}
 			if !reflect.DeepEqual(have, want) {
 				t.Errorf("%s %s: json row %d = %v, want %v", tt.style, tt.file, k, have, want)
 			}
-			// number, parent and same_as are null, not "", when the text
-			// cell is empty.
+			// Every cell that is empty in text is null, not "", in JSON.
 			for _, c := range []struct {
 				key, cell string
-			}{{"number", f[0]}, {"parent", f[3]}, {"same_as", see}} {
+			}{{"number", f[0]}, {"child_numeral", f[2]}, {"parent", f[3]}, {"family", f[4]}, {"see", see}} {
 				if v, ok := r[c.key]; !ok || (c.cell == "") != (v == nil) {
 					t.Errorf("%s %s: json row %d %s = %#v, want null exactly when the text is empty (%q)", tt.style, tt.file, k, c.key, v, c.cell)
 				}
@@ -141,15 +143,15 @@ func TestDescendantsNumberSamePeople(t *testing.T) {
 	type person struct {
 		XRef       string `json:"xref"`
 		Generation int    `json:"generation"`
-		SameAs     *int   `json:"same_as"`
+		See        any    `json:"see"`
 	}
 	people := func(args ...string) []person {
 		_, stdout, _ := run(t, append([]string{"descendants", "--format", "json"}, args...)...)
 		var got []person
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 			t.Fatalf("%v: stdout is not JSON: %v\n%s", args, err, stdout)
 		}
-		got = slices.DeleteFunc(got, func(p person) bool { return p.SameAs != nil })
+		got = slices.DeleteFunc(got, func(p person) bool { return p.See != nil })
 		slices.SortFunc(got, func(a, b person) int { return strings.Compare(a.XRef, b.XRef) })
 		return got
 	}

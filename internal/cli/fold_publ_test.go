@@ -130,14 +130,14 @@ func TestFoldPublJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := foldPublChange{XRef: "@S2@", Line: 13, Before: "Example Press", After: "Example Press, 1901"}
+	want := foldPublChange{XRef: "@S2@", Line: 13, Old: "Example Press", New: "Example Press, 1901"}
 	if !report.Written || len(report.Records) != 1 || report.Records[0] != "@S2@" || len(report.Folded) != 1 ||
 		report.Folded[0] != want || report.Refused == nil || report.Findings == nil {
 		t.Errorf("report = %+v", report)
 	}
-	// With no record named, records is an empty array.
+	// With no record named, xrefs is an empty array.
 	_, stdout, _ = run(t, "fold-publ", "--format", "json", foldPublGED, "-o", out)
-	if !strings.Contains(stdout, `"records": []`) {
+	if !strings.Contains(stdout, `"xrefs": []`) {
 		t.Errorf("stdout = %s", stdout)
 	}
 }

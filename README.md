@@ -56,7 +56,7 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 | [`info`](#info) | Summarize a file: version, encoding, source system, record counts |
 | [`get`](#get) | Print records by xref, or the header |
 | [`refs`](#refs) | List the pointers to records by xref: who uses this source, media record or person |
-| [`list`](#list) | List the records of one type, or the people's names, the places, tag paths or one tag's values, one per line |
+| [`list`](#list) | List the records of one type, the names, places or tag paths, or a tag's values, one per line |
 | [`ancestors`](#ancestors-and-descendants) | List a person's ancestors by generation |
 | [`descendants`](#ancestors-and-descendants) | List a person's descendants by generation |
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
@@ -75,10 +75,10 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 | [`extract`](#extract) | Write a branch of the tree to its own file |
 | [`put`](#put) | Replace records by xref, or add new ones, writing a new file |
 | [`put-header`](#put-header) | Replace the header, writing a new file |
-| [`delete`](#delete) | Remove records by xref, writing a new file |
-| [`name`](#name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
+| [`delete`](#delete) | Delete whole records by xref, writing a new file |
+| [`edit-name`](#edit-name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
-| [`remove`](#remove) | Remove every line at one tag path, with the lines under it, writing a new file |
+| [`strip`](#strip) | Remove every line at one tag path, with the lines under it, writing a new file |
 | [`hoist`](#hoist) | Move every line at one tag path up to its record, with the lines under it, writing a new file |
 | [`move-value`](#move-value) | Move event lines' values into their `PLAC`, `ADDR` or a `NOTE` from a table, writing a new file |
 | [`fold-publ`](#fold-publ) | Fold a source's `PUBL` `DATE` and `PLAC` into the `PUBL` text, writing a new file |
@@ -86,21 +86,24 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 | [`add-event`](#add-event) | Add dated, cited events to records from a table, writing a new file |
 | [`rewrite-dates`](#rewrite-dates) | Rewrite `DATE` values with capital months and keywords and no leading zeros, writing a new file |
 | [`convert`](#convert) | Rewrite a file as GEDCOM 5.5.1 or 7.0, in UTF-8 |
-| [`merge-people`](#merge-people-and-merge-families) | Fold one individual into another, writing a new file |
-| [`merge-families`](#merge-people-and-merge-families) | Fold one family into another, writing a new file |
+| [`merge people`](#merging-people-and-families) | Fold one individual into another, writing a new file |
+| [`merge families`](#merging-people-and-families) | Fold one family into another, writing a new file |
+| [`merge sources`](#merging-sources-repositories-and-media) | Fold one source into another, writing a new file |
+| [`merge repositories`](#merging-sources-repositories-and-media) | Fold one repository into another, writing a new file |
+| [`merge media`](#merging-sources-repositories-and-media) | Fold one multimedia record into another, writing a new file |
 | [`repeated-events`](#repeated-events) | Report events a record holds twice, and fold them into one, writing a new file |
 | [`repeated-names`](#repeated-names) | Report names a person holds twice, and fold them into one, writing a new file |
 | [`fold-event`](#fold-event) | Fold one named event of a record into another, noting the values that lose, writing a new file |
-| [`merge-sources`](#merge-sources-merge-repositories-and-merge-media) | Fold one source into another, writing a new file |
-| [`merge-repositories`](#merge-sources-merge-repositories-and-merge-media) | Fold one repository into another, writing a new file |
-| [`merge-media`](#merge-sources-merge-repositories-and-merge-media) | Fold one multimedia record into another, writing a new file |
 | [`combine`](#combine) | Join files into one, writing a new file |
 
 Each section below says what a command is for and shows a typical run.
 `gedcom <command> --help` is the reference for its arguments, flags, output
-fields, JSON keys and edge cases, with more examples; `gedcom --help` lists
-the commands. What holds for every command is under
-[Conventions](#conventions).
+fields, JSON keys and edge cases, with more examples. `gedcom --help` lists
+the commands in six groups: Read, Check, Edit records, Bulk edits by tag
+path, Merge and fold, and Files. A mistyped command, or a common synonym of
+one (`search`, `show`, `lint`, `compare`), is answered with the command meant,
+and a wrong number of arguments with the command's usage line. What holds for
+every command is under [Conventions](#conventions).
 
 ### info
 
@@ -132,35 +135,42 @@ gedcom get family.ged @I1@
 gedcom get family.ged I1 F1          # the @ delimiters are optional
 gedcom get family.ged HEAD           # the header
 gedcom get --format json family.ged @I1@
-gedcom list --format json family.ged fam | jq -r '.[].xref' | gedcom get family.ged -
+gedcom list --format json family.ged fam | jq -r '.items[].xref' | gedcom get family.ged -
 ```
 
 `-` reads more xrefs from stdin, as for [`extract`](#extract), printed where
 `-` stands among the arguments; the file is read once however many there are.
+An xref the file does not define, or defines more than once, exits `3` and
+prints nothing, as in [`refs`](#refs).
 `put` takes records back; [`put-header`](#put-header) takes the header back.
 
-With `--format json` each record is a tree of its lines, one array element per
-argument (abridged):
+With `--format json` the records are under `records`, each a tree of its
+lines, one per argument (abridged):
 
 ```json
-[
-  {
-    "type": "INDI",
-    "xref": "@I1@",
-    "line": 9,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Wren /Example/",
-        "line": 10,
-        "children": [
-          { "tag": "GIVN", "value": "Wren", "line": 11 }
-        ]
-      },
-      { "tag": "FAMS", "pointer": "@F1@", "line": 19 }
-    ]
-  }
-]
+{
+  "records": [
+    {
+      "type": "INDI",
+      "xref": "@I1@",
+      "value": null,
+      "line": 9,
+      "substructures": [
+        {
+          "tag": "NAME",
+          "xref": null,
+          "value": "Wren /Example/",
+          "pointer": null,
+          "line": 10,
+          "substructures": [
+            { "tag": "GIVN", "xref": null, "value": "Wren", "pointer": null, "line": 11, "substructures": [] }
+          ]
+        },
+        { "tag": "FAMS", "xref": null, "value": null, "pointer": "@F1@", "line": 19, "substructures": [] }
+      ]
+    }
+  ]
+}
 ```
 
 | Key | Holds |
@@ -170,11 +180,14 @@ argument (abridged):
 | `tag` | A line's tag |
 | `value` | The line's value as the file writes it (`@@` escapes kept), or the level-0 value of a `NOTE` or `SNOTE` |
 | `pointer` | The xref a line points at, in place of `value` |
-| `line` | The line's number in the file; absent on a line `--redact-living` wrote |
-| `children` | The lines beneath it, `CONT` and `CONC` included |
+| `line` | The line's number in the file; `null` on a line `--redact-living` wrote |
+| `substructures` | The lines beneath it, `CONT` and `CONC` included |
 
-A key with nothing to hold is left out. The tree is generic: every record type
-has the same keys, and every line the text output prints is in it.
+Every key is always there: a value a line does not have, or has empty, is
+`null`, and a line
+with nothing beneath it has `"substructures": []`. The tree is generic: every
+record type has the same keys, and every line the text output prints is in
+it.
 
 ### refs
 
@@ -186,7 +199,7 @@ merge or a cleanup.
 
 ```sh
 gedcom refs family.ged @O1@
-gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs family.ged -
+gedcom list --format json family.ged obje | jq -r '.items[].xref' | gedcom refs family.ged -
 ```
 
 ```text
@@ -196,15 +209,16 @@ gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs famil
 
 A record nothing points at lists nothing and exits `0`; an xref the file does
 not define exits `3`. `-` reads xrefs from stdin as for `get`. With
-`--format json` each pointer has the keys `delete` reports: `from`, `path`,
-`to`. The output is xrefs and tag paths only, so without `--media`,
+`--format json` the pointers are under `references`, each with the keys
+`delete` reports: `from`, `path`, `to`. The output is xrefs and tag paths only, so without `--media`,
 `--redact-living` does not change it.
 
 `--media` takes source xrefs and lists the media links under their citations
 instead: one line per `OBJE` pointer under a `SOUR` line citing the source,
 with the record holding the citation, the tag path to the `OBJE`, the source,
 the media record and the citation's `PAGE` (empty when it has none), `-` standing
-for the header or a record with no xref (in JSON, a `from` of `""`). Which
+for the header or a record with no xref (in JSON, a `from` of `null`; the path
+tells them apart). Which
 media hang on citations of this source, on which record and structure:
 
 ```sh
@@ -218,8 +232,8 @@ gedcom refs --media family.ged @S1@
 
 A source cited with no `OBJE` under its citations lists nothing; an inline
 media link is not listed; an xref that is not a source exits `3`. With
-`--format json` each link has the keys `from`, `path`, `source`, `media`,
-`page`. With `--redact-living`, the `PAGE` of a citation a living person or
+`--format json` the links are under `links`, each with the keys `from`,
+`path`, `source`, `media`, `page` (`null` when the citation has none). With `--redact-living`, the `PAGE` of a citation a living person or
 their family holds reads `Living`.
 
 ### list
@@ -240,13 +254,14 @@ gedcom list --limit 20 family.ged fam
 ```
 
 The last `indi` field, `living`, is whether gedcom-go presumes the person
-living (see [Conventions](#conventions)). With `--format json` each record is
-a flat object, so `jq` does the searching: to leave the living out, or to find
+living (see [Conventions](#conventions)). With `--format json` the rows are
+under `items`, each a flat object whose keys are the fields, a value the
+record lacks being `null`, so `jq` does the searching: to leave the living out, or to find
 people by surname:
 
 ```sh
-gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
-gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
+gedcom list --format json family.ged indi | jq '.items[] | select(.living | not)'
+gedcom list --format json family.ged indi | jq '.items[] | select(.name | test("/Example/"))'
 ```
 
 `--living-reason` adds why: `living_reason`, the rule that decided (`death`,
@@ -257,19 +272,21 @@ the child it is on). For `death` the event is the `DEAT`, or failing one the
 `BURI` or `CREM`, so the people dead by burial or cremation only are:
 
 ```sh
-gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'
+gedcom list --living-reason --format json family.ged indi | jq '.items[] | select(.living_event == "BURI" or .living_event == "CREM")'
 ```
 
 `list <file> names` lists each `NAME` line of each individual, one per row in
 file order, so a person's later names show too: xref, the name's position
 among the person's names, the value, the `GIVN`, `SURN`, `NSFX`, `NICK` and
-`TYPE` under it as written (empty when absent), the number of citations under
-it, and `same_as`, the position of the person's first earlier name equal to
-this one (0 if none). Two names are equal, by gedcom-go's rule, when their
+`TYPE` under it as written (empty when absent; JSON `given`, `surname`,
+`suffix`, `nickname` and `type`, `null` when absent), the number of citations
+under it (`citation_count`), and `see`, the position of the person's first
+earlier name equal to this one (empty if none; JSON `{"position": N}` or
+`null`). Two names are equal, by gedcom-go's rule, when their
 values hold the same words in the same order, case ignored, with spaces,
 punctuation and the surname slashes only separating words: `John /Smith/ Jr.`
 equals `john  smith, jr`, but `O'Brien` does not equal `OBrien`.
-`--repeated` keeps only the names with a `same_as`. To fold repeated names
+`--repeated` keeps only the names with a `see`. To fold repeated names
 see [`repeated-names`](#repeated-names); `validate --style NAME_PART_MISMATCH`
 reports a `GIVN` or `SURN` that disagrees with its name's value:
 
@@ -279,9 +296,9 @@ gedcom list --repeated family.ged names
 ```
 
 ```text
-@I1@	1	John /Smith/ Jr.	John	Smith	Jr.			1	0
+@I1@	1	John /Smith/ Jr.	John	Smith	Jr.			1	
 @I1@	2	john smith, jr						2	1
-@I1@	3	Jack /Smith/				Jack	aka	0	0
+@I1@	3	Jack /Smith/				Jack	aka	0	
 ```
 
 `list <file> plac` lists places instead of records: each distinct `PLAC`
@@ -336,7 +353,8 @@ gedcom list --with OBJE.FILE.FORM._SIZE --with OBJE._OID family.ged obje
 
 Walk one person's line by generation (1 is parents or children, 2
 grandparents or grandchildren), one row per relative in `list indi`'s fields
-with the generation first. These and [`relatives`](#relatives) follow a
+with the generation first. `--generations N` lists N generations beyond the
+person (default all), as on every `chart` command that takes it. These and [`relatives`](#relatives) follow a
 family link only when both sides record it: a `FAMS` or `FAMC` on the person,
 and a `HUSB`, `WIFE` or `CHIL` naming them on the family. Both follow birth
 links only (`PEDI BIRTH` or no `PEDI`): `ancestors` leaves out a step-parent,
@@ -346,24 +364,25 @@ stepchild, adoptive or foster child and everyone reached only through them.
 
 `ancestors --number ahnentafel` makes an Ahnentafel report: the person given
 is listed as 1, the father of n is 2n and the mother 2n+1, and rows are in
-number order with the number first (JSON key `ahnentafel`). A person's
+number order with the number first (JSON key `number`). A person's
 parents are the husband and wife of their first birth family in `FAMC` order,
 so ancestors reached only through a later birth family are not numbered. An
 unknown ancestor leaves a gap in the numbers. An ancestor reached by more
 than one path, as in a cousin marriage, is listed in full at the lowest
 number; each higher number is a row with no dates and a last field `see N` (JSON
-`same_as`). It follows birth links only, so it cannot be given with
+`see`, `{"number": N}`, `null` on other rows). It follows birth links only, so it cannot be given with
 `--all-links`.
 
 `ancestors --evidence` shows where the pedigree is weakest. Each row gains,
 at its end, the number of source citations on the person's record itself
-(level-1 `SOUR`, not those under an event or name; JSON `citations`), how
-many of those carry all of `_SOURCE_QUALITY`, `_INFORMANT_TYPE` and
-`_EVIDENCE_TYPE` (`rated_citations`), and the person's own parent link: the
-first `FAMC` the walk follows, with its `PEDI` and `STAT` as written (`famc`,
-`pedi`, `stat`). It counts only; scoring is left to the reader. It works with
-`--all-links` and `--number ahnentafel`, where a "see N" row repeats none of
-it (counts `0`, link empty), so a sum over the rows counts each person once.
+(level-1 `SOUR`, not those under an event or name; JSON `citation_count`),
+how many of those carry all of `_SOURCE_QUALITY`, `_INFORMANT_TYPE` and
+`_EVIDENCE_TYPE` (`rated_citation_count`), and the person's own parent link:
+the family of the first `FAMC` the walk follows, with its `PEDI` and `STAT`
+as written (`family`, `pedigree`, `link_status`; `null` when there is none).
+It counts only; scoring is left to the reader. It works with `--all-links`
+and `--number ahnentafel`, where a "see N" row repeats none of it (every
+field empty, JSON `null`), so a sum over the rows counts each person once.
 
 `descendants --number register` or `--number ngsq` makes a numbered
 descendant report. The person given is listed first as 1, then each numbered
@@ -372,13 +391,14 @@ lowercase roman numeral (i, ii, iii) that starts again for each family, in
 birth order where the children have dates. The rows gain the fields `number`,
 `carried_forward` (`+` when the person's children are listed under them),
 `child_numeral`, `parent` (the parent's number) and `family` before
-`descendants`' fields, and `same_as` after them. `ngsq` (the Record system)
+`descendants`' fields, and `see` after them; the person given has none of
+`child_numeral`, `parent` and `family` (JSON `null`). `ngsq` (the Record system)
 numbers every descendant in order of listing; `register` (the NEHGS Register
 system) numbers only those carried forward and anyone reached more than
 once, and the rest have no number (JSON `null`). A descendant reached by more
 than one path, as when descendants marry each other, is listed in full the
 first time; each later mention has no number or dates and a last field
-`see N` (JSON `same_as`).
+`see N` (JSON `see`, `{"number": N}`).
 
 ```sh
 gedcom ancestors family.ged @I1@
@@ -387,8 +407,8 @@ gedcom descendants --generations 2 family.ged I1
 gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
-gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
-gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'
+gedcom ancestors --format json family.ged @I1@ | jq '.ancestors[] | select(.generation == 3)'
+gedcom ancestors --evidence --format json family.ged @I1@ | jq '.ancestors[] | select(.rated_citation_count == 0)'
 ```
 
 ```text
@@ -410,7 +430,7 @@ through a step-parent (`PEDI OTHER`) is marked `OTHER`:
 
 ```sh
 gedcom relatives family.ged I1
-gedcom relatives --format json family.ged I1 | jq '.[].relatives[] | select(.relationship == "child")'
+gedcom relatives --format json family.ged I1 | jq '.people[].relatives[] | select(.relationship == "child")'
 ```
 
 ```text
@@ -424,13 +444,14 @@ child	@F3@	@I10@	Jill /Sample/	1945		birth
 
 Several people can be given in one call, which reads the file once, and `-`
 reads more xrefs from stdin, as for [`extract`](#extract). Each person's lines
-follow in turn, each starting with its `self` line. `--format json` prints an
-array with one object per person, for one person as for several:
+follow in turn, each starting with its `self` line. `--format json` lists
+under `people` one object per person, for one person as for several, a field
+empty in text being `null`:
 
 ```sh
 gedcom relatives --format json family.ged I1 I2 I3
 printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
-gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -
+gedcom duplicates --format json old-export.ged family.ged | jq -r '.pairs[].b.xref' | gedcom relatives --format json family.ged -
 ```
 
 ### chart tree
@@ -461,44 +482,48 @@ the graph. To chart a branch, cut it first with [`extract`](#extract).
 ### chart pedigree
 
 Draws a classic box pedigree chart as SVG: the person at the left, parents
-to the right, grandparents beyond, one column per generation for
-`--generations N` (default 4). The CLI lays it out itself; no Graphviz is
-needed. Convert the SVG to PDF with `rsvg-convert`, or print it from a
+to the right, grandparents beyond, one column per generation.
+`--generations N` draws N generations beyond the person (default 3, at most
+9). The CLI lays it out itself; no Graphviz is needed. Convert the SVG to PDF with `rsvg-convert`, or print it from a
 browser.
 
 ```sh
 gedcom chart pedigree family.ged @I1@ -o chart.svg && rsvg-convert -f pdf -o chart.pdf chart.svg
-gedcom chart pedigree --generations 5 --all family.ged I1 -o charts/
+gedcom chart pedigree --generations 4 --continuations family.ged I1 -o charts/
 ```
 
 Boxes are numbered as in an Ahnentafel (the person is 1, the father of n is
 2n, the mother 2n+1) and hold the name and the birth, death and marriage
 dates and places the file holds; the marriage is on the father's box. An
 ancestor in the last column with parents in the file is marked "continued on
-chart N"; `--all` writes those continuation charts too, each reading "from
+chart N"; `--continuations` writes those continuation charts too, each reading "from
 chart N, no. M", into the existing directory `-o` names (`pedigree-1.svg`, ...) or
 under the file prefix it names (`-o smith` writes `smith-1.svg`, ...). An
 ancestor reached twice, as in a cousin marriage, is drawn in full once and
 elsewhere as a dashed box reading "see chart N, no. M". Only birth links are
 followed, as in [`ancestors`](#ancestors-and-descendants). `--format json`
-writes the charts' boxes instead of SVG.
+writes the charts' boxes instead of SVG, under `charts`: each box has its
+`number`, and a repeat its `see`, `{"chart": N, "number": M}`; a continuation
+chart says which box it `continues`. An unknown ancestor has no box.
 
 ### chart fan
 
 Draws a fan chart as SVG: the person at the center, each generation of
 ancestors in a ring beyond, the father's ancestors on the left half and the
-mother's on the right, for `--generations N` (default 5, at most 8). `--arc`
+mother's on the right. `--generations N` draws N generations beyond the
+person (default 4, at most 7). `--arc`
 spans 180 degrees (the default), 240 or 360. Like `chart pedigree` it needs
 no Graphviz; convert the SVG to PDF with `rsvg-convert` or print it from a
 browser.
 
 ```sh
 gedcom chart fan family.ged @I1@ -o fan.svg && rsvg-convert -f pdf -o fan.pdf fan.svg
-gedcom chart fan --generations 7 --arc 360 --color line family.ged I1 -o fan.svg
+gedcom chart fan --generations 6 --arc 360 --color line family.ged I1 -o fan.svg
 ```
 
 Each segment is the place of an Ahnentafel number and holds the name and the
-years of birth and death; in the outer rings, from the fifth generation on,
+years of birth and death; in the outer rings, from the fourth generation
+beyond the person on,
 the name alone runs along the radius. Text shrinks to fit its segment, and a
 name too long for it is cut to the surname. An ancestor not in the file
 leaves their segment, and their ancestors', empty but outlined. `--color
@@ -506,13 +531,14 @@ generation` (the default) colors each ring; `--color line` colors the four
 grandparents' quarters. An ancestor reached twice fills every segment they
 hold. Only birth links are followed, as in
 [`ancestors`](#ancestors-and-descendants). `--format json` writes the
-segments, empty ones included, instead of SVG.
+segments instead of SVG, under `segments`, each with its `number`; an empty
+segment is left out, as `chart pedigree` leaves out an unknown ancestor.
 
 ### chart descendants
 
 Draws a drop-line descendant chart as SVG: the person at the top, each
-generation of descendants in its own row below, for `--generations N`
-(default all). Like `chart pedigree` it needs no Graphviz, and the page is as
+generation of descendants in its own row below. `--generations N` draws N
+generations beyond the person (default all). Like `chart pedigree` it needs no Graphviz, and the page is as
 large as the chart needs; convert the SVG to PDF with `rsvg-convert` or print
 it from a browser.
 
@@ -530,7 +556,8 @@ reached twice, as when descendants marry each other, is drawn in full once
 and elsewhere as a dashed box reading "see N". Only birth links are
 followed, as in [`descendants`](#ancestors-and-descendants); `--all-links`
 follows the others too. `--format json` writes the chart's places instead of
-SVG.
+SVG, under `boxes`: each has its `daboville` number, and a repeat its `see`,
+`{"daboville": "1.2.1"}`; each family lists its `children` by xref.
 
 ### validate
 
@@ -580,7 +607,8 @@ with the family as related xref.
 A finding's xref is the record it is about or, for a decode finding, the
 record its line is in, ready for `get` and `put`. A decode finding in the
 header or outside any record has none. In `--format json` it is the `xref`
-key, absent when there is none.
+key, `null` when there is none, as are a finding's `line`, `related_xref` and
+`context` when it has none.
 
 A file with nothing to report prints `family.ged: no findings`. The exit code
 is `1` whenever the file has an error-severity finding, with the report still
@@ -621,7 +649,7 @@ for review, not conclusions; nothing is merged or written:
 ```sh
 gedcom duplicates old-export.ged family.ged
 gedcom duplicates --min-score 0.9 old-export.ged family.ged
-gedcom duplicates --format json old-export.ged family.ged | jq '.[] | [.a.xref, .b.xref]'
+gedcom duplicates --format json old-export.ged family.ged | jq '.pairs[] | [.a.xref, .b.xref]'
 ```
 
 ```text
@@ -650,11 +678,11 @@ gedcom duplicates --relatives old-export.ged family.ged
 pairs at the chosen `--min-score`, so a person held twice in each file is one
 group rather than four pairs. Each group lists its members' xrefs in each
 file and the pairs, with scores, that join them; in JSON a group is an object
-with `a`, `b` and `pairs`:
+with `a_xrefs`, `b_xrefs` and `pairs`:
 
 ```sh
 gedcom duplicates --groups old-export.ged family.ged
-gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.[0].b[]' | gedcom relatives family.ged -
+gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.groups[0].b_xrefs[]' | gedcom relatives family.ged -
 ```
 
 ```text
@@ -665,7 +693,7 @@ group 2: a @I2@; b @I1@
   0.70	@I2@	Ben /Example/	21 JUL 1899		false	@I1@	Ben /Example/			true
 ```
 
-Once a pair is confirmed, [`merge-people`](#merge-people-and-merge-families)
+Once a pair is confirmed, [`merge people`](#merging-people-and-families)
 folds one into the other.
 
 ### diff
@@ -692,7 +720,9 @@ changed	@I1@	INDI
 ```
 
 Only changes in meaning are reported, and the header is left out by default;
-the help says what counts. Finding differences is not a failure: `diff` exits
+the help says what counts. In `--format json` each changed record's hunks give
+the structure's tag `path` (`INDI.BIRT`) with the lines `removed` and
+`added`, and the files are `old_file` and `new_file`. Finding differences is not a failure: `diff` exits
 `0` either way.
 
 ### media check
@@ -701,8 +731,10 @@ Reports whether each `FILE` reference resolves to a file under a media
 folder, and each 7.0 `CROP` on a record's media link that does not lie inside
 its image, read from the folder. Crops whose image cannot be read (a missing
 file, a URL, or a format other than PNG, JPEG or GIF) are listed as
-`crop-unchecked` with the reason, and do not change the exit code: it exits
-`1` when any reference is missing or any crop lies outside its image. The media files are only looked at, never changed:
+`crop-unchecked` with the reason (the `FILE`'s status, `no-media-record`,
+`no-file` or `not-an-image`), and do not change the exit code: it exits
+`1` when any reference is missing or any crop lies outside its image. In
+`--format json` they are under `crops_outside` and `unchecked_crops`. The media files are only looked at, never changed:
 
 ```sh
 gedcom media check --root media family.ged
@@ -746,8 +778,11 @@ record level). `--page` picks between citations of one source under one
 structure by their `PAGE`. The `OBJE` line goes last under the `SOUR` line
 and every other line is written as read. A target that matches no citation,
 or more than one, is refused with the record's citations of that source
-listed, and nothing is written. In `--batch`, columns five to seven are the
-source, the `--in` path and an optional `PAGE`:
+listed: nothing is written and the command exits `1`, with a `refused` line
+for the row (in JSON, `refused`, each with `row`, `xref` and a `reason` of
+`no-citation` or `several-citations`); a row that exits `3` comes first, and
+refused rows are reported once no row does. In `--batch`, columns five to seven
+are the source, the `--in` path and an optional `PAGE`:
 
 ```sh
 gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o out.ged
@@ -759,7 +794,8 @@ gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o
 
 A citation's report line carries the citation's path, with every position, as
 a fifth column; a record link's line has four. Scripts that read both kinds
-can use `--format json`, where it is the `citation` field.
+can use `--format json`, where it is the `citation` field (`null` for a record
+link), beside `from` (the record linked from), `object`, `media_file` and `action`.
 
 ### media set
 
@@ -767,9 +803,11 @@ Sets the `FILE`, and with `--form` the `FORM`, of an `OBJE` record that
 already exists, such as one an export left with an empty `FILE`, and writes
 the result to a new file. The record keeps its xref, its other lines and every
 link to it. A `FILE` that holds another path is replaced only with
-`--replace`, and a record with more than one `FILE` is refused. `--root`
-checks each path as `media add` does. A tab-separated file of xref, path and
-an optional `FORM` is applied whole or not at all:
+`--replace`, and a record with more than one `FILE` is refused: nothing is
+written and the command exits `1`, with the refused rows reported as
+`media add` reports them (reasons `other-file`, `several-files`, `no-file`).
+`--root` checks each path as `media add` does. A tab-separated file of xref,
+path and an optional `FORM` is applied whole or not at all:
 
 ```sh
 gedcom media set family.ged --root media @O1@ photos/ada.jpg -o out.ged
@@ -790,8 +828,9 @@ gets one where the file's version puts it: `2 TITL` under the `FILE` in 5.5.1
 and 7.0, `1 TITL` in 5.5. A record with more than one `FILE` is refused unless
 `--file` names one by its path; that `FILE` gets its own `2 TITL`, leaving any
 record-level `TITL` alone, and a 5.5 record, whose title would be shared, is
-refused. A tab-separated file of xref, title and an
-optional `FILE` path is applied whole or not at all:
+refused. A refused row writes nothing and exits `1`, reported as `media add`
+reports one; `--help` lists the reasons. A tab-separated file of xref, title
+and an optional `FILE` path is applied whole or not at all:
 
 ```sh
 gedcom media title family.ged @O1@ "Example portrait" -o out.ged
@@ -841,7 +880,7 @@ pulled in. `-` reads xrefs from stdin, so a branch can come from
 
 ```sh
 gedcom extract tree.ged @I1@ @I2@ -o couple.ged
-gedcom descendants --format json tree.ged I1 | jq -r '.[].xref' | gedcom extract tree.ged - -o branch.ged
+gedcom descendants --format json tree.ged I1 | jq -r '.descendants[].xref' | gedcom extract tree.ged - -o branch.ged
 gedcom extract --redact-living --strip-submitter tree.ged I1 -o share.ged
 ```
 
@@ -854,6 +893,8 @@ wrote couple.ged: 6 records, 2 individuals, 1 family, 2 pointers dropped, header
 A pointer to an individual or family left out (a family's `HUSB` for a
 parent not extracted) is removed, so the output has no dangling pointers;
 [`combine`](#combine) with `--strategy zip` puts the restorable ones back.
+In `--format json` they are under `dropped`, each with `from`, `path` and
+`to` as [`delete`](#delete) lists pointers, `restorable` and `position`.
 The output carries the input's header, [stamped](#conventions), and its
 submitter, contact details included: read the help on what
 `--strip-submitter` does and does not remove before sharing a file.
@@ -898,7 +939,9 @@ so a record put back unedited leaves the output byte-identical. What the
 decoder could not read cleanly in the records file is reported as `validate`
 reports it, with its xref and its line number in that file; an error stops
 the write. Pointers are not checked: run `validate` on the output. The header
-is written as read; `--stamp` [stamps](#conventions) it.
+is written as read; `--stamp` [stamps](#conventions) it. In `--format json`,
+`fragment` names the records file, and `replaced`, `added` and `unchanged`
+list the records, each with its `xref` and `type`, as `diff` lists them.
 
 ### put-header
 
@@ -921,11 +964,13 @@ Every line outside the header is written exactly as it was read, and a header
 put back unedited leaves the output byte-identical. A header whose `GEDC.VERS`
 or `CHAR` differs from the file's, as `get` prints it, is refused: that is
 `convert`'s job. What the version requires of a header (`SOUR`, `SUBM`) is
-not checked: run `validate` on the output.
+not checked: run `validate` on the output. In `--format json`, `fragment`
+names the header file and `header_replaced` is `false` for an unchanged one.
 
 ### delete
 
-Removes records by xref. While other records still point at them, it writes
+Deletes whole records by xref; [`strip`](#strip) removes lines inside
+records by tag path. While other records still point at them, it writes
 nothing, lists each pointer (the record holding it, the tag path to it, the
 record it points at) and exits `1`:
 
@@ -939,7 +984,9 @@ references (1)
   @F1@	FAM.HUSB	@I2@
 ```
 
-### name
+`-` reads more xrefs from stdin, as for [`get`](#get).
+
+### edit-name
 
 Edits one of a person's names, addressed by its position among the person's
 `NAME` lines, counted from 1 in file order. It can move the name, with every
@@ -949,7 +996,7 @@ text before, between and after the slashes and removing a part left empty.
 Citations and notes under the name stay as they are:
 
 ```sh
-gedcom name family.ged @I1@ 2 --move-to 1 --type birth -o fixed.ged
+gedcom edit-name family.ged @I1@ 2 --move-to 1 --type birth -o fixed.ged
 ```
 
 ```text
@@ -961,7 +1008,8 @@ wrote fixed.ged: @I1@ name 2, now name 1
 Which name is right is yours to say; the command infers nothing. The output
 is validated before it is written: an edit that adds a finding the input did
 not have, such as a `TYPE` GEDCOM 7.0 does not define, writes nothing and
-exits `1`.
+exits `1`. In `--format json` the name is at `position` and, after
+`--move-to`, at `new_position`, with its lines `lines_before` and `lines_after`.
 
 ### retag
 
@@ -982,12 +1030,13 @@ wrote out.ged: 34 lines INDI._MILT renamed EVEN, 34 lines added, 24 records chan
 ```
 
 A structure that already has a line `--add` would add is reported with its
-xref and line, and nothing is written. The output is validated before it is
-written, as `name` does: an edit that adds a finding the input did not have,
+xref and line, and nothing is written. In `--format json` the counts are
+`lines_renamed`, `lines_added` and `records_changed`. The output is validated before it is
+written, as `edit-name` does: an edit that adds a finding the input did not have,
 such as an `EXID` under a citation, where GEDCOM 7.0 permits none, writes
 nothing and exits `1`. A path no line is at writes the file byte-identical.
 
-### remove
+### strip
 
 Removes every line at one tag path, with every line under it: the bulk edit
 for bookkeeping a record no longer needs, such as an importer's ids and
@@ -1000,7 +1049,7 @@ xrefs can carry notes:
 
 ```sh
 gedcom list --vendor family.ged tags
-gedcom remove family.ged OBJE._OID @O1@ @O2@ -o out.ged
+gedcom strip family.ged OBJE._OID @O1@ @O2@ -o out.ged
 ```
 
 ```text
@@ -1011,7 +1060,9 @@ A named xref the file lacks, or of another record type than the path's, is
 an error. The command decides nothing: the output is validated before it is
 written, as `retag` does, and a removal that adds a finding the input did not
 have, such as a media record left with no `FILE`, writes nothing and exits
-`1`. A path no line is at writes the file byte-identical.
+`1`. A path no line is at writes the file byte-identical. In `--format json`
+the counts are `lines_removed`, `substructures_removed` and
+`records_changed`, and `xrefs` lists the xrefs given (`[]` for none).
 
 ### hoist
 
@@ -1025,7 +1076,7 @@ substructures each up by as many levels: `INDI.SEX.SOUR` becomes
 parent: `INDI.BIRT.SOUR.PAGE` puts `PAGE` at level 1 of the `INDI`. A moved
 structure equal to one already at the record, with the
 same lines under it, is dropped rather than repeated. Xrefs after the path
-limit it to the records they name, as for `remove`:
+limit it to the records they name, as for `strip`:
 
 ```sh
 gedcom hoist family.ged INDI.SEX.SOUR -o out.ged
@@ -1041,7 +1092,8 @@ wrote out.ged: 3 lines INDI.SEX.SOUR moved to the record, 1 dropped as repeats, 
 The command decides nothing: the output is validated before it is written,
 as `retag` does, and a move that adds a finding the input did not have, such
 as a `DATE` moved to an `INDI`, writes nothing and exits `1`. A path no line
-is at writes the file byte-identical.
+is at writes the file byte-identical. In `--format json` the counts are
+`lines_moved` and `lines_dropped`, in all and per record `changed`.
 
 ### move-value
 
@@ -1073,7 +1125,11 @@ that has one already, `prepend PLAC` on an event with no `PLAC` or to a
 substructures no action accounts for. The command decides nothing:
 which values are building names is the table's to say. The output is
 validated before it is written, as `retag` does, and a table with no rows
-writes the file byte-identical.
+writes the file byte-identical. In `--format json` each table row is under
+`moves`, by its `row` (its table line), with its action as written in `move`
+and `values_moved`; the rows that matched nothing are `unmatched_rows`, and a
+line refused gives its `reason`: `occupied`, `missing`, `conflict`,
+`described` or `substructures`.
 
 ### fold-publ
 
@@ -1083,7 +1139,7 @@ hold them; `validate` reports them as not permitted under `PUBL`. The value
 is written in citation order, `<place>: <publisher>, <date>`, leaving out a
 part that is missing, and the `DATE` and `PLAC` lines are removed.
 Xrefs after the file limit it to the source records they name, as for
-`remove`:
+`strip`:
 
 ```sh
 gedcom fold-publ family.ged -o out.ged
@@ -1097,9 +1153,10 @@ wrote out.ged: 2 PUBL folded
 
 A `PUBL` with two `DATE` or two `PLAC` lines, or a `DATE` or `PLAC` with
 lines under it other than its continuation lines, such as a `MAP`, is
-reported with its record and line, and nothing is written. The output is
-validated before it is written, as `retag` does, and a file with no `PUBL`
-to fold is written byte-identical.
+reported with its record and line, and nothing is written (JSON `reason`
+`repeated` or `substructures`). The output is validated before it is written,
+as `retag` does, and a file with no `PUBL` to fold is written byte-identical.
+In `--format json` each `PUBL` folded gives its value `before` and `after`.
 
 ### keep-latest-chan
 
@@ -1110,7 +1167,7 @@ as `CARDINALITY_EXCEEDED`; only the latest says when the record last
 changed. The latest is decided by `DATE`, then `TIME`, in every record type.
 A removed `CHAN`'s `NOTE` and `SNOTE` lines are reported, a pointer by its
 xref, since they may say what the kept one does not. Xrefs after the file limit it to the
-records they name, as for `remove`:
+records they name, as for `strip`:
 
 ```sh
 gedcom keep-latest-chan family.ged -o out.ged
@@ -1126,8 +1183,11 @@ wrote out.ged: 1 CHAN removed from 1 record, 1 record skipped
 
 A record with a `CHAN` whose `DATE` is missing or not an exact date, or
 whose `TIME` is not a time, or whose latest `CHAN` lines tie, is reported as
-skipped and left as read. A record with one `CHAN` is unchanged, and a file
-with no repeated `CHAN` is written byte-identical.
+skipped and left as read (JSON `reason` `unreadable` or `tie`, with the
+`chan_lines`). A record with one `CHAN` is unchanged, and a file with no
+repeated `CHAN` is written byte-identical. In `--format json` each record
+changed gives the `latest` `CHAN` and those `removed`, each with its `line`,
+`date`, `time` and `notes`.
 
 ### add-event
 
@@ -1159,8 +1219,10 @@ Each event goes at the end of its record as `1 MARR`, `2 DATE`, `2 SOUR` and
 `3 PAGE` lines, the date written as `rewrite-dates` writes it. A record that
 already has an event of that tag is refused and named in the report, and the
 other events are still added; `--repeat` adds a second one anyway. In JSON,
-a refused event's `existing` is the input line of the event already there,
-or `0` when an earlier event of the table added it. An xref
+a refused event's `existing_line` is the input line of the event already
+there, or `null` when an earlier event of the table added it, whose table
+rows are then its `existing_rows`; the counts are `events_added`,
+`citations_added` and `records_changed`. An xref
 the file lacks, a source that is not a `SOUR` record, a date gedcom-go does
 not parse or a malformed row is reported with its table line, and nothing is
 written. The command decides nothing: the output is validated before it is
@@ -1181,16 +1243,17 @@ gedcom rewrite-dates family.ged -o out.ged
 
 ```text
 wrote out.ged: 3 DATE rewritten, 2 skipped, 1 record changed
-  skipped	@I2@	line 18	not a date	7 June 1882
-  skipped	@I2@	line 20	not a date	about 1923
+  skipped	@I2@	line 18	not-a-date	7 June 1882
+  skipped	@I2@	line 20	not-a-date	about 1923
 ```
 
 A value is rewritten only when gedcom-go parses it as a date and parses the
 rewritten value to the same date, so only the spelling changes. Anything else
-is left as written and listed as skipped, with its xref and line: a value that
-is not a date, such as a month spelled out, or a 5.5.1 date phrase in
-parentheses. Making a date of one is an edit for `put`. `--format json` also
-lists each rewritten line with its old and new value.
+is left as written and listed as skipped, with its xref, line and reason: a
+value that is `not-a-date`, such as a month spelled out, a 5.5.1 date
+`phrase` in parentheses, or a value `continued` on `CONC` or `CONT` lines.
+Making a date of one is an edit for `put`. `--format json` also lists each
+rewritten line with its `before` and `after` value.
 
 A 5.5 or 5.5.1 file has its letter case rewritten and keeps its leading zeros:
 5.5.1 does not advise against them, and writes the year 96 as `096`. Only
@@ -1222,23 +1285,30 @@ transformations (2)
   ...
 ```
 
-A conversion that loses data still writes the output and exits `0` unless
+The report ends with what validation finds in the output, its errors and
+warnings, as `validate` reports them (`counts` and `findings` in JSON). A
+conversion that loses data still writes the output and exits `0` unless
 asked to fail. 5.5 is not a target, since 5.5 does not allow UTF-8. Text from
 an ANSEL file is written decomposed (a letter followed by a combining
 accent), as gedcom-go decodes it.
 
-### merge-people and merge-families
+### merge
 
-`merge-people` folds one individual into another, once you have confirmed
+`gedcom merge` folds one record into another of its type: `merge people`,
+`merge families`, `merge sources`, `merge repositories` and `merge media`.
+
+#### Merging people and families
+
+`merge people` folds one individual into another, once you have confirmed
 they are the same person (say, a pair [`duplicates`](#duplicates) found);
 nothing is merged on its own. The first xref is kept, the second is dropped,
-and the result is written to a new file. `merge-families` does the same for
+and the result is written to a new file. `merge families` does the same for
 two families:
 
 ```sh
-gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
-gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged
-gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
+gedcom merge people family.ged @I1@ @I7@ -o merged.ged
+gedcom merge families merged.ged @F1@ @F4@ -o merged2.ged
+gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.merges[].moved[] | select(.conflict)'
 ```
 
 ```text
@@ -1255,7 +1325,7 @@ Each line says what happened to one substructure or pointer. A `conflict`
 was moved, but the kept record already held that tag with other lines: one
 fact stated two ways, or two facts, so check which. A `candidate` is a pair
 of families the kept person is now a spouse in with the same partner, which
-`merge-people` leaves for `merge-families`. Run `validate` on the result.
+`merge people` leaves for `merge families`. Run `validate` on the result.
 
 A line the record may hold only once, such as `SEX`, is folded into the kept
 record's when the value is the same and no line under it that may occur once
@@ -1277,13 +1347,13 @@ conflicts. `--help` gives the full rule.
 
 After [`combine`](#combine), the second file is often trusted for its new
 people and their links but not for what it says about people the tree
-already has. `merge-people --links-only` takes only the dropped person's
+already has. `merge people --links-only` takes only the dropped person's
 family links (`FAMC` and `FAMS`, with the lines under them, such as `PEDI`),
 repoints every pointer to them as usual, and reports each other substructure
 (names, events, notes, citations) as `discarded`, a line the output lacks:
 
 ```sh
-gedcom merge-people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
+gedcom merge people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
 ```
 
 ```text
@@ -1295,8 +1365,11 @@ repointed	@B_F3@	FAM.HUSB
 
 The JSON report lists them under `discarded`, which is present (empty when
 nothing was discarded) whenever `--links-only` is given. A dropped person with no
-family links is refused, and `--links-only` can't be given with
-`--fold-events`. It works with `--batch` and several drops.
+family links is refused: nothing is written and the command exits `1`, with a
+`refused` line per pair (JSON `refused`, each with `row`, `keep`, `drop` and
+the `reason` `no-family-links`, present whenever `--links-only` is given).
+`--links-only` can't be given with `--fold-events`. It works with `--batch`
+and several drops.
 
 A record only a discarded line pointed at, such as a source cited under a
 discarded birth, stays in the file, and `validate` does not report it. Check
@@ -1304,12 +1377,101 @@ the sources the discarded lines cite with [`refs`](#refs), which lists
 nothing for a record nothing points at, and remove the ones you don't need
 with [`delete`](#delete).
 
+#### Merging sources, repositories and media
+
+`merge sources` folds one source record into another: a file combined from
+two exports of one site often holds the same source many times. Every
+citation of the dropped source is repointed to the kept one, with its own
+lines (`PAGE`, `DATA`, vendor tags) untouched, and the dropped source is
+removed. `merge repositories` does the same for two repositories, repointing
+the sources' `REPO` lines:
+
+```sh
+gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
+gedcom merge repositories merged.ged @R1@ @R2@ -o merged2.ged
+gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.merges[].dropped'
+```
+
+```text
+conflict	_APID	1 _APID 1,5678::0
+dropped	TITL	1 TITL Example parish register, 1800-1850	1 TITL Example parish register
+deduplicated	REPO	1 REPO @R1@
+repointed	@F1@	FAM.SOUR
+```
+
+The report is the merge people one, with one more kind of line. A line a
+source or repository may hold only once (`TITL`, `AUTH`, `PUBL`, `NAME`,
+`ADDR` and so on) is carried when the kept record has none; when the kept
+record holds a different one, it stays, and the dropped record's is reported
+as `dropped`, beside the kept one, and is not in the output. Other lines
+(`NOTE`, `REFN`, vendor tags such as `_APID`) are carried, and reported as a
+`conflict` when the kept record already held that tag with other lines.
+`--help` lists what each command carries. Run `validate` on the result.
+
+`merge media` does the same for two multimedia (`OBJE`) records, such as one
+photo an export wrote twice, repointing every `OBJE` link to the dropped
+record:
+
+```sh
+gedcom merge media family.ged @O1@ @O2@ -o merged.ged
+```
+
+```text
+moved	NOTE	1 NOTE Scanned from the family album
+folded	FILE	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820
+dropped	TITL	2 TITL Ada, 1820	2 TITL Portrait
+repointed	@I2@	INDI.BIRT.SOUR.OBJE
+repointed	@I2@	INDI.BIRT.OBJE
+collapsed	@I1@	INDI.OBJE
+```
+
+A `FILE` the kept record holds with the same path is `folded` into it, with
+the lines under it the kept one lacks; a `FILE` with another path is carried
+beside the kept one and reported as a `conflict`, since the record then names
+two files. A record that linked both is left with one link, the other
+`collapsed`; a `TITL` (or, in 7.0, a `CROP`) under the removed link that
+differs from the kept link's is reported as `dropped`.
+
+One run can merge many pairs, on all five merge commands. Name several drops
+after the keep (`-` reads more from stdin), or give `--batch` a
+tab-separated file of pairs, one per line: keep, then drop:
+
+```sh
+gedcom merge sources family.ged @S1@ @S7@ @S9@ -o merged.ged
+gedcom merge sources family.ged --batch pairs.tsv -o merged.ged
+```
+
+```text
+# pairs.tsv
+@S1@	@S7@
+@S2@	@S8@
+```
+
+The merges run in the order given, each on the result of the one before, so
+the output is the file the same pairs give merged one per run, each run on the
+last one's output. A record an earlier pair kept may be dropped by a later
+one. Every pair is checked first: one that names a missing record or one of
+another type, merges a record into itself, or names a record an earlier pair
+dropped is reported by argument or by line, and nothing is written: a bad
+`--batch` row exits `3`, as a malformed table, and so does a missing record
+or one of another type given as an argument; merging a record into itself or
+naming a drop twice on the command line exits `2`. The report lists each
+pair's lines in turn, each starting with the pair's keep and drop. A single
+`<keep> <drop>` prints the report above, unlabeled.
+`--format json` gives one report for the file written, with one report per
+pair under `merges`, for a single pair too: `keep`, `drop`, and a list per
+kind of line, `repointed` and `collapsed` holding pointers with `from`,
+`path` and `to` as [`delete`](#delete) lists them, and `moved` each
+substructure with its `conflict`, `true` or `false`. On every merge command
+`--stamp` [stamps](#conventions) the header, which is otherwise written as
+read.
+
 ### repeated-events
 
 Reports the events one individual or family already holds twice: what a
 file is left with by merges made without `--fold-events`, or by an import.
 Two events are the same by the rule `--fold-events` folds by, which
-`gedcom repeated-events --help` and `gedcom merge-people --help` both give;
+`gedcom repeated-events --help` and `gedcom merge people --help` both give;
 an event with no `DATE` (a residence with only an address) is never
 reported. `--fold` folds each group into its first event, as `--fold-events`
 does, and writes the result to a new file:
@@ -1327,15 +1489,20 @@ repeated	@F1@	MARR	1 MARR | 2 DATE 12 JUN 2000 | 2 PLAC Exampletown	1 MARR | 2 D
 
 With `--fold`, the report lists each event removed as `folded`, with the
 record, its lines and those of the event it was folded into, as
-`merge-people` does. Records with nothing to fold are written as read, and
+`merge people` does. Records with nothing to fold are written as read, and
 folding the output again folds nothing.
+
+In `--format json` each group's `members` gives each event's `position` and
+`lines`. The position is the event's place among the record's lines with its
+tag, from 1: what [`fold-event`](#fold-event) `--keep` and `--drop` take, to
+fold one event of a group into another by hand.
 
 ### repeated-names
 
 Reports the names one individual holds twice, often with different citations
 under each copy, and with `--fold` folds each into the first, writing a new
 file. Two names are the same when their values are equal by the rule
-`list names` gives `same_as` by, their `TYPE`s agree (or neither has one),
+`list names` gives `see` by, their `TYPE`s agree (or neither has one),
 and each name piece (`GIVN`, `SURN`, `NSFX` and the rest) both have is
 written identically; a piece only one has does not keep them apart.
 `gedcom repeated-names --help` gives the full rule:
@@ -1380,91 +1547,10 @@ or a different value of the event itself, is a conflict: with
 `NOTE <prefix><TAG> <value>`; without it, nothing is written and the exit
 code is 1, so no value is dropped silently. `--batch` reads tab-separated
 rows of xref, tag, keep and drop, counted in the input as read, and applies
-every row or none. The output is validated before it is written, as for
-`retag`, and every other line of the file is written as read.
-
-### merge-sources, merge-repositories and merge-media
-
-`merge-sources` folds one source record into another: a file combined from
-two exports of one site often holds the same source many times. Every
-citation of the dropped source is repointed to the kept one, with its own
-lines (`PAGE`, `DATA`, vendor tags) untouched, and the dropped source is
-removed. `merge-repositories` does the same for two repositories, repointing
-the sources' `REPO` lines:
-
-```sh
-gedcom merge-sources family.ged @S1@ @S7@ -o merged.ged
-gedcom merge-repositories merged.ged @R1@ @R2@ -o merged2.ged
-gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
-```
-
-```text
-conflict	_APID	1 _APID 1,5678::0
-dropped	TITL	1 TITL Example parish register, 1800-1850	1 TITL Example parish register
-deduplicated	REPO	1 REPO @R1@
-repointed	@F1@	FAM.SOUR
-```
-
-The report is the merge-people one, with one more kind of line. A line a
-source or repository may hold only once (`TITL`, `AUTH`, `PUBL`, `NAME`,
-`ADDR` and so on) is carried when the kept record has none; when the kept
-record holds a different one, it stays, and the dropped record's is reported
-as `dropped`, beside the kept one, and is not in the output. Other lines
-(`NOTE`, `REFN`, vendor tags such as `_APID`) are carried, and reported as a
-`conflict` when the kept record already held that tag with other lines.
-`--help` lists what each command carries. Run `validate` on the result.
-
-`merge-media` does the same for two multimedia (`OBJE`) records, such as one
-photo an export wrote twice, repointing every `OBJE` link to the dropped
-record:
-
-```sh
-gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
-```
-
-```text
-moved	NOTE	1 NOTE Scanned from the family album
-folded	FILE	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820	1 FILE photos/ada.jpg | 2 FORM image/jpeg | 2 TITL Ada Example, about 1820
-dropped	TITL	2 TITL Ada, 1820	2 TITL Portrait
-repointed	@I2@	INDI.BIRT.SOUR.OBJE
-repointed	@I2@	INDI.BIRT.OBJE
-collapsed	@I1@	INDI.OBJE
-```
-
-A `FILE` the kept record holds with the same path is `folded` into it, with
-the lines under it the kept one lacks; a `FILE` with another path is carried
-beside the kept one and reported as a `conflict`, since the record then names
-two files. A record that linked both is left with one link, the other
-`collapsed`; a `TITL` (or, in 7.0, a `CROP`) under the removed link that
-differs from the kept link's is reported as `dropped`.
-
-One run can merge many pairs, on all five merge commands. Name several drops
-after the keep, or give `--batch` a tab-separated file of pairs, one per
-line: keep, then drop. Blank lines and lines starting with `#` are skipped:
-
-```sh
-gedcom merge-sources family.ged @S1@ @S7@ @S9@ -o merged.ged
-gedcom merge-sources family.ged --batch pairs.tsv -o merged.ged
-```
-
-```text
-# pairs.tsv
-@S1@	@S7@
-@S2@	@S8@
-```
-
-The merges run in the order given, each on the result of the one before, so
-the output is the file the same pairs give merged one per run, each run on the
-last one's output. A record an earlier pair kept may be dropped by a later
-one. Every pair is checked first: one that names a missing record or one of
-another type, merges a record into itself, or names a record an earlier pair
-dropped is reported by argument or by line, and nothing is written. The
-report lists each pair's lines in turn, each starting with the pair's keep
-and drop. A single `<keep> <drop>` prints the report above, unlabeled.
-`--format json` gives an array of reports, one per pair, for a single pair
-too. On every merge command
-`--stamp` [stamps](#conventions) the header, which is otherwise written as
-read.
+every row or none; a bad row exits `3`. The output is validated before it is written, as for
+`retag`, and every other line of the file is written as read. In
+`--format json` each fold gives its `keep_position` and `drop_position`, and
+its `row` in the `--batch` file (`null` without one).
 
 ### combine
 
@@ -1489,7 +1575,12 @@ cousin.ged	@I1@	@C_I1@
 ```
 
 Each renamed xref is a line (file, old, new). The header is the first
-file's, [stamped](#conventions) unless `--keep-header` is given.
+file's, [stamped](#conventions) unless `--keep-header` is given. In
+`--format json` the counts of the file written are `record_count`,
+`individual_count` and `family_count`; each header value of a later file that
+was dropped is under `header_conflicts`, with `kept_value` and
+`dropped_value`; and a `zip` conflict gives its `reason`: `type`, `value`,
+`lines` or `untagged`.
 
 ## Conventions
 
@@ -1500,13 +1591,25 @@ These hold for every command, so scripts and agents can rely on them:
   or `combine` dropping a later file's header values) or that a
   pointer was dropped (`extract`). A write command given `-o -` puts the file
   on stdout and its report on stderr; with `--format json` stderr then holds
-  only that JSON report.
+  only that JSON report, on exit `1` too.
 - **A terminal is never sent a file's control characters.** When stdout or
   stderr is a terminal, each control character but the newline and the tab is
   written escaped (`\x1b` for an escape), so a file from someone else cannot
   retitle the terminal or hide lines. Output that is piped or redirected is
   written as it is: `get` still prints what `put` takes back.
 - **`--format json`** gives machine-readable output; the default is text.
+  Every report is one JSON object, never a bare array, so a key can be added
+  to it: a command that lists things puts them under a key (`list`'s under
+  `items`). A command that writes a file reports `input` (the file read,
+  `stdin` for `-`), `output` (the file written, `stdout` for `-o -`),
+  `written`, `stamped` and `stamped_from` (the `SOUR` the stamp replaced, or
+  `null`) before its own keys. A key means the same thing, with the same
+  type, in every command (the glossary in
+  [CONTRIBUTING.md](CONTRIBUTING.md#json-keys)). Every key is always
+  present: a list with nothing in it is `[]`, and a value that is not known
+  or does not apply, such as a missing date or the header where a record
+  would be, is `null`, never `""` or `0`. A `reason` or `action` is a
+  lowercase token the command's help lists.
 - **The header names who wrote the file.** `extract` and `combine` make a new
   dataset, so they stamp its header: the input's `SOUR` structure is replaced
   by `1 SOUR gedcom-cli`, with `VERS` (what `gedcom --version` prints) and
@@ -1532,7 +1635,7 @@ These hold for every command, so scripts and agents can rely on them:
   | `0` | The command succeeded. |
   | `1` | The command ran and its report says no: a check found a problem, or an edit was refused and nothing was written. The report is on stdout (on stderr with `-o -`), in the format asked for. |
   | `2` | The command line was wrong. |
-  | `3` | The command could not run: an unreadable file, a decode error, no such record, a malformed table. Stderr says why; there is no report. |
+  | `3` | The command could not run: an unreadable file, a decode error, no such record or an xref the file defines more than once, a malformed table (any bad row of a `<table.tsv>` or `--batch` file). Stderr says why; there is no report. |
 
   What makes each command exit `1`:
 
@@ -1544,33 +1647,57 @@ These hold for every command, so scripts and agents can rely on them:
   | `convert --fail-on-loss` | the conversion would lose data |
   | `delete` | other records still point at a record to delete |
   | `put`, `put-header` | the records or header given hold an error |
-  | `name`, `retag`, `remove`, `hoist`, `move-value`, `fold-publ`, `fold-event`, `add-event` | the edit would add a `validate` finding the input did not have |
+  | `edit-name`, `retag`, `strip`, `hoist`, `move-value`, `fold-publ`, `fold-event`, `add-event` | the edit would add a `validate` finding the input did not have |
   | `retag --add` | a structure already has a line `--add` would add |
   | `move-value`, `fold-publ` | a line cannot take the edit |
   | `fold-event` | the events conflict and no `--note-prefix` is given |
+  | `media add` | a citation named is not on the record exactly once |
+  | `media set` | a `FILE` holds another path and no `--replace` is given, or the record has no `FILE` or several |
+  | `media title` | the record has several `FILE`s and none is named, or the one named is not there exactly once |
+  | `merge people --links-only` | a person to drop has no family links |
 
-  `diff` and `duplicates` report what they find and exit `0`.
+  A command that lists what it finds exits `0`: `diff`, `duplicates`,
+  `repeated-events` and `repeated-names` without `--fold`, `chart tree` with
+  people in two generations, `media check --unreferenced` for the files no
+  `FILE` names, `convert` without `--fail-on-loss`, and `extract` for the
+  pointers it drops. A check (`validate`, `media check`) exits `1` on what it
+  is for; a listing leaves the judgment to you.
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
   once the whole output is written, keeping that file's permissions. A
   `chart` command's `-o` is optional: its chart goes to stdout without it,
-  except under `chart pedigree --all`, which writes one file per chart.
+  except under `chart pedigree --continuations`, which writes one file per chart.
 - **`-` reads the GEDCOM file from stdin**, for every command that takes
   one, so edits chain without a temporary file:
 
   ```sh
-  gedcom remove family.ged OBJE._OID -o - | gedcom validate -
+  gedcom strip family.ged OBJE._OID -o - | gedcom validate -
   gedcom retag family.ged INDI._MILT EVEN -o - | gedcom rewrite-dates - -o out.ged
   ```
 
   Messages and reports name that input `stdin`, and an output given as
   `-o -` `stdout`. Besides the GEDCOM file, `-` reads from stdin only where a
-  command says so in its help: the xrefs of `get`, `extract` and the other
-  commands that take a list of them, the records of `put` and the header of
-  `put-header`. A table (`<table.tsv>`, `--batch`) is always read from a
-  path. Stdin is read once, so `-` may stand for one of those arguments
+  command says so in its help and usage: every list of xrefs
+  (`<xref|->...`, the merge commands' `<drop|->...`), read as words
+  separated by spaces or newlines, a line starting with `#` skipped; the
+  records of `put` and the header of `put-header`. A table (`<table.tsv>`,
+  `--batch`) is always read from a path. Stdin is read once, so `-` may stand for one of those arguments
   only: given for both the file and the xrefs of `get`, the records of `put`
   or the second file of `diff`, it is a usage error (exit `2`) naming both.
+- **Tables are tab-separated files**, in two forms. A command that does one
+  thing given as arguments does many with `--batch <tsv>`, with the file
+  given alone: one row per line, no header, its columns those arguments in
+  order (`merge`, `fold-event`, `media add`, `media set`, `media title`). A
+  command that only takes a table takes it as `<table.tsv>`: its first row is
+  a header naming the columns, in any order, and columns of other names are
+  ignored (`add-event`, `move-value`, `places apply`). In both, cells are not
+  quoted, a line that is empty or holds only whitespace is skipped, a line
+  starting with `#` is a comment and skipped (before the header too), and a
+  `CRLF` line ending is read as `LF`. A bad row (a missing or extra column,
+  a value that does not parse, a record the file lacks, a row that repeats
+  or undoes another) makes the table malformed: every bad row is reported by
+  line, nothing is written and the exit code is `3`. A table with no rows,
+  with or without a header, writes the file as read and exits `0`.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,
@@ -1581,9 +1708,13 @@ These hold for every command, so scripts and agents can rely on them:
   and `diff` lists a changed hidden record with its lines replaced by
   `Living`. A command that writes a file always redacts its report, but only
   `extract` and `combine`, which make a new file to share, redact the file
-  too: `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `move-value`, `fold-publ`, `keep-latest-chan`, `add-event`, `rewrite-dates`, `media add`, `media set`, `media title`, `places apply`,
-  the merge commands, `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or rewrite the whole tree and write
-  it unredacted. Source, media, repository and submitter records are not
+  too: `edit-name`, `retag`, `strip`, `hoist`, `move-value`, `fold-publ`,
+  `keep-latest-chan`, `add-event`, `rewrite-dates`, the merge commands,
+  `repeated-events`, `repeated-names`, `fold-event` and `convert` edit or
+  rewrite the whole tree and write it unredacted. A command with nothing to
+  redact rejects the flag as a usage error (exit `2`) rather than ignore it:
+  `put`, `put-header`, `delete`, `media check`, `media add`, `media set`,
+  `media title` and `places apply`. Source, media, repository and submitter records are not
   redacted, even when a hidden record cites them, and neither is the header
   (`get HEAD`): check their titles, file names and addresses yourself. `refs` prints xrefs and
   tag paths only, and prints them all. Use it before pasting

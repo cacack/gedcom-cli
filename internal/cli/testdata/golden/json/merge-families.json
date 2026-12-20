@@ -1,45 +1,56 @@
-[
-  {
-    "keep": "@F1@",
-    "drop": "@F3@",
-    "moved": [
-      {
-        "tag": "HUSB",
-        "lines": [
-          "1 HUSB @I7@"
-        ],
-        "conflict": true
-      },
-      {
-        "tag": "CHIL",
-        "lines": [
-          "1 CHIL @I1@"
-        ]
-      },
-      {
-        "tag": "CHIL",
-        "lines": [
-          "1 CHIL @I2@"
-        ]
-      }
-    ],
-    "folded": [],
-    "deduplicated": [],
-    "repointed": [
-      {
-        "xref": "@I1@",
-        "path": "INDI.FAMC"
-      },
-      {
-        "xref": "@I2@",
-        "path": "INDI.FAMC"
-      },
-      {
-        "xref": "@I7@",
-        "path": "INDI.FAMS"
-      }
-    ],
-    "collapsed": [],
-    "stamped": false
-  }
-]
+{
+  "input": "testdata/merge.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "merges": [
+    {
+      "keep": "@F1@",
+      "drop": "@F3@",
+      "moved": [
+        {
+          "tag": "HUSB",
+          "lines": [
+            "1 HUSB @I7@"
+          ],
+          "conflict": true
+        },
+        {
+          "tag": "CHIL",
+          "lines": [
+            "1 CHIL @I1@"
+          ],
+          "conflict": false
+        },
+        {
+          "tag": "CHIL",
+          "lines": [
+            "1 CHIL @I2@"
+          ],
+          "conflict": false
+        }
+      ],
+      "folded": [],
+      "deduplicated": [],
+      "repointed": [
+        {
+          "from": "@I1@",
+          "path": "INDI.FAMC",
+          "to": "@F1@"
+        },
+        {
+          "from": "@I2@",
+          "path": "INDI.FAMC",
+          "to": "@F1@"
+        },
+        {
+          "from": "@I7@",
+          "path": "INDI.FAMS",
+          "to": "@F1@"
+        }
+      ],
+      "collapsed": []
+    }
+  ]
+}

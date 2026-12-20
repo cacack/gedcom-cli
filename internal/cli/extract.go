@@ -14,40 +14,51 @@ import (
 // extractReport is what extract prints: the file written, what it holds, and
 // the pointers cut at the boundary.
 type extractReport struct {
-	Output      string `json:"output"`
-	Records     int    `json:"records"`
-	Individuals int    `json:"individuals"`
-	Families    int    `json:"families"`
-	Stamped     bool   `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string           `json:"stamped_from,omitempty"`
-	Dropped     []droppedPointer `json:"dropped"`
+	writeReport
+	RecordCount     int              `json:"record_count"`
+	IndividualCount int              `json:"individual_count"`
+	FamilyCount     int              `json:"family_count"`
+	Dropped         []droppedPointer `json:"dropped"`
 }
 
-// droppedPointer is gedcom.DroppedPointer with lowercase JSON keys.
+// droppedPointer is gedcom.DroppedPointer as a pointer of delete and refs:
+// the record holding it, the tag path to its line (the record's type and the
+// level-1 tag) and the record it names. Position is 0 (null in JSON) when the
+// library did not record it.
 type droppedPointer struct {
-	XRef       string `json:"xref"`
-	Tag        string `json:"tag"`
-	Target     string `json:"target"`
+	From       string `json:"from"`
+	Path       string `json:"path"`
+	To         string `json:"to"`
 	Restorable bool   `json:"restorable"`
-	Position   int    `json:"position"`
+	Position   optInt `json:"position"`
+}
+
+// newDroppedPointer is d, held by a record of branch.
+func newDroppedPointer(branch *gedcom.Document, d gedcom.DroppedPointer) droppedPointer {
+	path := d.Tag
+	if record := branch.GetRecord(d.XRef); record != nil {
+		path = string(record.Type) + "." + d.Tag
+	}
+	return droppedPointer{From: d.XRef, Path: path, To: d.Target, Restorable: d.Restorable, Position: optInt(d.Position)}
 }
 
 // pointer is d as the library reported it.
 func (d droppedPointer) pointer() gedcom.DroppedPointer {
-	return gedcom.DroppedPointer{XRef: d.XRef, Tag: d.Tag, Target: d.Target, Restorable: d.Restorable, Position: d.Position}
+	_, tag, _ := strings.Cut(d.Path, ".")
+	return gedcom.DroppedPointer{XRef: d.From, Tag: tag, Target: d.To, Restorable: d.Restorable, Position: int(d.Position)}
 }
 
 func (d droppedPointer) String() string {
-	tag := d.Tag
+	p := d.pointer()
+	tag := p.Tag
 	if tag == "" {
 		tag = "pointer"
 	}
 	restorable := "not restorable"
-	if d.Restorable {
+	if p.Restorable {
 		restorable = "restorable"
 	}
-	return fmt.Sprintf("%s %s %s (%s)", d.XRef, tag, d.Target, restorable)
+	return fmt.Sprintf("%s %s %s (%s)", p.XRef, tag, p.Target, restorable)
 }
 
 // submitterValue replaces a submitter's name under --strip-submitter.
@@ -55,7 +66,7 @@ const submitterValue = "Submitter"
 
 func newExtractCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "extract <file> <xref>... -o <out>",
+		Use:   "extract <file> <xref|->... -o <out>",
 		Short: "Write a branch of the tree to its own file: the people given, their families and what they cite",
 		Long: `Write the individuals given, every family one of them is a member of, and the
 sources, notes, media, repositories and submitters those records cite, as a
@@ -64,18 +75,20 @@ individuals are not pulled in, however they are related.
 
 An xref may be given without its @ delimiters. "-" reads more xrefs from
 stdin, separated by spaces or newlines; a line starting with # is skipped.
-Every other word read is taken as an xref, so feed it the xref column only, such as the JSON output of 'gedcom ancestors',
-'gedcom descendants' or 'gedcom list ... indi' through jq -r '.[].xref'; their
-text output carries names and flags too.
+Every other word read is taken as an xref, so feed it the xref column only,
+such as the JSON output of 'gedcom ancestors', 'gedcom descendants' or
+'gedcom list ... indi' through jq -r '.ancestors[].xref', '.descendants[].xref'
+or '.items[].xref'; their text output carries names and flags too.
 
 A pointer in an included record to an individual or family left out, such as
 a family's CHIL for a child not extracted, is removed, so the output has no
 dangling pointers. Each one is listed on stderr as a warning (except with
 "-o -" and --format json, when stderr holds only the JSON report) and in the
-report's "dropped" list, with whether combining the file with one cut from the
-same master that holds the target is guaranteed to put it back (restorable),
-and where the line sat among its record's level-1 lines (JSON "position",
-from 1; 0 when not recorded).
+report's "dropped" list, as 'gedcom delete' lists pointers (from, path and
+to), with whether combining the file with one cut from the same master that
+holds the target is guaranteed to put it back (restorable), and where the
+line sat among its record's level-1 lines (JSON "position", from 1; null when
+not recorded).
 A pointer in an included record that resolves to nothing stops the extract
 instead, since dropping it would hide a defect: 'gedcom validate' finds them.
 
@@ -104,7 +117,7 @@ once the whole file is written.
 
 ` + stampHelp + "\n\n" + exportStampHelp,
 		Example: `  gedcom extract tree.ged @I1@ @I2@ -o couple.ged
-  gedcom descendants --format json tree.ged I1 | jq -r '.[].xref' | gedcom extract tree.ged - -o branch.ged
+  gedcom descendants --format json tree.ged I1 | jq -r '.descendants[].xref' | gedcom extract tree.ged - -o branch.ged
   gedcom extract --redact-living --strip-submitter tree.ged I1 -o share.ged
   gedcom extract --format json tree.ged I3 I4 -o b.ged > b.json
   gedcom combine a.ged b.ged --strategy zip --dropped b.json -o tree2.ged`,
@@ -163,17 +176,18 @@ once the whole file is written.
 			// does. A Layout is safe to share: the encoder writes a source
 			// line only where the record still reads as it.
 			branch.Layout = doc.Layout
-			from := ""
+			report := newExtractReport(args[0], out, branch, dropped)
 			if stamp {
-				if from, err = stampHeader(branch, exportStructures...); err != nil {
+				from, err := stampHeader(branch, exportStructures...)
+				if err != nil {
 					return err
 				}
+				report.stamp(from)
 			}
 			if err := writeOutput(cmd, out, branch); err != nil {
 				return err
 			}
-			report := newExtractReport(out, branch, dropped)
-			report.Stamped, report.StampedFrom = stamp, from
+			report.Written = true
 			// With -o - and JSON the report goes to stderr, and its dropped
 			// list stands in for the warnings so stderr is one JSON document.
 			if out != stdio || format != formatJSON {
@@ -186,9 +200,9 @@ once the whole file is written.
 				return writeJSON(w, report)
 			}
 			_, err = fmt.Fprintf(w, "wrote %s: %s, %s, %s, %s dropped%s\n", outputName(out),
-				plural(report.Records, "record", "records"), plural(report.Individuals, "individual", "individuals"),
-				plural(report.Families, "family", "families"), plural(len(report.Dropped), "pointer", "pointers"),
-				stampedText(report.Stamped, report.StampedFrom))
+				plural(report.RecordCount, "record", "records"), plural(report.IndividualCount, "individual", "individuals"),
+				plural(report.FamilyCount, "family", "families"), plural(len(report.Dropped), "pointer", "pointers"),
+				report.stampedText())
 			return err
 		},
 	}
@@ -241,16 +255,16 @@ func stripSubmitters(doc *gedcom.Document) {
 	}
 }
 
-func newExtractReport(out string, branch *gedcom.Document, dropped []gedcom.DroppedPointer) extractReport {
+func newExtractReport(in, out string, branch *gedcom.Document, dropped []gedcom.DroppedPointer) extractReport {
 	report := extractReport{
-		Output:      outputName(out),
-		Records:     len(branch.Records),
-		Individuals: len(branch.Individuals()),
-		Families:    len(branch.Families()),
-		Dropped:     make([]droppedPointer, len(dropped)),
+		writeReport:     newWriteReport(in, out),
+		RecordCount:     len(branch.Records),
+		IndividualCount: len(branch.Individuals()),
+		FamilyCount:     len(branch.Families()),
+		Dropped:         make([]droppedPointer, len(dropped)),
 	}
 	for i, d := range dropped {
-		report.Dropped[i] = droppedPointer{XRef: d.XRef, Tag: d.Tag, Target: d.Target, Restorable: d.Restorable, Position: d.Position}
+		report.Dropped[i] = newDroppedPointer(branch, d)
 	}
 	return report
 }

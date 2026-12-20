@@ -50,7 +50,7 @@ type mergedPart struct {
 	// repeat: it flags one fact stated two ways (two BIRT) and two facts
 	// (two OCCU) alike, for the user to tell apart. It is deliberately not
 	// narrowed to tags GEDCOM allows once, which would leave out BIRT.
-	Conflict bool `json:"conflict,omitempty"`
+	Conflict bool `json:"conflict"`
 }
 
 // mergedFold is one substructure of the dropped record folded into the kept
@@ -73,17 +73,11 @@ type mergedConflict struct {
 	Kept  []string `json:"kept"`
 }
 
-// mergeRef is one pointer that named the dropped record.
-type mergeRef struct {
-	XRef string `json:"xref"`
-	Path string `json:"path"`
-}
-
 // familyCandidate is a set of families the kept person is a spouse in with
-// the same partner: candidates for merge-families, not merged.
+// the same partner: candidates for merge families, not merged.
 type familyCandidate struct {
 	Partner  string   `json:"partner"`
-	Families []string `json:"families"`
+	Families []string `json:"xrefs"`
 }
 
 type mergeReport struct {
@@ -92,25 +86,67 @@ type mergeReport struct {
 	Moved        []mergedPart `json:"moved"`
 	Folded       []mergedFold `json:"folded"`
 	Deduplicated []mergedPart `json:"deduplicated"`
-	Repointed    []mergeRef   `json:"repointed"`
-	Collapsed    []mergeRef   `json:"collapsed"`
-	// Stamped says the file written, which every pair's report shares, had
-	// its header stamped.
-	Stamped bool `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string `json:"stamped_from,omitempty"`
-	// Candidates is set by merge-people only.
+	Repointed    []pointer    `json:"repointed"`
+	Collapsed    []pointer    `json:"collapsed"`
+	// Candidates is set by merge people only.
 	Candidates *[]familyCandidate `json:"candidates,omitempty"`
-	// Dropped is set by merge-sources, merge-repositories and merge-media
+	// Dropped is set by merge sources, merge repositories and merge media
 	// only.
 	Dropped *[]mergedConflict `json:"dropped,omitempty"`
-	// Discarded is set by merge-people --links-only only.
+	// Discarded is set by merge people --links-only only.
 	Discarded *[]mergedPart `json:"discarded,omitempty"`
+}
+
+// mergeRunReport is what a merge command prints: the file written, and the
+// report of each pair merged into it, in the order they ran.
+type mergeRunReport struct {
+	writeReport
+	Merges []*mergeReport `json:"merges"`
+	// Refused is set by merge people --links-only only: the pairs whose drop
+	// has no family links, which stopped the write.
+	Refused *[]mergeRefusal `json:"refused,omitempty"`
+}
+
+// reasonNoFamilyLinks is why merge people --links-only refuses a pair.
+const reasonNoFamilyLinks = "no-family-links"
+
+// mergeRefusal is a pair a merge command refused.
+type mergeRefusal struct {
+	Row    optInt `json:"row"`
+	Keep   string `json:"keep"`
+	Drop   string `json:"drop"`
+	Reason string `json:"reason"`
+}
+
+func newMergeGroupCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:        "merge",
+		SuggestFor: []string{"dedupe"},
+		Short:      "Fold one record into another of its type, writing a new file",
+		Long: `Merge the record <drop> into the record <keep> of the same type, and write
+the result to --output. The input file is never changed. Deciding that two
+records are one is yours: gedcom-go does the merge.
+
+  people        fold one individual into another
+  families      fold one family into another
+  sources       fold one source record into another
+  repositories  fold one repository record into another
+  media         fold one multimedia record into another`,
+		Example: `  gedcom merge people family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge families family.ged @F1@ @F4@ -o merged.ged
+  gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
+  gedcom merge repositories family.ged @R1@ @R2@ -o merged.ged
+  gedcom merge media family.ged @O1@ @O2@ -o merged.ged`,
+		Args: noSubcommand,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd())
+	return cmd
 }
 
 func newMergePeopleCmd() *cobra.Command {
 	return newMergeCmd(mergePeople, &cobra.Command{
-		Use:   "merge-people <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "people <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one individual into another, writing a new file",
 		Long: `Merge the individual <drop> into the individual <keep>, and write the result
 to --output. The input file is never changed. Deciding that the two are one
@@ -146,7 +182,10 @@ to name keep. Use it when
 the file drop came from is trusted for its people's links, but not for what
 it says about a person keep already records, as after 'gedcom combine'. A
 drop with no family links is refused, and nothing is written: every pair
-is checked before anything is merged. It cannot be
+is checked before anything is merged, and the exit code is 1. The report
+then lists each pair refused, as "refused", keep, drop and why (JSON
+"refused", each with row, the --batch line or null, keep, drop and reason
+"no-family-links"; with --links-only, "refused" is always present). It cannot be
 given with --fold-events, as there are no events to fold. A record only a
 discarded line pointed at, such as a source cited under a discarded BIRT, is
 not removed, and 'gedcom validate' does not report it: 'gedcom refs' lists
@@ -176,29 +215,32 @@ The report lists, one per line and tab-separated:
   collapsed     xref, path    a pointer to drop removed as a repeat
   candidate     partner, families
                               families keep is now a spouse in with the same
-                              partner: candidates for merge-families, not merged
+                              partner: candidates for merge families, not merged
+                              (JSON "candidates", each with partner and xrefs)
 
 A substructure's lines are joined with " | ". With --redact-living, those of a
 merge involving a presumed-living person read Living; the file written is not
 redacted.
 
-Run 'gedcom validate' on the output to check the result.`,
-		Example: `  gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
-  gedcom merge-people --fold-events family.ged @I1@ @I7@ -o merged.ged
-  gedcom merge-people family.ged @I1@ @I7@ @I9@ -o merged.ged
-  gedcom merge-people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
-  gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
-  gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged`,
+Run 'gedcom validate' on the output to check the result.
+
+See also: ` + foldEventsHelp,
+		Example: `  gedcom merge people family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge people --fold-events family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge people family.ged @I1@ @I7@ @I9@ -o merged.ged
+  gedcom merge people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
+  gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.merges[].moved[] | select(.conflict)'
+  gedcom merge families merged.ged @F1@ @F4@ -o merged2.ged`,
 	})
 }
 
 func newMergeFamiliesCmd() *cobra.Command {
 	return newMergeCmd(mergeFamilies, &cobra.Command{
-		Use:   "merge-families <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "families <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one family into another, writing a new file",
 		Long: `Merge the family <drop> into the family <keep>, and write the result to
 --output. The input file is never changed. Deciding that the two are one
-family is yours; merge-people reports candidates.
+family is yours; merge people reports candidates.
 
 gedcom-go does the merge: each of drop's substructures (HUSB, WIFE, CHIL,
 events, citations, notes) is added under keep, unless keep already holds one
@@ -209,23 +251,23 @@ Records not involved are written exactly as they were read.
 
 A line a family may hold only once (RESN and the rest the specification
 allows once) is folded into keep's, or reported as a conflict, by the rule
-merge-people's help gives. With --fold-events, an event of drop (a
+merge people's help gives. With --fold-events, an event of drop (a
 marriage, say) that records the same event as one of keep's is folded into
-it, by the rule merge-people's help gives.
+it, by the rule merge people's help gives.
 
-The report is merge-people's, without candidates: moved, conflict, folded,
+The report is merge people's, without candidates: moved, conflict, folded,
 deduplicated, repointed and collapsed lines. A HUSB or WIFE that differs from
 keep's is moved, and reported as a conflict. Run 'gedcom validate' on the
 output to check the result.`,
-		Example: `  gedcom merge-families family.ged @F1@ @F4@ -o merged.ged
-  gedcom merge-families family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-families --format json family.ged F1 F4 -o merged.ged`,
+		Example: `  gedcom merge families family.ged @F1@ @F4@ -o merged.ged
+  gedcom merge families family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge families --format json family.ged F1 F4 -o merged.ged`,
 	})
 }
 
 func newMergeSourcesCmd() *cobra.Command {
 	return newMergeCmd(mergeSources, &cobra.Command{
-		Use:   "merge-sources <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "sources <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one source into another, writing a new file",
 		Long: `Merge the source record <drop> into the source record <keep>, and write the
 result to --output. The input file is never changed. Deciding that the two
@@ -260,23 +302,23 @@ The report lists, one per line and tab-separated:
 
 A substructure's lines are joined with " | ". Run 'gedcom validate' on the
 output to check the result.`,
-		Example: `  gedcom merge-sources family.ged @S1@ @S7@ -o merged.ged
-  gedcom merge-sources family.ged @S1@ @S7@ @S9@ -o merged.ged
-  gedcom merge-sources family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
-  gedcom merge-repositories merged.ged @R1@ @R2@ -o merged2.ged`,
+		Example: `  gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
+  gedcom merge sources family.ged @S1@ @S7@ @S9@ -o merged.ged
+  gedcom merge sources family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.merges[].dropped'
+  gedcom merge repositories merged.ged @R1@ @R2@ -o merged2.ged`,
 	})
 }
 
 func newMergeRepositoriesCmd() *cobra.Command {
 	return newMergeCmd(mergeRepositories, &cobra.Command{
-		Use:   "merge-repositories <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "repositories <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one repository into another, writing a new file",
 		Long: `Merge the repository record <drop> into the repository record <keep>, and
 write the result to --output. The input file is never changed. Deciding that
 the two are one repository is yours.
 
-gedcom-go does the merge, by merge-sources' rule: a line a repository may
+gedcom-go does the merge, by merge sources' rule: a line a repository may
 hold only once (NAME, ADDR, CHAN, and the others the file's GEDCOM version
 allows once) is carried when keep has none, deduplicated when keep's is the
 same, and otherwise reported as dropped; every other line (PHON, EMAIL, FAX,
@@ -286,28 +328,28 @@ one that would then repeat a line beside it (a source that named both, with
 the same call number) is removed. drop is removed. Records not involved are
 written exactly as they were read.
 
-The report is merge-sources', with one more kind of line:
+The report is merge sources', with one more kind of line:
 
   collapsed     xref, path    a pointer to drop removed as a repeat
 
 Run 'gedcom validate' on the output to check the result.`,
-		Example: `  gedcom merge-repositories family.ged @R1@ @R2@ -o merged.ged
-  gedcom merge-repositories family.ged @R1@ @R2@ @R5@ -o merged.ged
-  gedcom merge-repositories family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-repositories --format json family.ged R1 R2 -o merged.ged`,
+		Example: `  gedcom merge repositories family.ged @R1@ @R2@ -o merged.ged
+  gedcom merge repositories family.ged @R1@ @R2@ @R5@ -o merged.ged
+  gedcom merge repositories family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge repositories --format json family.ged R1 R2 -o merged.ged`,
 	})
 }
 
 func newMergeMediaCmd() *cobra.Command {
 	return newMergeCmd(mergeMedia, &cobra.Command{
-		Use:   "merge-media <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "media <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one multimedia record into another, writing a new file",
 		Long: `Merge the multimedia (OBJE) record <drop> into the multimedia record <keep>,
 and write the result to --output. The input file is never changed. Deciding
 that the two are one object is yours: a file combined from two exports often
 holds the same photo twice, under two xrefs.
 
-gedcom-go does the merge, by merge-sources' rule, with two differences:
+gedcom-go does the merge, by merge sources' rule, with two differences:
 
   - a FILE of drop with the same value as one of keep's is folded into it,
     when each line under it that may occur only once (FORM, TITL) is one
@@ -352,10 +394,10 @@ A substructure's lines are joined with " | ". With --redact-living, the
 dropped lines under links read Living when a presumed-living person's link
 was collapsed; the file written is not redacted. Run 'gedcom validate' on
 the output to check the result.`,
-		Example: `  gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
-  gedcom merge-media family.ged @O1@ @O2@ @O5@ -o merged.ged
-  gedcom merge-media family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-media --format json family.ged O1 O2 -o merged.ged | jq '.[].dropped'`,
+		Example: `  gedcom merge media family.ged @O1@ @O2@ -o merged.ged
+  gedcom merge media family.ged @O1@ @O2@ @O5@ -o merged.ged
+  gedcom merge media family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge media --format json family.ged O1 O2 -o merged.ged | jq '.merges[].dropped'`,
 	})
 }
 
@@ -373,16 +415,28 @@ and one TYPE, and:
   - the places are equal, or only one has a place
   - the TYPEs are equal, or neither has one`
 
+// foldEventsHelp names the three ways to fold events, for the help of each.
+const foldEventsHelp = `Three commands fold one event into another:
+
+  repeated-events --fold      every pair of a record's events that record the
+                              same event, by the rule above
+  fold-event                  one event into another of the same record, the
+                              two named by position, by hand
+  merge people --fold-events  drop's events into keep's, while merging two
+                              people`
+
 // mergeManyHelp is the merge commands' help on merging several pairs in one
 // run.
 const mergeManyHelp = `
 
 Several merges in one run:
 
-  <keep> <drop>...  merge each drop into keep, in the order given
+  <keep> <drop>...  merge each drop into keep, in the order given; "-"
+                    reads more drops from stdin, separated by spaces or
+                    newlines, where it stands among them
   --batch <tsv>     merge the pairs of a tab-separated file, one per line:
                     keep, then drop; blank lines and lines starting with #
-                    are skipped
+                    are skipped, and an empty file merges nothing
 
 The merges run in the order given, each on the result of the one before, so
 the output is the file that merging the pairs one per run, each run on the
@@ -391,35 +445,51 @@ by a later one, and goes on to the new keep with what was merged into it.
 Every pair is checked before anything is
 merged: a pair that names no such record or a record of another type, merges
 a record into itself, or names a record an earlier pair dropped (a drop named
-twice) is reported, by argument or by line, and nothing is written.
+twice) is reported, by argument or by line, and nothing is written. The exit
+code is 3, or 2 when the arguments merge a record into itself or name a drop
+twice: in --batch, any bad row is a malformed table.
 
 The report then lists each pair's lines in turn, each line starting with the
-pair's keep and drop. --format json gives an array of reports, one per pair,
-for a single pair too.
+pair's keep and drop. --format json gives one object for the file written,
+whose "merges" holds a report per pair, for a single pair too: keep, drop,
+and a list for each kind of line, moved (each with tag, lines and conflict,
+true or false), folded (tag, lines and into), deduplicated, repointed and
+collapsed (pointers, each with from, path and to, as 'gedcom delete' lists
+them), and the lists of the command's own.
 
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
-differs. The report then ends with the line "stamped",
-tab, "HEAD" (JSON "stamped"; with several pairs, in each pair's report,
-as they share the file).
+differs. Each pair's lines then end with the line "stamped", tab, "HEAD"
+(JSON "stamped", once for the file).
 
 ` + stampHelp
 
 // mergePair is one merge of a run: drop into keep, as typed, with where the
-// pair came from for an error.
+// pair came from for an error, and its --batch line (0 off --batch).
 type mergePair struct {
 	label      string
 	keep, drop string
+	line       int
 }
 
 // mergePairs is the pairs the command line names: one per drop after keep,
-// or one per row of --batch.
+// "-" reading drops from stdin, or one per row of --batch.
 func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 	batch, _ := cmd.Flags().GetString("batch")
 	if batch == "" {
-		pairs := make([]mergePair, 0, len(args)-2)
-		for i, drop := range args[2:] {
-			pairs = append(pairs, mergePair{label: fmt.Sprintf("argument %d (%s)", i+3, drop), keep: args[1], drop: drop})
+		var pairs []mergePair
+		for i, arg := range args[2:] {
+			if arg != stdio {
+				pairs = append(pairs, mergePair{label: fmt.Sprintf("argument %d (%s)", i+3, arg), keep: args[1], drop: arg})
+				continue
+			}
+			drops, err := readXRefs(cmd.InOrStdin(), []string{arg})
+			if err != nil {
+				return nil, err
+			}
+			for _, drop := range drops {
+				pairs = append(pairs, mergePair{label: fmt.Sprintf("stdin (%s)", drop), keep: args[1], drop: drop})
+			}
 		}
 		return pairs, nil
 	}
@@ -427,12 +497,9 @@ func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil, usageError{fmt.Errorf("%s has no pairs to merge", batch)}
-	}
 	pairs := make([]mergePair, 0, len(rows))
 	for _, row := range rows {
-		pairs = append(pairs, mergePair{label: fmt.Sprintf("%s line %d", batch, row.line), keep: row.fields[0], drop: row.fields[1]})
+		pairs = append(pairs, mergePair{label: fmt.Sprintf("%s line %d", batch, row.line), keep: row.fields[0], drop: row.fields[1], line: row.line})
 	}
 	return pairs, nil
 }
@@ -440,14 +507,15 @@ func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 // checkPairs checks every pair against doc, as it will be once the pairs
 // before it are merged, and returns each pair's keep and drop xrefs. With
 // labeled, each error names its pair. The error is a usageError when every
-// failure is one.
+// failure is one: a mistake in the arguments. A bad --batch row is a
+// malformed table, never a usageError.
 func checkPairs(doc *gedcom.Document, kind mergeKind, pairs []mergePair, labeled bool) ([][2]string, error) {
 	xrefs := make([][2]string, len(pairs))
 	droppedBy := map[string]mergePair{} // a dropped xref to the pair that dropped it
 	var errs []string
 	usage := true
 	fail := func(pair mergePair, err error) {
-		if _, ok := err.(usageError); !ok {
+		if _, ok := err.(usageError); !ok || pair.line > 0 {
 			usage = false
 		}
 		msg := err.Error()
@@ -510,7 +578,7 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
 			if len(args) != 1 {
-				return usageError{errors.New("--batch takes the pairs from its file: give <file> alone, without <keep> or <drop>")}
+				return argCountError(cmd, errors.New("--batch takes the pairs from its file: give <file> alone, without <keep> or <drop>"))
 			}
 			return nil
 		}
@@ -534,8 +602,8 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			return err
 		}
 		// One <keep> <drop> prints its report's lines unlabeled; several
-		// pairs, or any --batch, label each line with its pair. JSON is an
-		// array of reports either way.
+		// pairs, or any --batch, label each line with its pair. JSON holds
+		// a list of reports either way.
 		batch, _ := cmd.Flags().GetString("batch")
 		many := batch != "" || len(pairs) > 1
 
@@ -560,9 +628,22 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		run := &mergeRunReport{writeReport: newWriteReport(args[0], out), Merges: make([]*mergeReport, 0, len(xrefs))}
+		w := reportWriter(cmd, out)
 		if linksOnly {
-			if err := checkFamilyLinks(doc, pairs, xrefs, many); err != nil {
-				return err
+			refused := refuseNoFamilyLinks(doc, pairs, xrefs)
+			run.Refused = &refused
+			if len(refused) > 0 {
+				run.Merges = []*mergeReport{}
+				if format == formatJSON {
+					err = writeJSON(w, run)
+				} else {
+					err = writeMergeRefusals(w, refused)
+				}
+				if err != nil {
+					return err
+				}
+				return found(fmt.Errorf("%s refused; %s not written", plural(len(refused), "pair", "pairs"), outputName(out)))
 			}
 		}
 
@@ -573,7 +654,6 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			}
 			return err
 		}
-		reports := make([]*mergeReport, 0, len(xrefs))
 		for i, pair := range xrefs {
 			keep, drop := doc.GetRecord(pair[0]), doc.GetRecord(pair[1])
 			// Who is presumed living is read before drop loses its events.
@@ -604,7 +684,7 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 				candidates := familyCandidates(merged, keep.XRef)
 				report.Candidates = &candidates
 			}
-			reports = append(reports, report)
+			run.Merges = append(run.Merges, report)
 			doc = merged
 		}
 
@@ -617,22 +697,20 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, report := range reports {
-				report.Stamped, report.StampedFrom = true, from
-			}
+			run.stamp(from)
 		}
 		if err := writeOutput(cmd, out, doc); err != nil {
 			return err
 		}
-		w := reportWriter(cmd, out)
+		run.Written = true
 		if format == formatJSON {
-			return writeJSON(w, reports)
+			return writeJSON(w, run)
 		}
 		if !many {
-			return writeMergeText(w, reports[0], "")
+			return writeMergeText(w, run.writeReport, run.Merges[0], "")
 		}
-		for _, report := range reports {
-			if err := writeMergeText(w, report, report.Keep+"\t"+report.Drop+"\t"); err != nil {
+		for _, report := range run.Merges {
+			if err := writeMergeText(w, run.writeReport, report, report.Keep+"\t"+report.Drop+"\t"); err != nil {
 				return err
 			}
 		}
@@ -653,30 +731,33 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 // familyLinkTags are the level-1 tags --links-only carries from drop.
 var familyLinkTags = map[string]bool{"FAMC": true, "FAMS": true}
 
-// checkFamilyLinks returns an error naming every pair, of xrefs as
-// checkPairs returned them, whose drop has no family link once the pairs
-// before it are merged with --links-only: gedcom-go merges no record left
-// without lines. A keep has links once a drop with links is merged into it.
-// With labeled, each error names its pair.
-func checkFamilyLinks(doc *gedcom.Document, pairs []mergePair, xrefs [][2]string, labeled bool) error {
+// refuseNoFamilyLinks refuses every pair, of xrefs as checkPairs returned
+// them, whose drop has no family link once the pairs before it are merged
+// with --links-only: gedcom-go merges no record left without lines. A keep
+// has links once a drop with links is merged into it.
+func refuseNoFamilyLinks(doc *gedcom.Document, pairs []mergePair, xrefs [][2]string) []mergeRefusal {
 	gained := map[string]bool{}
-	var errs []string
+	refused := []mergeRefusal{}
 	for i, pair := range xrefs {
 		keep, drop := pair[0], pair[1]
 		if !gained[drop] && !slices.ContainsFunc(doc.GetRecord(drop).Tags, func(tag *gedcom.Tag) bool { return tag.Level == 1 && familyLinkTags[tag.Tag] }) {
-			msg := drop + " has no family links (FAMC, FAMS) for --links-only to take"
-			if labeled {
-				msg = pairs[i].label + ": " + msg
-			}
-			errs = append(errs, msg)
+			refused = append(refused, mergeRefusal{Row: optInt(pairs[i].line), Keep: keep, Drop: drop, Reason: reasonNoFamilyLinks})
 			continue
 		}
 		gained[keep] = true
 	}
-	if len(errs) == 0 {
-		return nil
+	return refused
+}
+
+// writeMergeRefusals writes one line per pair refused: "refused", keep,
+// drop, and why.
+func writeMergeRefusals(w io.Writer, refused []mergeRefusal) error {
+	for _, r := range refused {
+		if _, err := fmt.Fprintf(w, "refused\t%s\t%s\t%s has no family links (FAMC, FAMS) for --links-only to take\n", r.Keep, r.Drop, r.Drop); err != nil {
+			return err
+		}
 	}
-	return errors.New(strings.Join(errs, "\n"))
+	return nil
 }
 
 // keepFamilyLinks removes every level-1 substructure of record but its family
@@ -714,7 +795,7 @@ func keepFamilyLinks(record *gedcom.Record) []merge.Substructure {
 // lines of drop's from doc before the merge; keep's are never touched.)
 // With redact, the
 // substructures' lines are hidden; with redactLinks, those of the dropped
-// lines under a collapsed link (merge-media's, below level 1).
+// lines under a collapsed link (merge media's, below level 1).
 func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r *merge.RecordMergeReport, redact, redactLinks bool) *mergeReport {
 	held := map[string]bool{}
 	for _, tag := range keep.Tags {
@@ -728,8 +809,8 @@ func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r
 		Moved:        make([]mergedPart, 0, len(r.Moved)),
 		Folded:       make([]mergedFold, 0, len(r.Folded)),
 		Deduplicated: make([]mergedPart, 0, len(r.Deduplicated)),
-		Repointed:    mergeRefs(r.Repointed),
-		Collapsed:    mergeRefs(r.Collapsed),
+		Repointed:    mergePointers(r.Repointed, r.Keep),
+		Collapsed:    mergePointers(r.Collapsed, r.Keep),
 	}
 	for _, s := range r.Moved {
 		part := newMergedPart(s, redact)
@@ -785,10 +866,12 @@ func newMergedPart(s merge.Substructure, redact bool) mergedPart {
 	return part
 }
 
-func mergeRefs(refs []gedcom.Reference) []mergeRef {
-	out := make([]mergeRef, 0, len(refs))
+// mergePointers are refs, the pointers that named the dropped record, as
+// pointers to keep.
+func mergePointers(refs []gedcom.Reference, keep string) []pointer {
+	out := make([]pointer, 0, len(refs))
 	for _, ref := range refs {
-		out = append(out, mergeRef{XRef: ref.XRef, Path: strings.Join(ref.Path, ".")})
+		out = append(out, pointer{From: optString(ref.XRef), Path: strings.Join(ref.Path, "."), To: keep})
 	}
 	return out
 }
@@ -833,8 +916,9 @@ func familyCandidates(doc *gedcom.Document, xref string) []familyCandidate {
 	return candidates
 }
 
-// writeMergeText writes r's lines, each starting with prefix.
-func writeMergeText(w io.Writer, r *mergeReport, prefix string) error {
+// writeMergeText writes r's lines, each starting with prefix, ending with
+// whether the file written was stamped.
+func writeMergeText(w io.Writer, written writeReport, r *mergeReport, prefix string) error {
 	var lines []string
 	for _, p := range r.Moved {
 		kind := "moved"
@@ -860,18 +944,22 @@ func writeMergeText(w io.Writer, r *mergeReport, prefix string) error {
 		}
 	}
 	for _, ref := range r.Repointed {
-		lines = append(lines, "repointed\t"+ref.XRef+"\t"+ref.Path)
+		lines = append(lines, "repointed\t"+string(ref.From)+"\t"+ref.Path)
 	}
 	for _, ref := range r.Collapsed {
-		lines = append(lines, "collapsed\t"+ref.XRef+"\t"+ref.Path)
+		lines = append(lines, "collapsed\t"+string(ref.From)+"\t"+ref.Path)
 	}
 	if r.Candidates != nil {
 		for _, c := range *r.Candidates {
 			lines = append(lines, "candidate\t"+c.Partner+"\t"+strings.Join(c.Families, "\t"))
 		}
 	}
-	if r.Stamped {
-		lines = append(lines, strings.TrimSuffix("stamped\tHEAD\t"+r.StampedFrom, "\t"))
+	if written.Stamped {
+		line := "stamped\tHEAD"
+		if written.StampedFrom != nil {
+			line += "\t" + *written.StampedFrom
+		}
+		lines = append(lines, line)
 	}
 	for _, line := range lines {
 		if _, err := fmt.Fprintln(w, prefix+line); err != nil {

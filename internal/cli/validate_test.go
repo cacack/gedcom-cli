@@ -144,9 +144,9 @@ func TestValidateDecodeFindingXRef(t *testing.T) {
 	if record.Source != sourceDecode || record.Code != "INVALID_VALUE" || record.Line != 15 || record.XRef != "@I1@" {
 		t.Errorf("record finding = %+v, want xref @I1@", record)
 	}
-	// The key is absent, not empty, on a finding outside any record.
-	if strings.Count(stdout, `"xref"`) != 3 {
-		t.Errorf("want an xref key on the three findings in records only:\n%s", stdout)
+	// The key is null, not "", on a finding outside any record.
+	if strings.Count(stdout, `"xref": null`) != 1 || strings.Count(stdout, `"xref": ""`) != 0 {
+		t.Errorf("want a null xref on the finding outside any record only:\n%s", stdout)
 	}
 
 	code, stdout, _ = run(t, "validate", fixture)
@@ -562,7 +562,7 @@ func TestValidateDateWrittenForm(t *testing.T) {
 	values := map[int]string{7: `"07 Jun 1882"`, 9: `"abt 1923"`}
 	for i, w := range want {
 		f := got[i]
-		if f.Source != sourceValidate || f.Severity != w.severity || f.Code != w.code || f.Line != w.line || f.XRef != "@I1@" {
+		if f.Source != sourceValidate || f.Severity != w.severity || f.Code != w.code || int(f.Line) != w.line || f.XRef != "@I1@" {
 			t.Errorf("finding %d = %+v, want %s %s on @I1@ line %d", i, f, w.severity, w.code, w.line)
 		}
 		if !strings.Contains(f.Message, values[w.line]) {

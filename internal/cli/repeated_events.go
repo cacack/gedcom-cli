@@ -13,11 +13,19 @@ import (
 )
 
 // repeatedGroup is the substructures of one record that record the same
-// event, each as its lines.
+// event.
 type repeatedGroup struct {
-	XRef    string     `json:"xref"`
-	Tag     string     `json:"tag"`
-	Members [][]string `json:"members"`
+	XRef    string           `json:"xref"`
+	Tag     string           `json:"tag"`
+	Members []repeatedMember `json:"members"`
+}
+
+// repeatedMember is one substructure of a group: its position among the
+// record's lines with its tag, as fold-event's --keep and --drop take it, and
+// its lines.
+type repeatedMember struct {
+	Position int      `json:"position"`
+	Lines    []string `json:"lines"`
 }
 
 // repeatedFold is one substructure folded into the first of its group.
@@ -28,7 +36,14 @@ type repeatedFold struct {
 
 // repeatedFoldReport is what --fold did.
 type repeatedFoldReport struct {
+	writeReport
 	Folded []repeatedFold `json:"folded"`
+}
+
+// repeatedReport is what repeated-events and repeated-names print without
+// --fold.
+type repeatedReport struct {
+	Groups []repeatedGroup `json:"groups"`
 }
 
 // repeatedCommand is what repeated-events and repeated-names differ in: the
@@ -60,7 +75,7 @@ same event: a birth written twice, say, as a merge made without --fold-events
 or an import can leave it. Every individual and family is searched, or only
 the records <xref> names.
 
-The rule is the one merge-people --fold-events folds by:
+The rule is the one merge people --fold-events folds by:
 
 ` + sameEventHelp + `
 
@@ -70,11 +85,13 @@ A substructure's lines are joined with " | ". With --redact-living, those of
 a presumed-living person, and of a family with one as a spouse, read Living;
 the file written is not redacted.
 
-` + repeatedOutputHelp,
+` + repeatedOutputHelp + `
+
+See also: ` + foldEventsHelp,
 		example: `  gedcom repeated-events family.ged
   gedcom repeated-events family.ged @I1@ @F2@
   gedcom repeated-events --fold family.ged -o folded.ged
-  gedcom repeated-events --format json family.ged | jq '.[] | select(.tag == "BIRT")'`,
+  gedcom repeated-events --format json family.ged | jq '.groups[] | select(.tag == "BIRT")'`,
 		types: []gedcom.RecordType{gedcom.RecordTypeIndividual, gedcom.RecordTypeFamily},
 		want:  "an individual or a family",
 		find: func(doc *gedcom.Document, xrefs ...string) []repeatedFound {
@@ -100,6 +117,12 @@ func repeatedReportHelp(group, lacks string) string {
   repeated  xref, tag, lines...
 ` + indent + group + `, in file order, each as its lines
 
+--format json lists the groups under "groups", each with xref, tag and
+members, each member with its position and lines. The position is the
+member's place among the record's lines with its tag, from 1 in file order:
+what 'gedcom fold-event' --keep and --drop take, to fold one member into
+another by hand.
+
 With --fold, each group is folded into its first member: the first member's
 lines stay, and each line of the others it lacks is added (` + lacks + `),
 so a line both hold identically is kept once; the others are removed. The
@@ -110,7 +133,10 @@ again folds nothing. The report then lists, instead:
   folded    xref, tag, lines, into
                           a substructure removed, folded into the first of
                           its group; into is that one once every fold into
-                          it is done`
+                          it is done
+
+and --format json lists them under "folded", each with xref, tag, lines and
+into.`
 }
 
 // repeatedOutputHelp is the help on -o that repeated-events and
@@ -170,9 +196,9 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 			}
 
 			if !fold {
-				groups := newRepeatedGroups(c.find(doc, xrefs...), hidden)
+				groups := newRepeatedGroups(doc, c.find(doc, xrefs...), hidden)
 				if format == formatJSON {
-					return writeJSON(cmd.OutOrStdout(), groups)
+					return writeJSON(cmd.OutOrStdout(), repeatedReport{Groups: groups})
 				}
 				return writeRepeatedText(cmd.OutOrStdout(), groups)
 			}
@@ -184,7 +210,8 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 			if err := writeOutput(cmd, out, folded); err != nil {
 				return err
 			}
-			report := &repeatedFoldReport{Folded: make([]repeatedFold, 0, len(libReport.Folded))}
+			report := &repeatedFoldReport{writeReport: newWriteReport(args[0], out), Folded: make([]repeatedFold, 0, len(libReport.Folded))}
+			report.Written = true
 			for _, f := range libReport.Folded {
 				report.Folded = append(report.Folded, repeatedFold{XRef: f.XRef, mergedFold: mergedFold{
 					Tag:   f.Drop.Tags[0].Tag,
@@ -205,6 +232,8 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 		},
 	}
 	addOutputFlag(cmd)
+	// -o is required only with --fold (repeatedOutputHelp).
+	cmd.Flags().Lookup("output").Usage = `file to write the folded result to, or "-" for stdout (required with --fold)`
 	cmd.Flags().Bool("fold", false, "fold each group into its first member, writing the result to --output")
 	return cmd
 }
@@ -227,14 +256,18 @@ func repeatedTargets(doc *gedcom.Document, args []string, types []gedcom.RecordT
 	return xrefs, nil
 }
 
-// newRepeatedGroups is the library's groups as the report prints them, with
-// the lines of the records hidden names redacted.
-func newRepeatedGroups(groups []repeatedFound, hidden map[string]bool) []repeatedGroup {
+// newRepeatedGroups is the library's groups in doc as the report prints
+// them, with the lines of the records hidden names redacted.
+func newRepeatedGroups(doc *gedcom.Document, groups []repeatedFound, hidden map[string]bool) []repeatedGroup {
 	out := make([]repeatedGroup, 0, len(groups))
 	for _, g := range groups {
+		record := doc.GetRecord(g.XRef)
 		group := repeatedGroup{XRef: g.XRef, Tag: g.Members[0].Tags[0].Tag}
 		for _, m := range g.Members {
-			group.Members = append(group.Members, newMergedPart(m, hidden[g.XRef]).Lines)
+			group.Members = append(group.Members, repeatedMember{
+				Position: linePosition(record, m.Tags[0]),
+				Lines:    newMergedPart(m, hidden[g.XRef]).Lines,
+			})
 		}
 		out = append(out, group)
 	}
@@ -246,7 +279,7 @@ func writeRepeatedText(w io.Writer, groups []repeatedGroup) error {
 	for _, g := range groups {
 		fields := []string{"repeated", g.XRef, g.Tag}
 		for _, m := range g.Members {
-			fields = append(fields, strings.Join(m, " | "))
+			fields = append(fields, strings.Join(m.Lines, " | "))
 		}
 		if _, err := fmt.Fprintln(w, strings.Join(fields, "\t")); err != nil {
 			return err

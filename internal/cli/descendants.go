@@ -28,14 +28,15 @@ birth order among themselves, and a child without one keeps their place in
 CHIL order. Each row has the fields number, carried_forward ("+" when the
 person's children are listed under them; JSON true or false),
 child_numeral, parent (the number of the person whose child they are),
-family (the family's xref), then descendants' fields, then same_as. ngsq
+family (the family's xref), then descendants' fields, then see. ngsq
 (the Record system) numbers every descendant in order of listing. register
 (the NEHGS Register system) numbers only those carried forward, and anyone
 reached more than once; the rest have no number (JSON null). A descendant
 reached by more than one path (descendants marrying each other) is listed in
 full the first time; each later time is a row with no number and no dates
-and a last field "see N" naming their number (JSON same_as: N, null on other
-rows). --generations N lists children down to generation N, so no one at
+and a last field "see N" naming their number (JSON see: {"number": N}, null
+on other rows). The person given has no child_numeral, parent or family
+(JSON null). --generations N lists children down to generation N, so no one at
 generation N is carried forward.`
 
 func newDescendantsCmd() *cobra.Command {
@@ -76,13 +77,13 @@ func newDescendantsCmd() *cobra.Command {
 // its number in the report, whether its children are carried forward, where
 // it is listed as a child, and for a later mention, the number it refers to.
 type descendantReportRow struct {
-	Number         *int   `json:"number"`
-	CarriedForward bool   `json:"carried_forward"`
-	ChildNumeral   string `json:"child_numeral"`
-	Parent         *int   `json:"parent"`
-	Family         string `json:"family"`
+	Number         *int      `json:"number"`
+	CarriedForward bool      `json:"carried_forward"`
+	ChildNumeral   optString `json:"child_numeral"`
+	Parent         *int      `json:"parent"`
+	Family         optString `json:"family"`
 	relativeRow
-	SameAs *int `json:"same_as"`
+	See *numberRef `json:"see"`
 }
 
 func (r descendantReportRow) fields() []string {
@@ -91,10 +92,10 @@ func (r descendantReportRow) fields() []string {
 		carried = "+"
 	}
 	see := ""
-	if r.SameAs != nil {
-		see = "see " + strconv.Itoa(*r.SameAs)
+	if r.See != nil {
+		see = "see " + strconv.Itoa(r.See.Number)
 	}
-	return append(append([]string{optionalInt(r.Number), carried, r.ChildNumeral, optionalInt(r.Parent), r.Family},
+	return append(append([]string{optionalInt(r.Number), carried, string(r.ChildNumeral), optionalInt(r.Parent), string(r.Family)},
 		r.relativeRow.fields()...), see)
 }
 
@@ -173,15 +174,15 @@ func descendantReportRows(doc *gedcom.Document, living map[*gedcom.Individual]bo
 		r := descendantReportRow{
 			Number:         numbers[k],
 			CarriedForward: m.carried,
-			Family:         m.family,
+			Family:         optString(m.family),
 			relativeRow:    relativeRow{Generation: m.generation, indiRow: indiRowOf(m.who, living[m.who])},
 		}
 		if m.parent >= 0 {
-			r.ChildNumeral = romanNumeral(m.numeral)
+			r.ChildNumeral = optString(romanNumeral(m.numeral))
 			r.Parent = numbers[m.parent]
 		}
 		if m.first >= 0 {
-			r.Birth, r.Death, r.SameAs = "", "", numbers[m.first]
+			r.Birth, r.Death, r.See = "", "", &numberRef{Number: *numbers[m.first]}
 		}
 		rows = append(rows, r)
 	}

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -51,7 +50,7 @@ func TestRefsJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]string
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "references", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []map[string]string{
@@ -63,8 +62,8 @@ func TestRefsJSON(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "refs", "--format", "json", path, "F1")
-	if code != ExitOK || stdout != "[]\n" {
-		t.Errorf("nothing points at it: exit = %d, stdout = %q, want []", code, stdout)
+	if code != ExitOK || stdout != "{\n  \"references\": []\n}\n" {
+		t.Errorf("nothing points at it: exit = %d, stdout = %q, want an empty references", code, stdout)
 	}
 }
 
@@ -158,7 +157,7 @@ func TestRefsMediaJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]string
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "links", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []map[string]string{
@@ -170,8 +169,8 @@ func TestRefsMediaJSON(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "refs", "--media", "--format", "json", path, "S2")
-	if code != ExitOK || stdout != "[]\n" {
-		t.Errorf("no media: exit = %d, stdout = %q, want []", code, stdout)
+	if code != ExitOK || stdout != "{\n  \"links\": []\n}\n" {
+		t.Errorf("no media: exit = %d, stdout = %q, want an empty links", code, stdout)
 	}
 }
 
@@ -204,7 +203,7 @@ func TestRefsMediaRedactLivingFamily(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]string
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "links", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []map[string]string{{"from": "@F1@", "path": "FAM.MARR.SOUR.OBJE", "source": "@S1@", "media": "@O1@", "page": "Living"}}
@@ -231,7 +230,7 @@ func TestRefsMediaRedactLivingDuplicateHolder(t *testing.T) {
 }
 
 // TestRefsMediaHeader checks that a citation in the header is held by "-" in
-// text and "" in JSON.
+// text and null in JSON.
 func TestRefsMediaHeader(t *testing.T) {
 	path := writeTemp(t, "refs-media-head.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n1 NOTE Compiled\n2 SOUR @S1@\n3 PAGE p. 1\n3 OBJE @O1@\n"+
 		"0 @S1@ SOUR\n1 TITL Example register\n0 @O1@ OBJE\n1 FILE photos/a.jpg\n0 TRLR\n")
@@ -240,8 +239,8 @@ func TestRefsMediaHeader(t *testing.T) {
 		t.Errorf("exit = %d, stdout = %q, stderr = %q; want %q", code, stdout, stderr, want)
 	}
 	code, stdout, stderr = run(t, "refs", "--media", "--format", "json", path, "S1")
-	if code != ExitOK || !strings.Contains(stdout, `"from": ""`) {
-		t.Errorf("exit = %d, stdout = %q, stderr = %q; want a from of \"\"", code, stdout, stderr)
+	if code != ExitOK || !strings.Contains(stdout, `"from": null`) {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q; want a from of null", code, stdout, stderr)
 	}
 }
 

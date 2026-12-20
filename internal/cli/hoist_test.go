@@ -124,9 +124,9 @@ func TestHoistJSON(t *testing.T) {
 		report.Changed[0] != want[0] || report.Changed[1] != want[1] || report.Findings == nil {
 		t.Errorf("report = %+v", report)
 	}
-	// With no record named or changed, records and changed are empty arrays.
+	// With no record named or changed, xrefs and changed are empty arrays.
 	_, stdout, _ = run(t, "hoist", "--format", "json", hoistGED, "INDI.SEX._NONE", "-o", out)
-	if !strings.Contains(stdout, `"records": []`) || !strings.Contains(stdout, `"changed": []`) {
+	if !strings.Contains(stdout, `"xrefs": []`) || !strings.Contains(stdout, `"changed": []`) {
 		t.Errorf("stdout = %s", stdout)
 	}
 }

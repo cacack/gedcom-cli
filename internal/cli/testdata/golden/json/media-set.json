@@ -1,7 +1,15 @@
-[
-  {
-    "object": "@O1@",
-    "path": "photos/ada.jpg",
-    "action": "set"
-  }
-]
+{
+  "input": "TMP/004/family.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "objects": [
+    {
+      "object": "@O1@",
+      "media_file": "photos/ada.jpg",
+      "action": "set"
+    }
+  ],
+  "refused": []
+}

@@ -17,27 +17,22 @@ import (
 // putReport is what put did: the records it replaced, added and left as they
 // were, and what the decoder could not read cleanly in the fragment.
 type putReport struct {
-	Input   string `json:"input"`
-	Records string `json:"records"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Stamped bool   `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string         `json:"stamped_from,omitempty"`
-	Replaced    []string       `json:"replaced"`
-	Added       []string       `json:"added"`
-	Unchanged   []string       `json:"unchanged"`
-	Counts      severityCounts `json:"counts"`
-	Findings    []finding      `json:"findings"`
+	writeReport
+	Records   string         `json:"fragment"`
+	Replaced  []recordRef    `json:"replaced"`
+	Added     []recordRef    `json:"added"`
+	Unchanged []recordRef    `json:"unchanged"`
+	Counts    severityCounts `json:"counts"`
+	Findings  []finding      `json:"findings"`
 }
 
 func newPutCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "put <file> <records.ged> -o <out>",
 		Short: "Replace records by xref, or add new ones, from a file of GEDCOM records",
-		Long: `Write file to a new file with the records of records.ged put in: each one
-replaces the record with the same xref, in its place, or is appended when the
-xref is new. records.ged holds level-0 records only, with no HEAD or TRLR, as
+		Long: `Put the records of records.ged into file, and write the result to --output.
+The input file is never changed. Each record replaces the one with the same
+xref, in its place, or is appended when the xref is new. records.ged holds level-0 records only, with no HEAD or TRLR, as
 'gedcom get' prints them; "-" reads them from stdin. 'gedcom put-header'
 replaces the header.
 
@@ -56,6 +51,11 @@ the file does not define, or replace a record with one of another type. Run
 A failure before the report exists (an unreadable file, a record in
 records.ged without an xref) prints no report, only the error on stderr.
 
+Text output is a summary line, then one line per record put: replaced,
+added or unchanged, and its xref. --format json gives fragment (the file
+read), replaced, added and unchanged, each record with xref and type, as
+'gedcom diff' lists records, then counts and findings.
+
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
 differs. With an empty records.ged (/dev/null), put --stamp
@@ -73,7 +73,7 @@ stdout and the report to stderr.
   git diff --no-index family.ged family-edited.ged
 
   gedcom get family.ged @I1@ | sed 's/Exmaple/Example/' | gedcom put family.ged - -o fixed.ged
-  gedcom put --format json family.ged new-people.ged -o family-edited.ged | jq .added
+  gedcom put --format json family.ged new-people.ged -o family-edited.ged | jq '.added[].xref'
   gedcom put --stamp family.ged /dev/null -o stamped.ged`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -122,14 +122,13 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 
 	findings := decodeFindings(diags)
 	report := &putReport{
-		Input:     inputName(in),
-		Records:   records,
-		Output:    outputName(out),
-		Replaced:  []string{},
-		Added:     []string{},
-		Unchanged: []string{},
-		Counts:    countSeverities(findings),
-		Findings:  findings,
+		writeReport: newWriteReport(in, out),
+		Records:     records,
+		Replaced:    []recordRef{},
+		Added:       []recordRef{},
+		Unchanged:   []recordRef{},
+		Counts:      countSeverities(findings),
+		Findings:    findings,
 	}
 	if n := report.Counts.Error; n > 0 {
 		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(records), outputName(out)))
@@ -143,15 +142,16 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 		}
 
 		old := doc.GetRecord(record.XRef)
+		ref := recordRef{XRef: optString(record.XRef), Type: string(record.Type)}
 		switch {
 		case old == nil:
 			err = doc.AddRecord(record)
-			report.Added = append(report.Added, record.XRef)
+			report.Added = append(report.Added, ref)
 		case sameLines(doc, old, record):
-			report.Unchanged = append(report.Unchanged, record.XRef)
+			report.Unchanged = append(report.Unchanged, ref)
 		default:
 			err = doc.ReplaceRecord(record)
-			report.Replaced = append(report.Replaced, record.XRef)
+			report.Replaced = append(report.Replaced, ref)
 		}
 		if err != nil {
 			return nil, err
@@ -163,14 +163,16 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 		return nil, err
 	}
 	if stamp {
-		if report.StampedFrom, err = stampHeader(doc); err != nil {
+		from, err := stampHeader(doc)
+		if err != nil {
 			return nil, err
 		}
+		report.stamp(from)
 	}
 	if err := writeOutput(cmd, out, doc); err != nil {
 		return nil, err
 	}
-	report.Written, report.Stamped = true, stamp
+	report.Written = true
 	return report, nil
 }
 
@@ -209,16 +211,16 @@ func writePutText(w io.Writer, r *putReport) error {
 	var b strings.Builder
 	if r.Written {
 		fmt.Fprintf(&b, "wrote %s: %d replaced, %d added, %d unchanged%s\n",
-			outputName(r.Output), len(r.Replaced), len(r.Added), len(r.Unchanged), stampedText(r.Stamped, r.StampedFrom))
+			outputName(r.Output), len(r.Replaced), len(r.Added), len(r.Unchanged), r.stampedText())
 	} else {
 		fmt.Fprintf(&b, "%s not written\n", outputName(r.Output))
 	}
 	for _, group := range []struct {
-		name  string
-		xrefs []string
+		name    string
+		records []recordRef
 	}{{"replaced", r.Replaced}, {"added", r.Added}, {"unchanged", r.Unchanged}} {
-		for _, xref := range group.xrefs {
-			fmt.Fprintf(&b, "  %s\t%s\n", group.name, oneLine(xref))
+		for _, record := range group.records {
+			fmt.Fprintf(&b, "  %s\t%s\n", group.name, oneLine(string(record.XRef)))
 		}
 	}
 	if _, err := io.WriteString(w, b.String()); err != nil {

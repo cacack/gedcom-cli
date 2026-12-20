@@ -1,23 +1,25 @@
-[
-  {
-    "xref": "@I1@",
-    "name": "Cora /Sample/",
-    "birth": "3 MAR 1901",
-    "death": "14 NOV 1978",
-    "living": false
-  },
-  {
-    "xref": "@I2@",
-    "name": "Dell /Sample/",
-    "birth": "21 JUL 1899",
-    "death": "2 FEB 1960",
-    "living": false
-  },
-  {
-    "xref": "@I3@",
-    "name": "Edie /Sample/",
-    "birth": "9 SEP 1925",
-    "death": "",
-    "living": true
-  }
-]
+{
+  "items": [
+    {
+      "xref": "@I1@",
+      "name": "Cora /Sample/",
+      "birth": "3 MAR 1901",
+      "death": "14 NOV 1978",
+      "living": false
+    },
+    {
+      "xref": "@I2@",
+      "name": "Dell /Sample/",
+      "birth": "21 JUL 1899",
+      "death": "2 FEB 1960",
+      "living": false
+    },
+    {
+      "xref": "@I3@",
+      "name": "Edie /Sample/",
+      "birth": "9 SEP 1925",
+      "death": null,
+      "living": true
+    }
+  ]
+}

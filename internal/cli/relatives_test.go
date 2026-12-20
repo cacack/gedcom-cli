@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"reflect"
 	"strings"
 	"testing"
@@ -46,7 +45,7 @@ func TestRelativesJSON(t *testing.T) {
 	got := oneReport[struct {
 		Person    map[string]any   `json:"person"`
 		Relatives []map[string]any `json:"relatives"`
-	}](t, stdout)
+	}](t, stdout, "people")
 	wantPerson := map[string]any{"xref": "@I1@", "name": "Ann /Example/", "birth": "4 APR 1920", "death": "1 JAN 1990", "living": false}
 	if !reflect.DeepEqual(got.Person, wantPerson) {
 		t.Errorf("person = %v\nwant %v", got.Person, wantPerson)
@@ -59,8 +58,12 @@ func TestRelativesJSON(t *testing.T) {
 	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree", "via_pedigree"}
 	for n, line := range lines {
 		want := map[string]any{}
+		// A field empty in text is null in JSON.
 		for k, field := range strings.Split(line, "\t") {
 			want[keys[k]] = field
+			if field == "" {
+				want[keys[k]] = nil
+			}
 		}
 		if _, ok := got.Relatives[n]["living"].(bool); !ok {
 			t.Errorf("relatives[%d] has no boolean living: %v", n, got.Relatives[n])
@@ -209,14 +212,14 @@ func TestRelativesSeveralJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []relativesReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "people", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].Person.XRef != "@I1@" || got[1].Person.XRef != "@I13@" {
 		t.Fatalf("got %+v, want @I1@ then @I13@", got)
 	}
 	_, one, _ := run(t, "relatives", "--format", "json", families, "I1")
-	single := oneReport[relativesReport](t, one)
+	single := oneReport[relativesReport](t, one, "people")
 	if !reflect.DeepEqual(got[0], single) {
 		t.Errorf("got[0] = %+v\nwant the single-xref object %+v", got[0], single)
 	}
@@ -240,7 +243,7 @@ func TestRelativesStdin(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []relativesReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || len(got) != 1 || got[0].Person.XRef != "@I1@" {
+	if err := unmarshalKey([]byte(stdout), "people", &got); err != nil || len(got) != 1 || got[0].Person.XRef != "@I1@" {
 		t.Errorf("json = %s, want an array holding @I1@ (err %v)", stdout, err)
 	}
 	for _, tt := range []struct {
@@ -266,7 +269,7 @@ func TestRelativesFromDuplicates(t *testing.T) {
 		t.Fatalf("duplicates: exit = %d, stderr = %q", code, stderr)
 	}
 	var groups []duplicateGroup
-	if err := json.Unmarshal([]byte(stdout), &groups); err != nil {
+	if err := unmarshalKey([]byte(stdout), "groups", &groups); err != nil {
 		t.Fatal(err)
 	}
 	// jq -r '.[1].b[]'
@@ -276,7 +279,7 @@ func TestRelativesFromDuplicates(t *testing.T) {
 		t.Fatalf("relatives: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []relativesReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "people", &got); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 2 || got[0].Person.XRef != "@I1@" || got[1].Person.XRef != "@I3@" {
@@ -306,11 +309,11 @@ func TestRelativesStepHalfSibling(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
-	got := oneReport[relativesReport](t, stdout)
+	got := oneReport[relativesReport](t, stdout, "people")
 	marks := map[string]string{}
 	for _, r := range got.Relatives {
 		if r.Relationship == relHalfSibling {
-			marks[r.XRef] = r.ViaPedigree
+			marks[r.XRef] = string(r.ViaPedigree)
 		}
 	}
 	if want := map[string]string{"@I9@": "", "@I7@": "OTHER"}; !reflect.DeepEqual(marks, want) {

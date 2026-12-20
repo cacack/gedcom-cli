@@ -24,14 +24,14 @@ const (
 // finding is one decode diagnostic or validation issue, as the library
 // reported it.
 type finding struct {
-	Source      string `json:"source"`
-	Severity    string `json:"severity"`
-	Code        string `json:"code"`
-	Message     string `json:"message"`
-	Line        int    `json:"line,omitempty"`
-	XRef        string `json:"xref,omitempty"`
-	RelatedXRef string `json:"related_xref,omitempty"`
-	Context     string `json:"context,omitempty"`
+	Source      string    `json:"source"`
+	Severity    string    `json:"severity"`
+	Code        string    `json:"code"`
+	Message     string    `json:"message"`
+	Line        optInt    `json:"line"`
+	XRef        optString `json:"xref"`
+	RelatedXRef optString `json:"related_xref"`
+	Context     optString `json:"context"`
 }
 
 type severityCounts struct {
@@ -53,8 +53,9 @@ const allStyleChecks = "all"
 
 func newValidateCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "validate <file>",
-		Short: "Report what the decoder could not read cleanly and what validation finds",
+		Use:        "validate <file>",
+		SuggestFor: []string{"check", "lint"},
+		Short:      "Report what the decoder could not read cleanly and what validation finds",
 		Long: `Report the problems in a file: the lines the decoder could not read cleanly
 (source "decode") and the issues validation finds in the records (source
 "validate"). Findings are grouped by severity, errors first.
@@ -63,8 +64,8 @@ func newValidateCmd() *cobra.Command {
 depend on it: 1 when the file has any error-severity finding, otherwise 0.
 A file that could not be read at all exits 3, with nothing on stdout.
 
-Each JSON finding has source, severity, code and message, and when known
-line, xref, related_xref and context. xref is the record a validate finding is
+Each JSON finding has source, severity, code and message, then line, xref,
+related_xref and context, each null when not known. xref is the record a validate finding is
 about, or the record a decode finding's line is in, for 'gedcom get' and
 'gedcom put'; a decode finding in the header or outside any record has none.
 The text format starts each line with the xref and the line number.
@@ -259,9 +260,9 @@ func validationFinding(i validator.Issue) finding {
 		Severity:    severityName(i.Severity),
 		Code:        i.Code,
 		Message:     i.Message,
-		Line:        i.LineNumber,
-		XRef:        i.RecordXRef,
-		RelatedXRef: i.RelatedXRef,
+		Line:        optInt(i.LineNumber),
+		XRef:        optString(i.RecordXRef),
+		RelatedXRef: optString(i.RelatedXRef),
 	}
 }
 
@@ -274,9 +275,9 @@ func decodeFindings(diags decoder.Diagnostics) []finding {
 			Severity: severityName(d.Severity),
 			Code:     d.Code,
 			Message:  d.Message,
-			Line:     d.Line,
-			XRef:     d.XRef,
-			Context:  d.Context,
+			Line:     optInt(d.Line),
+			XRef:     optString(d.XRef),
+			Context:  optString(d.Context),
 		})
 	}
 	return out
@@ -355,7 +356,7 @@ func writeFindingGroups(w io.Writer, c severityCounts, findings []finding) error
 func findingLine(f finding) string {
 	var where []string
 	if f.XRef != "" {
-		where = append(where, f.XRef)
+		where = append(where, string(f.XRef))
 	}
 	if f.Line > 0 {
 		where = append(where, fmt.Sprintf("line %d", f.Line))
@@ -365,7 +366,7 @@ func findingLine(f finding) string {
 	}
 	message := f.Message
 	if f.RelatedXRef != "" {
-		message += " (related: " + f.RelatedXRef + ")"
+		message += " (related: " + string(f.RelatedXRef) + ")"
 	}
 	if f.Context != "" {
 		message += fmt.Sprintf(" (context: %q)", f.Context)

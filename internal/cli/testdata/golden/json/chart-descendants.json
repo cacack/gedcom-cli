@@ -1,155 +1,163 @@
-[
-  {
-    "no": "1",
-    "generation": 0,
-    "xref": "@I1@",
-    "name": "Hal /Example/",
-    "birth": "1900",
-    "death": "1970",
-    "living": false,
-    "see": null,
-    "families": [
-      {
-        "xref": "@F1@",
-        "spouse": {
-          "xref": "@I2@",
-          "name": "Ida /Sample/",
-          "birth": "1902",
-          "death": "1975",
-          "living": false,
-          "see": null
-        },
-        "children": [
-          "1.1",
-          "1.2"
-        ]
-      }
-    ]
-  },
-  {
-    "no": "1.1",
-    "generation": 1,
-    "xref": "@I3@",
-    "name": "Dan /Example/",
-    "birth": "1930",
-    "death": "1990",
-    "living": false,
-    "see": null,
-    "families": [
-      {
-        "xref": "@F2@",
-        "spouse": {
-          "xref": "@I5@",
-          "name": "Rita /Other/",
-          "birth": "1931",
-          "death": "1991",
-          "living": false,
-          "see": null
-        },
-        "children": [
-          "1.1.1"
-        ]
-      }
-    ]
-  },
-  {
-    "no": "1.1.1",
-    "generation": 2,
-    "xref": "@I7@",
-    "name": "Bob /Example/",
-    "birth": "1960",
-    "death": "2020",
-    "living": false,
-    "see": null,
-    "families": [
-      {
-        "xref": "@F4@",
-        "spouse": {
-          "xref": "@I8@",
-          "name": "Cora /Sample/",
-          "birth": "",
-          "death": "",
-          "living": false,
-          "see": "1.2.1"
-        },
-        "children": [
-          "1.1.1.1"
-        ]
-      }
-    ]
-  },
-  {
-    "no": "1.1.1.1",
-    "generation": 3,
-    "xref": "@I9@",
-    "name": "Ann /Example/",
-    "birth": "1990",
-    "death": "",
-    "living": true,
-    "see": null,
-    "families": []
-  },
-  {
-    "no": "1.2",
-    "generation": 1,
-    "xref": "@I4@",
-    "name": "Gina /Example/",
-    "birth": "1933",
-    "death": "1999",
-    "living": false,
-    "see": null,
-    "families": [
-      {
-        "xref": "@F3@",
-        "spouse": {
-          "xref": "@I6@",
-          "name": "Sam /Sample/",
-          "birth": "1932",
-          "death": "1998",
-          "living": false,
-          "see": null
-        },
-        "children": [
-          "1.2.1"
-        ]
-      }
-    ]
-  },
-  {
-    "no": "1.2.1",
-    "generation": 2,
-    "xref": "@I8@",
-    "name": "Cora /Sample/",
-    "birth": "1962",
-    "death": "2021",
-    "living": false,
-    "see": null,
-    "families": [
-      {
-        "xref": "@F4@",
-        "spouse": {
-          "xref": "@I7@",
-          "name": "Bob /Example/",
-          "birth": "",
-          "death": "",
-          "living": false,
-          "see": "1.1.1"
-        },
-        "children": [
-          "1.2.1.1"
-        ]
-      }
-    ]
-  },
-  {
-    "no": "1.2.1.1",
-    "generation": 3,
-    "xref": "@I9@",
-    "name": "Ann /Example/",
-    "birth": "",
-    "death": "",
-    "living": true,
-    "see": "1.1.1.1",
-    "families": []
-  }
-]
+{
+  "boxes": [
+    {
+      "daboville": "1",
+      "generation": 0,
+      "xref": "@I1@",
+      "name": "Hal /Example/",
+      "birth": "1900",
+      "death": "1970",
+      "living": false,
+      "see": null,
+      "families": [
+        {
+          "xref": "@F1@",
+          "spouse": {
+            "xref": "@I2@",
+            "name": "Ida /Sample/",
+            "birth": "1902",
+            "death": "1975",
+            "living": false,
+            "see": null
+          },
+          "children": [
+            "@I3@",
+            "@I4@"
+          ]
+        }
+      ]
+    },
+    {
+      "daboville": "1.1",
+      "generation": 1,
+      "xref": "@I3@",
+      "name": "Dan /Example/",
+      "birth": "1930",
+      "death": "1990",
+      "living": false,
+      "see": null,
+      "families": [
+        {
+          "xref": "@F2@",
+          "spouse": {
+            "xref": "@I5@",
+            "name": "Rita /Other/",
+            "birth": "1931",
+            "death": "1991",
+            "living": false,
+            "see": null
+          },
+          "children": [
+            "@I7@"
+          ]
+        }
+      ]
+    },
+    {
+      "daboville": "1.1.1",
+      "generation": 2,
+      "xref": "@I7@",
+      "name": "Bob /Example/",
+      "birth": "1960",
+      "death": "2020",
+      "living": false,
+      "see": null,
+      "families": [
+        {
+          "xref": "@F4@",
+          "spouse": {
+            "xref": "@I8@",
+            "name": "Cora /Sample/",
+            "birth": null,
+            "death": null,
+            "living": false,
+            "see": {
+              "daboville": "1.2.1"
+            }
+          },
+          "children": [
+            "@I9@"
+          ]
+        }
+      ]
+    },
+    {
+      "daboville": "1.1.1.1",
+      "generation": 3,
+      "xref": "@I9@",
+      "name": "Ann /Example/",
+      "birth": "1990",
+      "death": null,
+      "living": true,
+      "see": null,
+      "families": []
+    },
+    {
+      "daboville": "1.2",
+      "generation": 1,
+      "xref": "@I4@",
+      "name": "Gina /Example/",
+      "birth": "1933",
+      "death": "1999",
+      "living": false,
+      "see": null,
+      "families": [
+        {
+          "xref": "@F3@",
+          "spouse": {
+            "xref": "@I6@",
+            "name": "Sam /Sample/",
+            "birth": "1932",
+            "death": "1998",
+            "living": false,
+            "see": null
+          },
+          "children": [
+            "@I8@"
+          ]
+        }
+      ]
+    },
+    {
+      "daboville": "1.2.1",
+      "generation": 2,
+      "xref": "@I8@",
+      "name": "Cora /Sample/",
+      "birth": "1962",
+      "death": "2021",
+      "living": false,
+      "see": null,
+      "families": [
+        {
+          "xref": "@F4@",
+          "spouse": {
+            "xref": "@I7@",
+            "name": "Bob /Example/",
+            "birth": null,
+            "death": null,
+            "living": false,
+            "see": {
+              "daboville": "1.1.1"
+            }
+          },
+          "children": [
+            "@I9@"
+          ]
+        }
+      ]
+    },
+    {
+      "daboville": "1.2.1.1",
+      "generation": 3,
+      "xref": "@I9@",
+      "name": "Ann /Example/",
+      "birth": null,
+      "death": null,
+      "living": true,
+      "see": {
+        "daboville": "1.1.1.1"
+      },
+      "families": []
+    }
+  ]
+}
