@@ -164,8 +164,8 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 		redactConvertReport(report, hidden)
 	}
 	if errors.Is(err, converter.ErrDataLoss) {
-		return report, fmt.Errorf("conversion of %s to %s would lose data (%s); %s not written",
-			in, to, plural(len(lib.DataLoss), "item", "items"), outputName(out))
+		return report, found(fmt.Errorf("conversion of %s to %s would lose data (%s); %s not written",
+			in, to, plural(len(lib.DataLoss), "item", "items"), outputName(out)))
 	}
 	if err != nil {
 		return nil, fmt.Errorf("convert %s: %w", in, err)

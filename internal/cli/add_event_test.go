@@ -118,7 +118,7 @@ func TestAddEventVersion70(t *testing.T) {
 	}
 
 	code, got, stdout, _ = runAddEvent(t, in, "@F1@\tBIRT\t1940\t\t\n")
-	if code != ExitError || got != "" || !strings.Contains(stdout, "UNEXPECTED_SUBSTRUCTURE") {
+	if code != ExitFound || got != "" || !strings.Contains(stdout, "UNEXPECTED_SUBSTRUCTURE") {
 		t.Errorf("BIRT on a family: exit = %d, written = %v, stdout = %q; want exit 1, nothing written", code, got != "", stdout)
 	}
 }
@@ -148,8 +148,14 @@ func TestAddEventFailsWritingNothing(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, got, stdout, stderr := runAddEvent(t, addEventGED, tt.rows)
-			if code != ExitError || got != "" {
-				t.Fatalf("exit = %d, written = %v; want exit 1 and nothing written", code, got != "")
+			// A table that cannot be applied is an error; one applied and then
+			// refused by validation is reported, and found.
+			wantCode := ExitError
+			if strings.Contains(stdout, "not written") {
+				wantCode = ExitFound
+			}
+			if code != wantCode || got != "" {
+				t.Fatalf("exit = %d, written = %v; want exit %d and nothing written", code, got != "", wantCode)
 			}
 			for _, want := range tt.want {
 				if !strings.Contains(stdout+stderr, want) {

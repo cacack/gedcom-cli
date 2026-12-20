@@ -139,7 +139,7 @@ func TestMergePeopleConflicts(t *testing.T) {
 		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
 	}
 	code, stdout, _ := run(t, "validate", "--min-severity", "error", out)
-	if want := "error (1)\n  @I1@ line 14\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitError || stdout != want {
+	if want := "error (1)\n  @I1@ line 14\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitFound || stdout != want {
 		t.Errorf("validate: exit = %d, stdout = %q, want %q", code, stdout, want)
 	}
 }

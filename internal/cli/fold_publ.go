@@ -219,7 +219,7 @@ func foldPubl(in string, xrefs []string, opts livingOptions, write func(*gedcom.
 		}
 	}
 	if len(report.Refused) > 0 {
-		return report, fmt.Errorf("%s refused", plural(len(report.Refused), "line is", "lines are"))
+		return report, found(fmt.Errorf("%s refused", plural(len(report.Refused), "line is", "lines are")))
 	}
 
 	var version gedcom.Version
@@ -245,7 +245,7 @@ func foldPubl(in string, xrefs []string, opts livingOptions, write func(*gedcom.
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

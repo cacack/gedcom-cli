@@ -61,8 +61,7 @@ func newValidateCmd() *cobra.Command {
 
 --min-severity limits the findings shown and counted. The exit code does not
 depend on it: 1 when the file has any error-severity finding, otherwise 0.
-With --format json, exit 1 with a report on stdout means the file has errors;
-exit 1 with nothing on stdout means the file could not be read.
+A file that could not be read at all exits 3, with nothing on stdout.
 
 Each JSON finding has source, severity, code and message, and when known
 line, xref, relatedXref and context. xref is the record a validate finding is
@@ -158,9 +157,9 @@ individual and that line. Give codes, comma-separated or repeated, or "all";
 			if errs := countSeverities(slices.DeleteFunc(slices.Clone(all), func(f finding) bool {
 				return f.Source == sourceValidate && slices.Contains(style, f.Code)
 			})).Error; errs == 1 {
-				return fmt.Errorf("1 error in %s", args[0])
+				return found(fmt.Errorf("1 error in %s", args[0]))
 			} else if errs > 1 {
-				return fmt.Errorf("%d errors in %s", errs, args[0])
+				return found(fmt.Errorf("%d errors in %s", errs, args[0]))
 			}
 			return nil
 		},

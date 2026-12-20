@@ -83,8 +83,8 @@ func mediaFixture(t *testing.T, ged string, files ...string) (file, root string)
 func TestMediaCheckText(t *testing.T) {
 	file, root := mediaFixture(t, mediaGED, "photos/ada.jpg", "photos/ben.jpg", "photos/extra.jpg", ".hidden/x.jpg", "docs/.DS_Store")
 	code, stdout, stderr := run(t, "media", "check", "--root", root, "--unreferenced", file)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	if stderr != "gedcom: 1 missing media file in "+file+"\n" {
 		t.Errorf("stderr = %q", stderr)
@@ -190,8 +190,8 @@ func TestMediaCheckEmptyAndMissing(t *testing.T) {
 	ged := strings.Replace(mediaEmptyGED, "0 TRLR\n", "0 @O2@ OBJE\n1 FILE photos/gone.jpg\n2 FORM jpg\n0 TRLR\n", 1)
 	file, root := mediaFixture(t, ged)
 	code, stdout, stderr := run(t, "media", "check", "--root", root, file)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	if stderr != "gedcom: 1 missing media file in "+file+"\n" {
 		t.Errorf("stderr = %q", stderr)
@@ -201,8 +201,8 @@ func TestMediaCheckEmptyAndMissing(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "media", "check", "--format", "json", "--root", root, file)
-	if code != ExitError {
-		t.Errorf("json: exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Errorf("json: exit = %d, want %d", code, ExitFound)
 	}
 	var report mediaCheckReport
 	if err := json.Unmarshal([]byte(stdout), &report); err != nil {

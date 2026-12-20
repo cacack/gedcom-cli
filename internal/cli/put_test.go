@@ -126,8 +126,8 @@ func TestPutFragmentErrorsWriteNothing(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	fragment := writeFragment(t, "0 @I1@ INDI\nnot a GEDCOM line\n1 NAME Cora /Changed/\n")
 	code, stdout, stderr := run(t, "put", recordsFixture, fragment, "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	want := out + " not written\n" +
 		"error (1)\n" +
@@ -147,8 +147,8 @@ func TestPutFragmentErrorsJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	fragment := writeFragment(t, "0 @I9@ INDI\n1 NAME A\n0 @I9@ INDI\n1 NAME B\n")
 	code, stdout, _ := run(t, "put", "--format", "json", recordsFixture, fragment, "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d", code, ExitFound)
 	}
 	var got putReport
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {

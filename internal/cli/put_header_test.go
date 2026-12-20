@@ -159,8 +159,8 @@ func TestPutHeaderErrorsWriteNothing(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	header := writeFragment(t, strings.Replace(ownHeader, "1 DATE", "not a GEDCOM line\n1 DATE", 1))
 	code, stdout, stderr := run(t, "put-header", headerFixture, header, "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	want := out + " not written\n" +
 		"error (1)\n" +
@@ -176,8 +176,8 @@ func TestPutHeaderErrorsWriteNothing(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "put-header", "--format", "json", headerFixture, header, "-o", out)
-	if code != ExitError {
-		t.Fatalf("json: exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Fatalf("json: exit = %d, want %d", code, ExitFound)
 	}
 	var got putHeaderReport
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {

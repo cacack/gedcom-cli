@@ -63,8 +63,8 @@ func TestMediaCheckCropOutside(t *testing.T) {
 	ged := cropGED("3 TOP 10\n3 LEFT 10\n3 HEIGHT 100\n3 WIDTH 100\n")
 	file, root := cropFixture(t, ged, 50, 50)
 	code, stdout, stderr := run(t, "media", "check", "--root", root, file)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	if want := "gedcom: 1 crop outside its image in " + file + "\n"; stderr != want {
 		t.Errorf("stderr = %q, want %q", stderr, want)
@@ -76,8 +76,8 @@ func TestMediaCheckCropOutside(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "media", "check", "--format", "json", "--root", root, file)
-	if code != ExitError {
-		t.Errorf("json: exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Errorf("json: exit = %d, want %d", code, ExitFound)
 	}
 	report := decodeMediaCheck(t, stdout)
 	wantCrop := cropRef{From: "@I1@", Media: "@O1@", File: "photos/ada.png",
@@ -129,7 +129,7 @@ func TestMediaCheckCropToEdge(t *testing.T) {
 			if got := len(report.Crops) == 1; got != tc.outside {
 				t.Errorf("outside = %v, want %v (crops %+v)", got, tc.outside, report.Crops)
 			}
-			if want := map[bool]int{false: ExitOK, true: ExitError}[tc.outside]; code != want {
+			if want := map[bool]int{false: ExitOK, true: ExitFound}[tc.outside]; code != want {
 				t.Errorf("exit = %d, want %d (stderr %q)", code, want, stderr)
 			}
 		})
@@ -170,8 +170,8 @@ const cropUncheckedGED = `0 HEAD
 func TestMediaCheckCropUnchecked(t *testing.T) {
 	file, root := mediaFixture(t, cropUncheckedGED, "photos/notes.png")
 	code, stdout, stderr := run(t, "media", "check", "--root", root, file)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	if want := "gedcom: 1 missing media file in " + file + "\n"; stderr != want {
 		t.Errorf("stderr = %q, want %q", stderr, want)
@@ -210,8 +210,8 @@ func TestMediaCheckCropAndMissing(t *testing.T) {
 	ged := strings.Replace(cropGED("3 LEFT 60\n"), "0 TRLR\n", "0 @O2@ OBJE\n1 FILE photos/gone.png\n2 FORM image/png\n0 TRLR\n", 1)
 	file, root := cropFixture(t, ged, 50, 50)
 	code, _, stderr := run(t, "media", "check", "--root", root, file)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d", code, ExitFound)
 	}
 	if want := "gedcom: 1 missing media file and 1 crop outside its image in " + file + "\n"; stderr != want {
 		t.Errorf("stderr = %q, want %q", stderr, want)

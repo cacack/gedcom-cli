@@ -162,7 +162,7 @@ in table order, that matches it in the input; a moved value is not matched
 again. A row with no path, value or action, an unknown action, a prefix with
 an action other than to NOTE, an action that puts the value on the tag the
 path ends in, or a path and value given twice is reported with its line, the
-exit code is 1 and nothing is written.
+exit code is 3 and nothing is written.
 
 to ADDR, to PLAC and to NOTE retag the line where it stands and keep its
 value. A line refused, with its record and input line, stops the write with
@@ -420,7 +420,7 @@ func moveValues(in string, table []moveRow, opts livingOptions, write func(*gedc
 	}
 	report.RecordsChanged = len(changed)
 	if len(report.Refused) > 0 {
-		return report, fmt.Errorf("%s refused", plural(len(report.Refused), "line is", "lines are"))
+		return report, found(fmt.Errorf("%s refused", plural(len(report.Refused), "line is", "lines are")))
 	}
 
 	decoder.SyncEntities(doc)
@@ -430,7 +430,7 @@ func moveValues(in string, table []moveRow, opts livingOptions, write func(*gedc
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

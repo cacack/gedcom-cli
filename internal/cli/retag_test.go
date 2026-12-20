@@ -81,8 +81,8 @@ func TestRetagChangesOnlyThePath(t *testing.T) {
 // would add stops the write, and is reported with its xref and line.
 func TestRetagOccupied(t *testing.T) {
 	code, written, stdout := runRetag(t, "INDI._MILT", "EVEN", "--add", "TYPE Military Service")
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d", code, ExitFound)
 	}
 	if written != "" {
 		t.Errorf("a file was written:\n%s", written)
@@ -99,7 +99,7 @@ func TestRetagOccupied(t *testing.T) {
 func TestRetagAddedFindings(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, stderr := run(t, "retag", "--format", "json", retagGED, "INDI.BIRT.SOUR._APID", "EXID", "-o", out)
-	if code != ExitError || !strings.Contains(stderr, "the edit adds 1 finding") {
+	if code != ExitFound || !strings.Contains(stderr, "the edit adds 1 finding") {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {

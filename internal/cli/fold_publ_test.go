@@ -112,7 +112,7 @@ func TestFoldPublRefused(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			in := writeTemp(t, "in.ged", replaceOnce(t, input, publS1, tt.with))
 			code, got, stdout, stderr := runFoldPubl(t, in)
-			if code != ExitError || got != "" || !strings.Contains(stderr, "1 line is refused") {
+			if code != ExitFound || got != "" || !strings.Contains(stderr, "1 line is refused") {
 				t.Fatalf("exit = %d, written = %q, stderr = %q", code, got, stderr)
 			}
 			if !strings.Contains(stdout, "out.ged not written: 2 PUBL folded, 1 line refused\n") || strings.Contains(stdout, "folded\t@S1@") || !strings.HasSuffix(stdout, tt.want) {

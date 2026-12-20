@@ -150,7 +150,7 @@ Exit 1 when any reference is missing or any crop lies outside its image.`,
 				problems = append(problems, fmt.Sprintf("%d crops outside their image", n))
 			}
 			if len(problems) > 0 {
-				return fmt.Errorf("%s in %s", strings.Join(problems, " and "), args[0])
+				return found(fmt.Errorf("%s in %s", strings.Join(problems, " and "), args[0]))
 			}
 			return nil
 		},

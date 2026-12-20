@@ -281,7 +281,7 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s; %s not written", plural(len(report.Findings), "finding", "findings"), outputName(out))
+		return report, found(fmt.Errorf("the edit adds %s; %s not written", plural(len(report.Findings), "finding", "findings"), outputName(out)))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

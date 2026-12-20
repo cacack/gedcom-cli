@@ -159,8 +159,8 @@ func TestConvertFailOnLoss(t *testing.T) {
 		t.Run(format, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
 			code, stdout, stderr := run(t, "convert", "--fail-on-loss", "--format", format, lossy, "--to", "5.5.1", "-o", out)
-			if code != ExitError {
-				t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+			if code != ExitFound {
+				t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 			}
 			if !strings.Contains(stdout, "EXID tags") {
 				t.Errorf("the report is still printed; stdout:\n%s", stdout)
@@ -318,8 +318,8 @@ func TestConvertFailOnLossKeepsExistingOutput(t *testing.T) {
 	if err := os.WriteFile(out, []byte("old\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, _ := run(t, "convert", "--fail-on-loss", lossy, "--to", "5.5.1", "-o", out); code != ExitError {
-		t.Fatalf("exit = %d, want %d", code, ExitError)
+	if code, _, _ := run(t, "convert", "--fail-on-loss", lossy, "--to", "5.5.1", "-o", out); code != ExitFound {
+		t.Fatalf("exit = %d, want %d", code, ExitFound)
 	}
 	if got, _ := os.ReadFile(out); string(got) != "old\n" {
 		t.Errorf("existing output changed: %q", got)

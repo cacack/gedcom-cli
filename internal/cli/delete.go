@@ -143,8 +143,8 @@ func deleteRecords(cmd *cobra.Command, in string, xrefs []string, out string, fo
 	}
 
 	if n := len(report.References); n > 0 && !force {
-		return report, fmt.Errorf("%s left to the deleted records; %s not written (--force deletes anyway)",
-			plural(n, "pointer", "pointers"), outputName(out))
+		return report, found(fmt.Errorf("%s left to the deleted records; %s not written (--force deletes anyway)",
+			plural(n, "pointer", "pointers"), outputName(out)))
 	}
 	if err := writeOutput(cmd, out, doc); err != nil {
 		return nil, err
