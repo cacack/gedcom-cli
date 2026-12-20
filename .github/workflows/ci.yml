@@ -39,8 +39,11 @@ jobs:
       - name: Vet, test, format
         run: make check
 
+      # govulncheck's version is pinned in tools/go.mod, which Dependabot
+      # raises; the vulnerability database it reads is always the current one.
       - name: Check for known vulnerabilities
-        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+        working-directory: tools
+        run: go tool govulncheck -C .. ./...
 
   # Releases ship macOS and Windows binaries, so the tests run there too. The
   # Linux job above also vets, checks formatting and scans for vulnerabilities,
