@@ -211,7 +211,7 @@ func TestNameJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if !got.Written || got.XRef != "@I1@" || got.Name != 2 || got.Position != 1 ||
+	if !got.Written || got.XRef != "@I1@" || got.Position != 2 || got.NewPosition != 1 ||
 		!slices.Contains(got.Before, "2 TYPE aka") || slices.Contains(got.After, "2 TYPE aka") || len(got.Findings) != 0 {
 		t.Errorf("report = %+v", got)
 	}

@@ -95,7 +95,7 @@ and the report to stderr.`,
 		Example: `  gedcom list --vendor family.ged tags
   gedcom retag family.ged INDI._MILT EVEN --add "TYPE Military Service" -o out.ged
   gedcom retag family.ged SOUR._APID EXID --add "TYPE https://example.com/ids/" -o out.ged
-  gedcom retag --format json family.ged INDI._DEG GRAD -o out.ged | jq .renamed`,
+  gedcom retag --format json family.ged INDI._DEG GRAD -o out.ged | jq .lines_renamed`,
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

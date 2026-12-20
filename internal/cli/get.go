@@ -40,10 +40,10 @@ names in its lines yourself. 'gedcom put-header' takes the header back;
 type (its level-0 tag: INDI, FAM, _CUSTOM; HEAD for the header), xref, value
 and line (its line number in the file), then substructures, the lines
 beneath it, each with tag, xref, value, pointer, line and substructures of
-its own. A line holds a value or a pointer, and the other is null; a line's
-xref is null but for a malformed one the decoder recovered. Values are as
-the file writes them, CONT and CONC lines included, so every line the text
-output prints is there. A line --redact-living writes has a null line.`,
+its own. A line holds a value or a pointer, and the other is null, as is an
+empty value; a line's xref is null but for a malformed one the decoder
+recovered. Values are as the file writes them, CONT and CONC lines included,
+so every line the text output prints is there. A line --redact-living writes has a null line.`,
 		Example: `  gedcom get family.ged @I1@
   gedcom get family.ged I1 F1
   gedcom get family.ged HEAD @U1@

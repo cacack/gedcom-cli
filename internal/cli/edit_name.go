@@ -20,14 +20,14 @@ import (
 type nameReport struct {
 	writeReport
 	XRef string `json:"xref"`
-	// Name is the position addressed; Position is the name's position in
-	// the output.
-	Name     int            `json:"position"`
-	Position int            `json:"new_position"`
-	Before   []string       `json:"before"`
-	After    []string       `json:"after"`
-	Counts   severityCounts `json:"counts"`
-	Findings []finding      `json:"findings"`
+	// Position is the position addressed; NewPosition is the name's
+	// position in the output.
+	Position    int            `json:"position"`
+	NewPosition int            `json:"new_position"`
+	Before      []string       `json:"before"`
+	After       []string       `json:"after"`
+	Counts      severityCounts `json:"counts"`
+	Findings    []finding      `json:"findings"`
 }
 
 // nameEdit is the change asked of one name. A nil field is left as it is; an
@@ -233,8 +233,8 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	report := &nameReport{
 		writeReport: newWriteReport(in, out),
 		XRef:        old.XRef,
-		Name:        pos,
 		Position:    pos,
+		NewPosition: pos,
 		Before:      newMergedPart(merge.Substructure{Tags: name}, redact).Lines,
 		Findings:    []finding{},
 	}
@@ -263,7 +263,7 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	blocks[names[pos-1]] = name
 	if edit.moveTo != 0 {
 		moveBlock(blocks, names, pos-1, edit.moveTo-1)
-		report.Position = edit.moveTo
+		report.NewPosition = edit.moveTo
 	}
 	report.After = newMergedPart(merge.Substructure{Tags: name}, redact).Lines
 	record.Tags = joinBlocks(blocks)
@@ -410,9 +410,9 @@ func addedFindings(doc *gedcom.Document, before map[string]int) []finding {
 func writeNameText(w io.Writer, r *nameReport) error {
 	var b strings.Builder
 	if r.Written {
-		fmt.Fprintf(&b, "wrote %s: %s name %d", outputName(r.Output), oneLine(r.XRef), r.Name)
-		if r.Position != r.Name {
-			fmt.Fprintf(&b, ", now name %d", r.Position)
+		fmt.Fprintf(&b, "wrote %s: %s name %d", outputName(r.Output), oneLine(r.XRef), r.Position)
+		if r.NewPosition != r.Position {
+			fmt.Fprintf(&b, ", now name %d", r.NewPosition)
 		}
 		b.WriteString("\n")
 	} else {

@@ -308,6 +308,11 @@ func readDropped(path string) (output string, dropped []gedcom.DroppedPointer, e
 	}
 	dropped = make([]gedcom.DroppedPointer, len(report.Dropped))
 	for i, d := range report.Dropped {
+		// Every pointer names the record holding it and the one it points
+		// to, so one without is from an extract that wrote other keys.
+		if d.From == "" || d.Path == "" || d.To == "" {
+			return "", nil, fmt.Errorf(`%s: dropped pointer %d has no "from", "path" or "to": run extract again to save a report in the current format`, path, i+1)
+		}
 		// Every restorable pointer has a position, so one without is from
 		// an extract that did not record them, and would order nothing.
 		if d.Restorable && d.Position == 0 {

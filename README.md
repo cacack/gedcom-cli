@@ -178,7 +178,8 @@ lines, one per argument (abridged):
 | `line` | The line's number in the file; `null` on a line `--redact-living` wrote |
 | `substructures` | The lines beneath it, `CONT` and `CONC` included |
 
-Every key is always there: a value a line does not have is `null`, and a line
+Every key is always there: a value a line does not have, or has empty, is
+`null`, and a line
 with nothing beneath it has `"substructures": []`. The tree is generic: every
 record type has the same keys, and every line the text output prints is in
 it.

@@ -264,6 +264,8 @@ func TestCombineDroppedReports(t *testing.T) {
 		{"a GEDCOM file", b, "b,1.ged: not an extract --format json report"},
 		{"JSON of another shape", writeTemp(t, "list.json", "[]\n"), "list.json: not an extract --format json report"},
 		{"no dropped list", writeTemp(t, "other.json", `{"output": "b.ged"}`), `other.json: not an extract --format json report: no "dropped" list`},
+		// As an extract before the pointer keys were renamed wrote it.
+		{"old keys", writeTemp(t, "keys.json", `{"output": "b.ged", "dropped": [{"xref": "@F1@", "tag": "CHIL", "target": "@I5@", "restorable": true, "position": 1}]}`), `keys.json: dropped pointer 1 has no "from", "path" or "to"`},
 		// As an extract that did not record positions wrote it: it would
 		// order nothing.
 		{"no positions", writeTemp(t, "old.json", `{"output": "b.ged", "dropped": [{"from": "@F1@", "path": "FAM.CHIL", "to": "@I5@", "restorable": true, "position": null}]}`), `old.json: dropped pointer @F1@ CHIL @I5@ (restorable) has no "position"`},
