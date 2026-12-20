@@ -1417,6 +1417,11 @@ These hold for every command, so scripts and agents can rely on them:
   pointer was dropped (`extract`). A write command given `-o -` puts the file
   on stdout and its report on stderr; with `--format json` stderr then holds
   only that JSON report.
+- **A terminal is never sent a file's control characters.** When stdout or
+  stderr is a terminal, each control character but the newline and the tab is
+  written escaped (`\x1b` for an escape), so a file from someone else cannot
+  retitle the terminal or hide lines. Output that is piped or redirected is
+  written as it is: `get` still prints what `put` takes back.
 - **`--format json`** gives machine-readable output; the default is text.
 - **The header names who wrote the file.** `extract` and `combine` make a new
   dataset, so they stamp its header: the input's `SOUR` structure is replaced
