@@ -31,8 +31,8 @@ themselves are never read, moved or changed.
   set    set the FILE of an existing OBJE record
   title  set the TITL of an existing OBJE record`,
 		Example: `  gedcom media check --root media family.ged
-  gedcom media add family.ged --to @I1@ --path photos/ada.jpg -o out.ged
-  gedcom media set family.ged --obje @O1@ --path photos/ada.jpg -o out.ged
+  gedcom media add family.ged @I1@ photos/ada.jpg -o out.ged
+  gedcom media set family.ged @O1@ photos/ada.jpg -o out.ged
   gedcom media title family.ged @O1@ "Example portrait" -o out.ged`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 0 {

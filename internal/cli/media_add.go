@@ -25,7 +25,7 @@ const (
 // mediaRow is one requested link: a file to attach to a record, or to one
 // of its citations when source is set.
 type mediaRow struct {
-	line  int // in --batch, 0 for --to/--path
+	line  int // in --batch, 0 for <xref> <path>
 	to    string
 	path  string
 	title string
@@ -52,7 +52,7 @@ type mediaAdded struct {
 
 func newMediaAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "add <file> (--to <xref> --path <path> [--source <xref> --in <path> [--page <text>]] | --batch <tsv>) -o <out>",
+		Use:   "add <file> (<xref> <path> [--source <xref> --in <path> [--page <text>]] | --batch <tsv>) -o <out>",
 		Short: "Link a media file from an individual, family or source, or from a citation in a record, writing a new file",
 		Long: `Attach a media file to an individual, family or source record, or to a
 citation in a record, and write the result to --output, or to stdout with
@@ -69,7 +69,7 @@ one. Running the same command again changes nothing.
 
 --source, with --in, links the file from a citation instead: the SOUR line
 pointing at --source directly under the structure --in names, in the record
---to names. --in is a tag path as 'gedcom list <file> tags' prints it,
+<xref> names. --in is a tag path as 'gedcom list <file> tags' prints it,
 starting with the record's type, and a tag may carry its position among its
 parent's lines with that tag, counted from 1 in file order: INDI.BIRT:2 is
 the record's second BIRT, INDI.NAME any of its names, and INDI alone the
@@ -87,7 +87,7 @@ file (jpg, pdf) and its media type for a 7.0 file (image/jpeg).
 With --root, the path must be relative, stay inside --root and name a file
 there. The path is written as given, with \ turned into /.
 
---batch reads rows from a tab-separated file instead of --to and --path:
+--batch reads rows from a tab-separated file instead of <xref> and <path>:
 xref, path, an optional title, an optional FORM (leave the title column
 empty to give a FORM with no title), and, to name a citation, the source,
 the --in path and an optional PAGE in columns five to seven. A row's FORM
@@ -104,18 +104,24 @@ The action is "created" (a new OBJE record), "linked" (an existing one, newly
 linked) or "unchanged" (already linked).
 
 Records not involved are written exactly as they were read.`,
-		Example: `  gedcom media add family.ged --to @I1@ --path photos/ada.jpg --title "Ada, 1920" -o out.ged
-  gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/birth.jpg -o out.ged
+		Example: `  gedcom media add family.ged @I1@ photos/ada.jpg --title "Ada, 1920" -o out.ged
+  gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o out.ged
   gedcom media add family.ged --root media --batch links.tsv -o out.ged`,
-		Args: exactArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
+				if len(args) != 1 {
+					return usageError{errors.New("--batch takes the links from its file: give <file> alone, without <xref> or <path>")}
+				}
+				return nil
+			}
+			return exactArgs(3)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
 				return err
 			}
 			flags := cmd.Flags()
-			to, _ := flags.GetString("to")
-			mediaPath, _ := flags.GetString("path")
 			title, _ := flags.GetString("title")
 			form, _ := flags.GetString("form")
 			batch, _ := flags.GetString("batch")
@@ -131,15 +137,15 @@ Records not involved are written exactly as they were read.`,
 			var rows []mediaRow
 			var fallback string // with --batch, --form only fills in rows with no FORM
 			switch {
-			case batch != "" && (to != "" || mediaPath != "" || title != "" || source != "" || in != "" || flags.Changed("page")):
-				return usageError{errors.New("--batch cannot be combined with --to, --path, --title, --source, --in or --page")}
+			case batch != "" && (title != "" || source != "" || in != "" || flags.Changed("page")):
+				return usageError{errors.New("--batch cannot be combined with --title, --source, --in or --page")}
 			case batch != "":
 				if rows, err = readMediaBatch(batch); err != nil {
 					return err
 				}
 				fallback = form
-			case to == "" || mediaPath == "":
-				return usageError{errors.New("give --to and --path, or --batch")}
+			case args[1] == "" || args[2] == "":
+				return usageError{errors.New("give an xref and a path, or --batch")}
 			case (source == "") != (in == ""):
 				return usageError{errors.New("give --source and --in together, to name a citation")}
 			case flags.Changed("page") && source == "":
@@ -150,7 +156,7 @@ Records not involved are written exactly as they were read.`,
 						return usageError{err}
 					}
 				}
-				rows = []mediaRow{{to: to, path: mediaPath, title: title, form: form, source: source, in: in, page: page}}
+				rows = []mediaRow{{to: args[1], path: args[2], title: title, form: form, source: source, in: in, page: page}}
 			}
 
 			res, err := decodeForWrite(args[0])
@@ -185,8 +191,6 @@ Records not involved are written exactly as they were read.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().String("to", "", "xref of the individual, family or source to link the media from")
-	cmd.Flags().String("path", "", "the media file's path, as FILE will hold it")
 	cmd.Flags().String("title", "", "title of a new OBJE record's file (TITL)")
 	cmd.Flags().String("form", "", "FORM of a new OBJE record's file; default from the extension (with --batch, only for rows whose FORM cannot be told otherwise)")
 	cmd.Flags().String("batch", "", "tab-separated file of rows: xref, path, optional title, optional FORM, then optional source, --in path and PAGE of a citation")
