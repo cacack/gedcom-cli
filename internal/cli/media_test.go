@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -620,7 +621,8 @@ func TestMediaAddReplacesExistingOutput(t *testing.T) {
 	if got := readFile(t, link); got != "old\n" {
 		t.Errorf("the old file was written in place: %q", got)
 	}
-	if info, err := os.Stat(out); err != nil || info.Mode().Perm() != 0o600 {
+	// Windows has no permission bits to keep.
+	if info, err := os.Stat(out); runtime.GOOS != "windows" && (err != nil || info.Mode().Perm() != 0o600) {
 		t.Errorf("replaced file mode = %v, %v; want 0600", info.Mode().Perm(), err)
 	}
 	entries, err := os.ReadDir(dir)

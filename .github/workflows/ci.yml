@@ -42,6 +42,31 @@ jobs:
       - name: Check for known vulnerabilities
         run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
+  # Releases ship macOS and Windows binaries, so the tests run there too. The
+  # Linux job above also vets, checks formatting and scans for vulnerabilities,
+  # which do not differ by system.
+  test:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      # No Harden Runner: it supports Linux runners only.
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Test
+        run: go test ./...
+
   # Catch a broken release config here, not when a release is being cut.
   release-check:
     name: Release config
@@ -83,7 +108,7 @@ jobs:
     name: CI Success
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [check, release-check]
+    needs: [check, test, release-check]
     if: always()
     steps:
       - name: Check all jobs passed

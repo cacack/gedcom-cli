@@ -1,1 +1,4 @@
+# Checked out with LF on every system: the tests compare output byte for byte,
+# and Git for Windows would otherwise write the fixtures with CRLF.
+* text=auto eol=lf
 internal/cli/testdata/roundtrip/** -text
