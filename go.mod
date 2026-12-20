@@ -3,7 +3,7 @@ module github.com/cacack/gedcom-cli
 go 1.25.0
 
 // The toolchain CI and releases build with (setup-go reads it).
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/cacack/gedcom-go/v3 v3.27.0
