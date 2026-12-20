@@ -37,6 +37,8 @@ type mediaSetResult struct {
 type mediaSetReport struct {
 	writeReport
 	Objects []mediaSetResult `json:"objects"`
+	// Refused is each row refused, which stopped the write.
+	Refused []mediaRefusal `json:"refused"`
 }
 
 func newMediaSetCmd() *cobra.Command {
@@ -50,8 +52,9 @@ other lines and every link to it.
 
 A record whose FILE is empty takes the path. A record whose FILE already
 holds that path is left as it is. A record whose FILE holds another path is
-refused unless --replace is given. A record with more than one FILE is
-refused: say which file is meant by editing it with get and put.
+refused unless --replace is given (reason "other-file"). A record with more
+than one FILE, or none, is refused (reason "several-files" or "no-file"): say
+which file is meant by editing it with get and put.
 
 --form sets the FORM as well; without it the FORM is left as it is.
 
@@ -62,8 +65,12 @@ there. The path is written as given, with \ turned into /.
 xref, path and an optional FORM. Blank lines and lines starting with # are
 skipped. Two records may be given the same path, but one record only one row.
 Every row is applied or none is: any row that names an unknown or non-OBJE
-record, a path outside --root, or a FILE that already holds another path is
-reported, by line, and nothing is written.
+record, a record named twice or a path outside --root is reported, by line,
+the exit code is 3 and nothing is written.
+
+A row refused stops the write too, with exit code 1: the report lists each
+refused row as xref, "refused" and why (JSON "refused", each with row, the
+--batch line or null, xref and reason), and nothing is written.
 
 Text output is one tab-separated line per row: xref, action, path. The action
 is "set" (an empty FILE now holds the path), "replaced" (with --replace) or
@@ -120,28 +127,35 @@ Records not involved are written exactly as they were read.`,
 				return err
 			}
 			doc := res.Document
-			results, err := setMedia(doc, rows, root, replace)
+			results, refused, err := setMedia(doc, rows, root, replace)
 			if err != nil {
 				return err
 			}
-			if err := encoder.SyncTags(doc); err != nil {
-				return err
-			}
-			if err := writeOutput(cmd, out, doc); err != nil {
-				return err
+			report := mediaSetReport{writeReport: newWriteReport(args[0], out), Objects: results, Refused: refused}
+			if len(refused) == 0 {
+				if err := encoder.SyncTags(doc); err != nil {
+					return err
+				}
+				if err := writeOutput(cmd, out, doc); err != nil {
+					return err
+				}
+				report.Written = true
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				report := mediaSetReport{writeReport: newWriteReport(args[0], out), Objects: results}
-				report.Written = true
-				return writeJSON(w, report)
-			}
-			for _, r := range results {
-				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File)); err != nil {
-					return err
+				err = writeJSON(w, report)
+			} else {
+				for _, r := range results {
+					if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File)); err != nil {
+						return err
+					}
 				}
+				err = writeMediaRefusals(w, refused)
 			}
-			return nil
+			if err != nil || len(refused) == 0 {
+				return err
+			}
+			return mediaRefused(refused, out)
 		},
 	}
 	addOutputFlag(cmd)
@@ -170,8 +184,10 @@ func readMediaSetBatch(name string) ([]mediaSetRow, error) {
 }
 
 // setMedia checks every row, then applies them all to doc's typed entities.
-// When any row fails, doc is left unchanged and every failure is returned.
-func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace bool) ([]mediaSetResult, error) {
+// When any row fails, doc is left unchanged and every failure is returned;
+// when rows are refused and none fails, doc is left unchanged and the
+// refusals are returned.
+func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace bool) ([]mediaSetResult, []mediaRefusal, error) {
 	type target struct {
 		object    *gedcom.MediaObject
 		file      *gedcom.MediaFile
@@ -182,6 +198,11 @@ func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace boo
 	targets := make([]target, len(rows))
 	seen := map[string]int{} // xref to the index of the row that sets it
 	var errs []string
+	refused := []mediaRefusal{}
+	refuse := func(r mediaRefusal) {
+		refused = append(refused, r)
+		errs = append(errs, r.message)
+	}
 	for i, row := range rows {
 		records, err := findRecords(doc, []string{row.object})
 		if err != nil {
@@ -200,7 +221,11 @@ func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace boo
 		}
 		seen[record.XRef] = i
 		if len(object.Files) != 1 || object.Files[0] == nil {
-			errs = append(errs, rowError(row.line, "%s has %d FILE lines; want exactly one", record.XRef, len(object.Files)))
+			reason := reasonSeveralFiles
+			if len(object.Files) == 0 {
+				reason = reasonNoFileLine
+			}
+			refuse(refuseRow(row.line, record.XRef, reason, "%s has %d FILE lines; want exactly one", record.XRef, len(object.Files)))
 			continue
 		}
 		if msg := checkMediaPath(row.path, root); msg != "" {
@@ -220,13 +245,16 @@ func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace boo
 		case replace:
 			action = actionReplaced
 		default:
-			errs = append(errs, rowError(row.line, "%s already has FILE %s; pass --replace to replace it", record.XRef, oneLine(file.FileRef)))
+			refuse(refuseRow(row.line, record.XRef, reasonOtherFile, "%s already has FILE %s; pass --replace to replace it", record.XRef, oneLine(file.FileRef)))
 			continue
 		}
 		targets[i] = target{object: object, file: file, path: filePath, writePath: writePath, action: action}
 	}
-	if len(errs) > 0 {
-		return nil, errors.New(strings.Join(errs, "\n"))
+	if len(errs) > len(refused) {
+		return nil, nil, errors.New(strings.Join(errs, "\n"))
+	}
+	if len(refused) > 0 {
+		return []mediaSetResult{}, refused, nil
 	}
 
 	results := make([]mediaSetResult, 0, len(rows))
@@ -240,7 +268,7 @@ func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace boo
 		}
 		results = append(results, mediaSetResult{Object: t.object.XRef, File: t.file.FileRef, Action: t.action})
 	}
-	return results, nil
+	return results, refused, nil
 }
 
 // mediaForm is the FORM of file in object: under FILE, or beside it in the

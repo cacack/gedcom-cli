@@ -74,19 +74,27 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
-	err := root.Execute()
+	cmd, err := root.ExecuteC()
 	if err == nil {
 		return ExitOK
 	}
-	fmt.Fprintf(stderr, "gedcom: %v\n", err)
 	var ue usageError
 	if errors.As(err, &ue) {
+		fmt.Fprintf(stderr, "gedcom: %v\n", err)
 		return ExitUsage
 	}
 	var fe foundError
 	if errors.As(err, &fe) {
+		// With -o -, a JSON report is on stderr, which then holds only
+		// that JSON; the report says what the summary would.
+		format, _ := cmd.Flags().GetString("format")
+		output, _ := cmd.Flags().GetString("output")
+		if format != formatJSON || output != stdio {
+			fmt.Fprintf(stderr, "gedcom: %v\n", err)
+		}
 		return ExitFound
 	}
+	fmt.Fprintf(stderr, "gedcom: %v\n", err)
 	return ExitError
 }
 
@@ -124,7 +132,8 @@ func newRootCmd() *cobra.Command {
 
 // stdinArgs names, for each command that reads stdin, the arguments that
 // read it when given as "-", as the command's Use names them: the GEDCOM
-// file, and the xrefs, records or header some commands take. Any other
+// file, and the xrefs, records or header some commands take: every list of
+// xrefs reads "-" (TestXRefListsReadStdin). Any other
 // argument given as "-", such as a <table.tsv>, or --batch, is a path.
 // stdinOnce counts only these arguments, and stdinNote names them in the
 // command's help.
@@ -145,11 +154,11 @@ var stdinArgs = map[string][]string{
 	"media set":          {"<file>"},
 	"media title":        {"<file>"},
 	"places apply":       {"<file>"},
-	"merge people":       {"<file>"},
-	"merge families":     {"<file>"},
-	"merge sources":      {"<file>"},
-	"merge repositories": {"<file>"},
-	"merge media":        {"<file>"},
+	"merge people":       {"<file>", "<drop>"},
+	"merge families":     {"<file>", "<drop>"},
+	"merge sources":      {"<file>", "<drop>"},
+	"merge repositories": {"<file>", "<drop>"},
+	"merge media":        {"<file>", "<drop>"},
 	"repeated-events":    {"<file>", "<xref>"},
 	"repeated-names":     {"<file>", "<xref>"},
 	"fold-event":         {"<file>"},
@@ -160,7 +169,7 @@ var stdinArgs = map[string][]string{
 	"extract":            {"<file>", "<xref>"},
 	"put":                {"<file>", "<records.ged>"},
 	"put-header":         {"<file>", "<header.ged>"},
-	"delete":             {"<file>"},
+	"delete":             {"<file>", "<xref>"},
 	"edit-name":          {"<file>"},
 	"retag":              {"<file>"},
 	"strip":              {"<file>", "<xref>"},

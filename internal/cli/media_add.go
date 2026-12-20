@@ -57,6 +57,8 @@ type mediaAdded struct {
 type mediaAddReport struct {
 	writeReport
 	Objects []mediaAdded `json:"objects"`
+	// Refused is each row refused, which stopped the write.
+	Refused []mediaRefusal `json:"refused"`
 }
 
 func newMediaAddCmd() *cobra.Command {
@@ -103,9 +105,14 @@ the --in path and an optional PAGE in columns five to seven. A row's FORM
 is its own fourth column, else the one its extension gives; --form with
 --batch only applies to rows that give no FORM and whose extension gives
 none. Blank lines and lines starting with # are skipped. Every row is
-applied or none is: any row that names an unknown record, a citation it
-does not hold exactly once, a path outside --root or a file whose FORM
-cannot be told is reported, by line, and nothing is written.
+applied or none is: any row that names an unknown record, a path outside
+--root or a file whose FORM cannot be told is reported, by line, the exit
+code is 3 and nothing is written.
+
+A row naming a citation the record does not hold exactly once is refused,
+with exit code 1 and nothing written: the report lists each refused row as
+xref, "refused" and why (JSON "refused", each with row, the --batch line or
+null, xref and reason "no-citation" or "several-citations").
 
 Text output is one tab-separated line per row: xref, object, action, path,
 and for a citation its path with every position (INDI.BIRT:1.SOUR:1).
@@ -176,32 +183,39 @@ Records not involved are written exactly as they were read.`,
 				return err
 			}
 			doc := res.Document
-			added, err := addMedia(doc, rows, fallback, root)
+			added, refused, err := addMedia(doc, rows, fallback, root)
 			if err != nil {
 				return err
 			}
-			if err := encoder.SyncTags(doc); err != nil {
-				return err
-			}
-			if err := writeOutput(cmd, out, doc); err != nil {
-				return err
+			report := mediaAddReport{writeReport: newWriteReport(args[0], out), Objects: added, Refused: refused}
+			if len(refused) == 0 {
+				if err := encoder.SyncTags(doc); err != nil {
+					return err
+				}
+				if err := writeOutput(cmd, out, doc); err != nil {
+					return err
+				}
+				report.Written = true
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				report := mediaAddReport{writeReport: newWriteReport(args[0], out), Objects: added}
-				report.Written = true
-				return writeJSON(w, report)
-			}
-			for _, a := range added {
-				line := fmt.Sprintf("%s\t%s\t%s\t%s", a.From, a.Object, a.Action, oneLine(a.File))
-				if a.Citation != "" {
-					line += "\t" + string(a.Citation)
+				err = writeJSON(w, report)
+			} else {
+				for _, a := range added {
+					line := fmt.Sprintf("%s\t%s\t%s\t%s", a.From, a.Object, a.Action, oneLine(a.File))
+					if a.Citation != "" {
+						line += "\t" + string(a.Citation)
+					}
+					if _, err := fmt.Fprintln(w, line); err != nil {
+						return err
+					}
 				}
-				if _, err := fmt.Fprintln(w, line); err != nil {
-					return err
-				}
+				err = writeMediaRefusals(w, refused)
 			}
-			return nil
+			if err != nil || len(refused) == 0 {
+				return err
+			}
+			return mediaRefused(refused, out)
 		},
 	}
 	addOutputFlag(cmd)
@@ -256,8 +270,9 @@ func rowError(line int, format string, a ...any) string {
 // addMedia checks every row, then applies them all to doc: a record's link to
 // its typed entity, a citation's to the record's Tags. A row's FORM is its
 // own, else its extension's, else fallback. When any row fails, doc is left
-// unchanged and every failure is returned.
-func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]mediaAdded, error) {
+// unchanged and every failure is returned; when rows are refused and none
+// fails, doc is left unchanged and the refusals are returned.
+func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]mediaAdded, []mediaRefusal, error) {
 	type target struct {
 		record   *gedcom.Record
 		citation *citation // nil for a link from the record
@@ -265,6 +280,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 	}
 	targets := make([]target, len(rows))
 	var errs []string
+	refused := []mediaRefusal{}
 	for i, row := range rows {
 		records, err := findRecords(doc, []string{row.to})
 		if err != nil {
@@ -274,7 +290,11 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 		record := records[0]
 		var cite *citation
 		if row.source != "" || row.in != "" || row.page != "" {
-			if cite, err = findCitation(record, row); err != nil {
+			var reason string
+			if cite, reason, err = findCitation(record, row); err != nil {
+				if reason != "" {
+					refused = append(refused, refuseRow(row.line, record.XRef, reason, "%v", err))
+				}
 				errs = append(errs, rowError(row.line, "%v", err))
 				continue
 			}
@@ -304,8 +324,11 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 		}
 		targets[i] = target{record: record, citation: cite, form: rowForm}
 	}
-	if len(errs) > 0 {
-		return nil, errors.New(strings.Join(errs, "\n"))
+	if len(errs) > len(refused) {
+		return nil, nil, errors.New(strings.Join(errs, "\n"))
+	}
+	if len(refused) > 0 {
+		return []mediaAdded{}, refused, nil
 	}
 
 	// Citations are linked in the records' Tags first, and the entities
@@ -326,7 +349,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 				Files: []*gedcom.MediaFile{{FileRef: filePath, Form: t.form, Title: row.title}},
 			}
 			if err := doc.AddRecord(&gedcom.Record{XRef: object.XRef, Type: gedcom.RecordTypeMedia, Entity: object}); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			result.Action = actionCreated
 		}
@@ -356,7 +379,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 			*media = append(*media, &gedcom.MediaLink{MediaXRef: added[i].Object})
 		}
 	}
-	return added, nil
+	return added, refused, nil
 }
 
 // citeStep is one tag of a citation's path and its position among its
@@ -484,19 +507,20 @@ func citationsOf(record *gedcom.Record, source string) []*citation {
 	return found
 }
 
-// findCitation returns the one citation of record that row names, or an
-// error naming the record's citations of the source when row names none or
-// more than one.
-func findCitation(record *gedcom.Record, row mediaRow) (*citation, error) {
+// findCitation returns the one citation of record that row names. When row
+// names none or more than one, it returns the reason the row is refused and
+// an error naming the record's citations of the source; when row is wrong,
+// an error alone.
+func findCitation(record *gedcom.Record, row mediaRow) (*citation, string, error) {
 	if row.source == "" || row.in == "" {
-		return nil, errors.New("a citation needs both a source and an --in path")
+		return nil, "", errors.New("a citation needs both a source and an --in path")
 	}
 	recordType, steps, err := parseCitePath(row.in)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	if recordType != string(record.Type) {
-		return nil, fmt.Errorf("--in %s starts at %s, but %s is a %s record", row.in, recordType, record.XRef, record.Type)
+		return nil, "", fmt.Errorf("--in %s starts at %s, but %s is a %s record", row.in, recordType, record.XRef, record.Type)
 	}
 	source := "@" + strings.Trim(row.source, "@") + "@"
 	all := citationsOf(record, source)
@@ -507,19 +531,19 @@ func findCitation(record *gedcom.Record, row mediaRow) (*citation, error) {
 		}
 	}
 	if len(matched) == 1 {
-		return matched[0], nil
+		return matched[0], "", nil
 	}
 	target := fmt.Sprintf("%s at %s", source, row.in)
 	if row.page != "" {
 		target += fmt.Sprintf(" with PAGE %s", oneLine(row.page))
 	}
 	if len(matched) > 1 {
-		return nil, fmt.Errorf("%s has %d citations of %s: %s; give the PAGE of one", record.XRef, len(matched), target, describeCitations(matched))
+		return nil, reasonSeveralCitations, fmt.Errorf("%s has %d citations of %s: %s; give the PAGE of one", record.XRef, len(matched), target, describeCitations(matched))
 	}
 	if len(all) == 0 {
-		return nil, fmt.Errorf("%s has no citation of %s, and none of %s anywhere", record.XRef, target, source)
+		return nil, reasonNoCitation, fmt.Errorf("%s has no citation of %s, and none of %s anywhere", record.XRef, target, source)
 	}
-	return nil, fmt.Errorf("%s has no citation of %s; its citations of %s: %s", record.XRef, target, source, describeCitations(all))
+	return nil, reasonNoCitation, fmt.Errorf("%s has no citation of %s; its citations of %s: %s", record.XRef, target, source, describeCitations(all))
 }
 
 func describeCitations(cites []*citation) string {

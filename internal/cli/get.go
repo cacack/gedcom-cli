@@ -22,8 +22,9 @@ func newGetCmd() *cobra.Command {
 		Short: "Print records by xref: a person, family, source or any other record, or the header",
 		Long: `Print records by xref, in the order given, as the GEDCOM lines of each record.
 
-An xref may be given without its @ delimiters. Xrefs are case-sensitive. When
-a file defines an xref twice, the first definition is printed. "-" reads more
+An xref may be given without its @ delimiters. Xrefs are case-sensitive. An
+xref the file does not define, or defines more than once, is an error, as in
+'gedcom refs', and nothing is printed. "-" reads more
 xrefs from stdin, separated by spaces or newlines, as for 'gedcom extract', and
 prints those records where "-" stands among the arguments. Every word read is
 taken as an xref, so feed it the xref column only, such as the JSON output of
@@ -67,6 +68,9 @@ so every line the text output prints is there. A line --redact-living writes has
 			if err != nil {
 				return err
 			}
+			if err := definedOnce(doc, args[0], selected); err != nil {
+				return err
+			}
 			if format == formatJSON {
 				return writeRecordsJSON(cmd.OutOrStdout(), doc, selected)
 			}
@@ -97,6 +101,25 @@ func selectRecords(doc *gedcom.Document, args []string) ([]any, error) {
 		records = records[1:]
 	}
 	return selected, nil
+}
+
+// definedOnce is an error naming each record of selected whose xref the file
+// at in defines more than once: which of them the xref means is a guess.
+func definedOnce(doc *gedcom.Document, in string, selected []any) error {
+	defined := map[string]int{}
+	for _, record := range doc.Records {
+		defined[record.XRef]++
+	}
+	var twice []string
+	for _, s := range selected {
+		if record, ok := s.(*gedcom.Record); ok && defined[record.XRef] > 1 && !slices.Contains(twice, record.XRef) {
+			twice = append(twice, record.XRef)
+		}
+	}
+	if len(twice) > 0 {
+		return fmt.Errorf("%s defines %s more than once", inputName(in), strings.Join(twice, ", "))
+	}
+	return nil
 }
 
 // findRecords resolves every xref, in order, before anything is written. An

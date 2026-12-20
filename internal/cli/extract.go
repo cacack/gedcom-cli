@@ -66,7 +66,7 @@ const submitterValue = "Submitter"
 
 func newExtractCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "extract <file> <xref>... -o <out>",
+		Use:   "extract <file> <xref|->... -o <out>",
 		Short: "Write a branch of the tree to its own file: the people given, their families and what they cite",
 		Long: `Write the individuals given, every family one of them is a member of, and the
 sources, notes, media, repositories and submitters those records cite, as a

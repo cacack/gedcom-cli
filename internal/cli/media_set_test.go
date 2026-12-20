@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -92,32 +93,54 @@ func TestMediaSetReplace(t *testing.T) {
 func TestMediaSetRefuses(t *testing.T) {
 	file, root := mediaFixture(t, mediaSetGED, "photos/ada.jpg")
 	tests := []struct {
-		name string
-		args []string
-		want string
+		name   string
+		args   []string
+		reason string // "" for an error, exit 3
+		want   string
 	}{
-		{"not OBJE", []string{"@I1@", "photos/ada.jpg"}, "@I1@ is a INDI record; want an OBJE record"},
-		{"unknown", []string{"@O9@", "photos/ada.jpg"}, "no such record: @O9@"},
-		{"other path", []string{"@O3@", "photos/ada.jpg"}, "@O3@ already has FILE photos/cara.jpg; pass --replace"},
-		{"several files", []string{"@O4@", "photos/ada.jpg", "--replace"}, "@O4@ has 2 FILE lines; want exactly one"},
-		{"absolute", []string{"--root", root, "@O1@", "/photos/ada.jpg"}, "is outside --root"},
-		{"climbs out", []string{"--root", root, "@O1@", "../ada.jpg"}, "path ../ada.jpg is outside --root"},
-		{"no such file", []string{"--root", root, "@O1@", "photos/none.jpg"}, "no file photos/none.jpg under --root"},
+		{"not OBJE", []string{"@I1@", "photos/ada.jpg"}, "", "@I1@ is a INDI record; want an OBJE record"},
+		{"unknown", []string{"@O9@", "photos/ada.jpg"}, "", "no such record: @O9@"},
+		{"other path", []string{"@O3@", "photos/ada.jpg"}, reasonOtherFile, "@O3@ already has FILE photos/cara.jpg; pass --replace"},
+		{"several files", []string{"@O4@", "photos/ada.jpg", "--replace"}, reasonSeveralFiles, "@O4@ has 2 FILE lines; want exactly one"},
+		{"absolute", []string{"--root", root, "@O1@", "/photos/ada.jpg"}, "", "is outside --root"},
+		{"climbs out", []string{"--root", root, "@O1@", "../ada.jpg"}, "", "path ../ada.jpg is outside --root"},
+		{"no such file", []string{"--root", root, "@O1@", "photos/none.jpg"}, "", "no file photos/none.jpg under --root"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
-			code, stdout, stderr := run(t, append([]string{"media", "set", file, "-o", out}, tt.args...)...)
-			if code != ExitError || stdout != "" {
-				t.Fatalf("exit = %d, stdout = %q", code, stdout)
-			}
-			if !strings.Contains(stderr, tt.want) {
-				t.Errorf("stderr = %q, want %q", stderr, tt.want)
-			}
-			if _, err := os.Stat(out); !os.IsNotExist(err) {
-				t.Errorf("output written: %v", err)
-			}
+			args := append([]string{"media", "set", file, "-o", out}, tt.args...)
+			assertMediaRefusal(t, out, tt.reason, tt.want, args)
 		})
+	}
+}
+
+// assertMediaRefusal runs a media command, args, that writes out, and
+// checks that it writes nothing and fails as want says: with reason "", an
+// error on stderr, exit 3, and no report; otherwise a refused row, exit 1,
+// with the report saying why, in text and in JSON.
+func assertMediaRefusal(t *testing.T, out, reason, want string, args []string) {
+	t.Helper()
+	code, stdout, stderr := run(t, args...)
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("output written: %v", err)
+	}
+	if reason == "" {
+		if code != ExitError || stdout != "" || !strings.Contains(stderr, want) {
+			t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit 3 and %q", code, stdout, stderr, want)
+		}
+		return
+	}
+	if code != ExitFound || !strings.Contains(stdout, "\trefused\t") || !strings.Contains(stdout, want) || !strings.Contains(stderr, "1 row refused; "+out+" not written") {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q, want exit 1 and a refusal %q", code, stdout, stderr, want)
+	}
+	code, stdout, _ = run(t, append([]string{"--format", "json"}, args...)...)
+	var refused []mediaRefusal
+	if err := unmarshalKey([]byte(stdout), "refused", &refused); err != nil {
+		t.Fatalf("stdout has no list \"refused\": %v\n%s", err, stdout)
+	}
+	if code != ExitFound || len(refused) != 1 || refused[0].Reason != reason || !strings.Contains(stdout, `"written": false`) {
+		t.Errorf("JSON: exit = %d, refused = %+v, want reason %q\n%s", code, refused, reason, stdout)
 	}
 }
 
@@ -251,5 +274,37 @@ func TestMediaSetForm55(t *testing.T) {
 	want := replaceOnce(t, mediaSet55GED, "1 FORM jpg\n1 FILE\n", "1 FORM png\n1 FILE photos/ada.png\n")
 	if got := readFile(t, out); got != want {
 		t.Errorf("output =\n%s\nwant\n%s", got, want)
+	}
+}
+
+// TestMediaSetBatchRefused checks that a refused --batch row stops the
+// write with exit 1, naming its line, while a row that cannot run at all
+// makes the whole table malformed: exit 3, with the refusal among the
+// errors.
+func TestMediaSetBatchRefused(t *testing.T) {
+	file, _ := mediaFixture(t, mediaSetGED)
+	out := filepath.Join(t.TempDir(), "out.ged")
+	refused := writeTemp(t, "refused.tsv", "O1\tphotos/ada.jpg\n# O3 holds another path\nO3\tphotos/ada.jpg\n")
+	code, stdout, stderr := run(t, "media", "set", file, "--batch", refused, "--format", "json", "-o", out)
+	var got []mediaRefusal
+	if err := unmarshalKey([]byte(stdout), "refused", &got); err != nil {
+		t.Fatalf("stdout has no list \"refused\": %v\n%s", err, stdout)
+	}
+	if want := []mediaRefusal{{Row: 3, XRef: "@O3@", Reason: reasonOtherFile}}; code != ExitFound || !slices.EqualFunc(got, want, func(a, b mediaRefusal) bool {
+		return a.Row == b.Row && a.XRef == b.XRef && a.Reason == b.Reason
+	}) {
+		t.Errorf("exit = %d, refused = %+v, want %+v; stderr = %q", code, got, want, stderr)
+	}
+	if !strings.Contains(stdout, `"objects": []`) {
+		t.Errorf("a refused run lists objects:\n%s", stdout)
+	}
+
+	malformed := writeTemp(t, "malformed.tsv", "O9\tphotos/ada.jpg\nO3\tphotos/ada.jpg\n")
+	code, stdout, stderr = run(t, "media", "set", file, "--batch", malformed, "-o", out)
+	if code != ExitError || stdout != "" || !strings.Contains(stderr, "line 1: no such record: @O9@") || !strings.Contains(stderr, "line 2: @O3@ already has FILE") {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if _, err := os.Stat(out); !os.IsNotExist(err) {
+		t.Errorf("output written: %v", err)
 	}
 }

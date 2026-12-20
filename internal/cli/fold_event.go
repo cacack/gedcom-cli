@@ -113,7 +113,9 @@ file as read, and the folds run in row order, each on the result of the one
 before. Every row is checked before anything is folded: a record that is not
 an individual or family, a keep or drop the record does not have, keep and
 drop the same, or an event an earlier row dropped is reported, by line, the
-exit code is 2 and nothing is written. Every row is applied or none is.
+exit code is 3 and nothing is written. Every row is applied or none is. An
+empty --batch folds nothing and writes the file as read. On the command
+line, keep and drop the same is a usage error (exit code 2).
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. A fold that adds a finding the input did
@@ -232,10 +234,7 @@ func foldEventRows(cmd *cobra.Command, args []string) ([]foldEventRow, error) {
 	}
 	lines, err := readBatch(batch, 4, 4, "xref, tag, keep and drop")
 	if err != nil {
-		return nil, usageError{err}
-	}
-	if len(lines) == 0 {
-		return nil, usageError{fmt.Errorf("%s has no folds", batch)}
+		return nil, err
 	}
 	var rows []foldEventRow
 	var errs []string
@@ -250,7 +249,7 @@ func foldEventRows(cmd *cobra.Command, args []string) ([]foldEventRow, error) {
 		rows = append(rows, foldEventRow{label: label, line: line.line, xref: line.fields[0], tag: line.fields[1], keep: keep, drop: drop})
 	}
 	if len(errs) > 0 {
-		return nil, usageError{errors.New(strings.Join(errs, "\n"))}
+		return nil, errors.New(strings.Join(errs, "\n"))
 	}
 	return rows, nil
 }
@@ -265,13 +264,19 @@ type foldEventTarget struct {
 }
 
 // checkFoldEventRows checks every row against doc, as read, and returns each
-// one's target. Every failure is a usageError, labeled by row when there are
-// rows from --batch.
+// one's target. Each failure is labeled by row when there are rows from
+// --batch. The error is a usageError when every failure is one: a bad tag,
+// or keep and drop the same, on the command line. In --batch, every bad row
+// is a malformed table.
 func checkFoldEventRows(doc *gedcom.Document, rows []foldEventRow) ([]foldEventTarget, error) {
 	targets := make([]foldEventTarget, 0, len(rows))
 	droppedBy := map[int]string{} // an input line to the row that dropped it
 	var errs []string
+	usage := true
 	fail := func(row foldEventRow, err error) {
+		if _, ok := err.(usageError); !ok || row.line > 0 {
+			usage = false
+		}
 		msg := err.Error()
 		if row.label != "" {
 			msg = row.label + ": " + msg
@@ -280,7 +285,7 @@ func checkFoldEventRows(doc *gedcom.Document, rows []foldEventRow) ([]foldEventT
 	}
 	for _, row := range rows {
 		if !tagPattern.MatchString(row.tag) || isContinuation(row.tag) {
-			fail(row, fmt.Errorf("invalid tag %q: want an event or attribute tag such as BIRT or RESI", row.tag))
+			fail(row, usageError{fmt.Errorf("invalid tag %q: want an event or attribute tag such as BIRT or RESI", row.tag)})
 			continue
 		}
 		records, err := findRecords(doc, []string{row.xref})
@@ -296,14 +301,17 @@ func checkFoldEventRows(doc *gedcom.Document, rows []foldEventRow) ([]foldEventT
 		lines := levelOneLines(record, row.tag)
 		has := plural(len(lines), row.tag+" line", row.tag+" lines")
 		switch {
-		case row.keep < 1 || row.keep > len(lines):
+		case row.keep < 1 || row.drop < 1:
+			fail(row, usageError{errors.New("keep and drop are positions, counted from 1")})
+			continue
+		case row.keep > len(lines):
 			fail(row, fmt.Errorf("%s has %s; keep %d names none", record.XRef, has, row.keep))
 			continue
-		case row.drop < 1 || row.drop > len(lines):
+		case row.drop > len(lines):
 			fail(row, fmt.Errorf("%s has %s; drop %d names none", record.XRef, has, row.drop))
 			continue
 		case row.keep == row.drop:
-			fail(row, fmt.Errorf("keep and drop are both %s %d of %s; name two events", row.tag, row.keep, record.XRef))
+			fail(row, usageError{fmt.Errorf("keep and drop are both %s %d of %s; name two events", row.tag, row.keep, record.XRef)})
 			continue
 		}
 		keep, drop := lines[row.keep-1], lines[row.drop-1]
@@ -326,10 +334,14 @@ func checkFoldEventRows(doc *gedcom.Document, rows []foldEventRow) ([]foldEventT
 		droppedBy[drop.LineNumber] = by
 		targets = append(targets, foldEventTarget{row: row, xref: record.XRef, keepLine: keep.LineNumber, dropLine: drop.LineNumber})
 	}
-	if len(errs) > 0 {
-		return nil, usageError{errors.New(strings.Join(errs, "\n"))}
+	if len(errs) == 0 {
+		return targets, nil
 	}
-	return targets, nil
+	err := errors.New(strings.Join(errs, "\n"))
+	if usage {
+		return nil, usageError{err}
+	}
+	return nil, err
 }
 
 // levelOneLines are record's level-1 lines with tag, in file order: what

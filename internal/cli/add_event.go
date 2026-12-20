@@ -86,7 +86,8 @@ The table is tab-separated, with a header row naming its columns:
   source  the xref of a SOUR record the event cites, such as @S4@
   page    the citation's PAGE, such as "Ledger, row 17"; needs a source
 
-Other columns are ignored. Cells are not quoted. Rows with the same xref,
+Other columns are ignored. Cells are not quoted. Blank lines and lines
+starting with # are skipped, before the header row too. Rows with the same xref,
 tag and date are one event, with a citation for each row that names a
 source, in table order. A row with no xref, tag or date, a tag that is not a
 tag, a date gedcom-go does not parse, a page with no source, or a row that
@@ -202,8 +203,8 @@ func readEventTable(name string) ([]eventRow, error) {
 	seen := map[[5]string]int{}
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		if line == "" {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		cells := strings.Split(line, "\t")
@@ -253,9 +254,6 @@ func readEventTable(name string) ([]eventRow, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	if columns == nil && len(errs) == 0 {
-		errs = append(errs, fmt.Sprintf("%s: no header row", name))
 	}
 	if len(errs) > 0 {
 		return nil, errors.New(strings.Join(errs, "\n"))

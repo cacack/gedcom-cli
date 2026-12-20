@@ -372,10 +372,19 @@ type batchRow struct {
 	fields []string
 }
 
+// tableLine is a line of a table file, a <table.tsv> or a --batch file,
+// without its CR, and whether it is a row: a line that is blank or holds
+// only whitespace, and one starting with #, are skipped (README
+// "Conventions").
+func tableLine(text string) (string, bool) {
+	line := strings.TrimSuffix(text, "\r")
+	return line, strings.TrimSpace(line) != "" && !strings.HasPrefix(line, "#")
+}
+
 // readBatch reads the rows of a --batch file: tab-separated lines of
 // minFields to maxFields fields, the first minFields of them not empty; want
-// names them for the error. Blank lines and lines starting with # are skipped.
-// Every malformed line is reported, by line.
+// names them for the error. Lines tableLine skips are skipped. Every
+// malformed line is reported, by line.
 func readBatch(name string, minFields, maxFields int, want string) ([]batchRow, error) {
 	f, err := os.Open(filepath.Clean(name))
 	if err != nil {
@@ -387,8 +396,8 @@ func readBatch(name string, minFields, maxFields int, want string) ([]batchRow, 
 	var errs []string
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimRight(scanner.Text(), "\r")
-		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		fields := strings.Split(line, "\t")

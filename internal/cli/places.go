@@ -88,14 +88,15 @@ Other columns are ignored, so a working list with notes can be passed as it
 is. Cells are not quoted. A place is matched byte for byte, as 'gedcom list
 plac' prints it: values that differ only in spacing or case are different
 places, and an @@ in a 5.x file stays @@. The standard name is written as
-given, and is not looked up in the table again. Empty lines are skipped. A
+given, and is not looked up in the table again. Blank lines and lines
+starting with # are skipped, before the header row too. A
 PLAC whose value is continued on CONC or CONT lines is left as written, since
 'gedcom list plac' shows only its first line.
 
 A row gives both coordinates or neither. A row with one only, a coordinate
 gedcom-go does not read as a latitude (N or S) or a longitude (E or W), an
 empty place, or a place given twice is reported with its line, the exit code
-is 1 and nothing is written.
+is 3 and nothing is written.
 
 Coordinates: a PLAC that has no MAP gets one, with LATI and LONG under it,
 after the PLAC's other lines. A PLAC that already has a MAP keeps it, with its
@@ -174,8 +175,8 @@ func readPlaceTable(name string) (placeTable, error) {
 	var columns map[string]int
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		if line == "" {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		cells := strings.Split(line, "\t")

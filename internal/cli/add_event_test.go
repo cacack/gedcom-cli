@@ -168,16 +168,15 @@ func TestAddEventFailsWritingNothing(t *testing.T) {
 }
 
 func TestAddEventTableErrors(t *testing.T) {
-	out := filepath.Join(t.TempDir(), "out.ged")
 	for name, table := range map[string]string{
-		"no header":      "",
 		"missing column": "xref\ttag\n",
 		"column twice":   "xref\ttag\tdate\tdate\n",
 	} {
 		t.Run(name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "out.ged")
 			code, _, stderr := run(t, "add-event", addEventGED, writeTemp(t, "events.tsv", table), "-o", out)
 			if code != ExitError || stderr == "" {
-				t.Errorf("exit = %d, stderr = %q; want exit 1 with an error", code, stderr)
+				t.Errorf("exit = %d, stderr = %q; want exit 3 with an error", code, stderr)
 			}
 			if _, err := os.Stat(out); !os.IsNotExist(err) {
 				t.Errorf("%s written", out)

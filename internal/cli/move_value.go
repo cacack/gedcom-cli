@@ -152,7 +152,8 @@ The table is tab-separated, with a header row naming its columns:
                           put before the value
   prefix  for to NOTE, text put before the value, such as "Place given as: "
 
-Other columns are ignored. Cells are not quoted. The path names a line
+Other columns are ignored. Cells are not quoted. Blank lines and lines
+starting with # are skipped, before the header row too. The path names a line
 below an event: a record type and at least two tags, the event being the
 line one up the path. A value is matched byte for byte on the whole value,
 its CONC and CONT lines folded in: a value continued with CONT holds a line
@@ -267,8 +268,8 @@ func readMoveTable(name string) ([]moveRow, error) {
 	seen := map[[2]string]int{}
 	scanner := bufio.NewScanner(f)
 	for n := 1; scanner.Scan(); n++ {
-		line := strings.TrimSuffix(scanner.Text(), "\r")
-		if line == "" {
+		line, ok := tableLine(scanner.Text())
+		if !ok {
 			continue
 		}
 		cells := strings.Split(line, "\t")
@@ -323,9 +324,6 @@ func readMoveTable(name string) ([]moveRow, error) {
 	}
 	if err := scanner.Err(); err != nil {
 		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	if columns == nil && len(errs) == 0 {
-		errs = append(errs, fmt.Sprintf("%s: no header row", name))
 	}
 	if len(errs) > 0 {
 		return nil, errors.New(strings.Join(errs, "\n"))

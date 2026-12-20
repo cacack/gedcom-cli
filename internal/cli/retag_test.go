@@ -168,3 +168,24 @@ func TestRetagUsageErrors(t *testing.T) {
 		t.Errorf("-o naming the input: exit = %d, want %d", code, ExitUsage)
 	}
 }
+
+// TestRetagRefusedToStdout checks that an edit refused with -o - and
+// --format json leaves stderr holding only the JSON report, which jq can
+// read, and stdout empty; in text, stderr ends with the summary.
+func TestRetagRefusedToStdout(t *testing.T) {
+	code, stdout, stderr := run(t, "retag", retagGED, "INDI.BIRT.SOUR._APID", "EXID", "-o", "-", "--format", "json")
+	if code != ExitFound || stdout != "" {
+		t.Fatalf("exit = %d, stdout = %q", code, stdout)
+	}
+	var report retagReport
+	if err := json.Unmarshal([]byte(stderr), &report); err != nil {
+		t.Fatalf("stderr is not one JSON report: %v\n%s", err, stderr)
+	}
+	if report.Written || report.Output != "stdout" {
+		t.Errorf("report = %+v", report)
+	}
+	code, _, stderr = run(t, "retag", retagGED, "INDI.BIRT.SOUR._APID", "EXID", "-o", "-")
+	if code != ExitFound || !strings.HasSuffix(stderr, "gedcom: the edit adds 1 finding; stdout not written\n") {
+		t.Errorf("text: exit = %d, stderr = %q", code, stderr)
+	}
+}

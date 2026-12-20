@@ -38,11 +38,12 @@ type deleteReport struct {
 
 func newDeleteCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "delete <file> <xref>... -o <out>",
+		Use:   "delete <file> <xref|->... -o <out>",
 		Short: "Remove records by xref, refusing while other records point at them",
 		Long: `Write file to a new file without the records given by xref. An xref may be
-given without its @ delimiters. Every other line is written exactly as it was
-read.
+given without its @ delimiters. "-" reads more xrefs from stdin, separated by
+spaces or newlines, as for 'gedcom get'. Every other line is written exactly
+as it was read.
 
 Pointers to a deleted record left in the rest of the file (a family's CHIL, a
 citation's SOUR, the header's SUBM) are listed, each as the record holding it,
@@ -76,7 +77,11 @@ stdout and the report to stderr.`,
 			if err != nil {
 				return err
 			}
-			report, deleteErr := deleteRecords(cmd, args[0], args[1:], out, force)
+			xrefs, err := readXRefs(cmd.InOrStdin(), args[1:])
+			if err != nil {
+				return err
+			}
+			report, deleteErr := deleteRecords(cmd, args[0], xrefs, out, force)
 			if report == nil {
 				return deleteErr
 			}

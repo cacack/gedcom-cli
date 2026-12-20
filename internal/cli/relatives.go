@@ -48,7 +48,7 @@ func (r kinRow) fields() []string {
 
 func newRelativesCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "relatives <file> <xref>...",
+		Use:   "relatives <file> <xref|->...",
 		Short: "Print people with their parents, siblings, spouses and children",
 		Long: `Print a person and their immediate family, one person per line: first the
 person, then their parents, siblings, spouses and children, in file order

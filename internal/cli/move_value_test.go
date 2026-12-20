@@ -249,7 +249,6 @@ func TestMoveValueTableErrors(t *testing.T) {
 		name, table, want string
 	}{
 		{"no header", "INDI.BIRT.ADDR\tx\tto NOTE\n", `want a header row naming "path", "value" and "action" columns`},
-		{"empty", "\n\n", "moves.tsv: no header row"},
 		{"column twice", "path\tvalue\taction\tvalue\n", `column "value" is named twice`},
 		{"no path", "path\tvalue\taction\n\tx\tto NOTE\n", "line 2: no path"},
 		{"no value", "path\tvalue\taction\n*.PLAC\t\tto NOTE\n", "line 2: no value"},

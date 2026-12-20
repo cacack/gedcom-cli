@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path"
 	"path/filepath"
@@ -66,4 +67,50 @@ func statMediaFile(root, rel string) os.FileInfo {
 		return nil
 	}
 	return info
+}
+
+// The reasons media add, media set and media title refuse a row.
+const (
+	reasonOtherFile            = "other-file"             // set: FILE holds another path, and no --replace
+	reasonSeveralFiles         = "several-files"          // set, title: the record has several FILEs
+	reasonNoFileLine           = "no-file"                // set, title: the record has no FILE
+	reasonNoMatchingFile       = "no-matching-file"       // title: no FILE holds the path --file names
+	reasonSeveralMatchingFiles = "several-matching-files" // title: several FILEs hold that path
+	reasonSharedTitle          = "shared-title"           // title: a 5.5 TITL beside several FILEs would title them all
+	reasonNoCitation           = "no-citation"            // add: the record has no such citation
+	reasonSeveralCitations     = "several-citations"      // add: the record has several such citations
+)
+
+// mediaRefusal is a row a media command refused, which stopped the write:
+// the file holds the record, but not in a way the row can change without a
+// choice the command does not make for you.
+type mediaRefusal struct {
+	Row    optInt `json:"row"`
+	XRef   string `json:"xref"`
+	Reason string `json:"reason"`
+	// message says why in words, for the text report.
+	message string
+}
+
+// refuseRow is a refusal of row line (0 off --batch), about the record
+// xref, for reason, saying why in format.
+func refuseRow(line int, xref, reason, format string, a ...any) mediaRefusal {
+	return mediaRefusal{Row: optInt(line), XRef: xref, Reason: reason, message: rowError(line, format, a...)}
+}
+
+// writeMediaRefusals writes one line per refused row after a media command's
+// other text: xref, "refused", and why.
+func writeMediaRefusals(w io.Writer, refused []mediaRefusal) error {
+	for _, r := range refused {
+		if _, err := fmt.Fprintf(w, "%s\trefused\t%s\n", r.XRef, oneLine(r.message)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// mediaRefused is the error of a media command whose rows were refused, out
+// not written: the summary of the report it wrote.
+func mediaRefused(refused []mediaRefusal, out string) error {
+	return found(fmt.Errorf("%s refused; %s not written", plural(len(refused), "row", "rows"), outputName(out)))
 }

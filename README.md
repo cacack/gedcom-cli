@@ -137,6 +137,8 @@ gedcom list --format json family.ged fam | jq -r '.items[].xref' | gedcom get fa
 
 `-` reads more xrefs from stdin, as for [`extract`](#extract), printed where
 `-` stands among the arguments; the file is read once however many there are.
+An xref the file does not define, or defines more than once, exits `3` and
+prints nothing, as in [`refs`](#refs).
 `put` takes records back; [`put-header`](#put-header) takes the header back.
 
 With `--format json` the records are under `records`, each a tree of its
@@ -773,8 +775,10 @@ record level). `--page` picks between citations of one source under one
 structure by their `PAGE`. The `OBJE` line goes last under the `SOUR` line
 and every other line is written as read. A target that matches no citation,
 or more than one, is refused with the record's citations of that source
-listed, and nothing is written. In `--batch`, columns five to seven are the
-source, the `--in` path and an optional `PAGE`:
+listed: nothing is written and the command exits `1`, with a `refused` line
+for the row (in JSON, `refused`, each with `row`, `xref` and a `reason` of
+`no-citation` or `several-citations`). In `--batch`, columns five to seven
+are the source, the `--in` path and an optional `PAGE`:
 
 ```sh
 gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o out.ged
@@ -795,9 +799,11 @@ Sets the `FILE`, and with `--form` the `FORM`, of an `OBJE` record that
 already exists, such as one an export left with an empty `FILE`, and writes
 the result to a new file. The record keeps its xref, its other lines and every
 link to it. A `FILE` that holds another path is replaced only with
-`--replace`, and a record with more than one `FILE` is refused. `--root`
-checks each path as `media add` does. A tab-separated file of xref, path and
-an optional `FORM` is applied whole or not at all:
+`--replace`, and a record with more than one `FILE` is refused: nothing is
+written and the command exits `1`, with the refused rows reported as
+`media add` reports them (reasons `other-file`, `several-files`, `no-file`).
+`--root` checks each path as `media add` does. A tab-separated file of xref,
+path and an optional `FORM` is applied whole or not at all:
 
 ```sh
 gedcom media set family.ged --root media @O1@ photos/ada.jpg -o out.ged
@@ -818,8 +824,9 @@ gets one where the file's version puts it: `2 TITL` under the `FILE` in 5.5.1
 and 7.0, `1 TITL` in 5.5. A record with more than one `FILE` is refused unless
 `--file` names one by its path; that `FILE` gets its own `2 TITL`, leaving any
 record-level `TITL` alone, and a 5.5 record, whose title would be shared, is
-refused. A tab-separated file of xref, title and an
-optional `FILE` path is applied whole or not at all:
+refused. A refused row writes nothing and exits `1`, reported as `media add`
+reports one; `--help` lists the reasons. A tab-separated file of xref, title
+and an optional `FILE` path is applied whole or not at all:
 
 ```sh
 gedcom media title family.ged @O1@ "Example portrait" -o out.ged
@@ -971,6 +978,8 @@ family-edited.ged not written: pointers left to @I2@
 references (1)
   @F1@	FAM.HUSB	@I2@
 ```
+
+`-` reads more xrefs from stdin, as for [`get`](#get).
 
 ### edit-name
 
@@ -1351,8 +1360,11 @@ repointed	@B_F3@	FAM.HUSB
 
 The JSON report lists them under `discarded`, which is present (empty when
 nothing was discarded) whenever `--links-only` is given. A dropped person with no
-family links is refused, and `--links-only` can't be given with
-`--fold-events`. It works with `--batch` and several drops.
+family links is refused: nothing is written and the command exits `1`, with a
+`refused` line per pair (JSON `refused`, each with `row`, `keep`, `drop` and
+the `reason` `no-family-links`, present whenever `--links-only` is given).
+`--links-only` can't be given with `--fold-events`. It works with `--batch`
+and several drops.
 
 A record only a discarded line pointed at, such as a source cited under a
 discarded birth, stays in the file, and `validate` does not report it. Check
@@ -1416,8 +1428,8 @@ two files. A record that linked both is left with one link, the other
 differs from the kept link's is reported as `dropped`.
 
 One run can merge many pairs, on all five merge commands. Name several drops
-after the keep, or give `--batch` a tab-separated file of pairs, one per
-line: keep, then drop. Blank lines and lines starting with `#` are skipped:
+after the keep (`-` reads more from stdin), or give `--batch` a
+tab-separated file of pairs, one per line: keep, then drop:
 
 ```sh
 gedcom merge sources family.ged @S1@ @S7@ @S9@ -o merged.ged
@@ -1435,9 +1447,12 @@ the output is the file the same pairs give merged one per run, each run on the
 last one's output. A record an earlier pair kept may be dropped by a later
 one. Every pair is checked first: one that names a missing record or one of
 another type, merges a record into itself, or names a record an earlier pair
-dropped is reported by argument or by line, and nothing is written. The
-report lists each pair's lines in turn, each starting with the pair's keep
-and drop. A single `<keep> <drop>` prints the report above, unlabeled.
+dropped is reported by argument or by line, and nothing is written: a bad
+`--batch` row exits `3`, as a malformed table, and so does a missing record
+or one of another type given as an argument; merging a record into itself or
+naming a drop twice on the command line exits `2`. The report lists each
+pair's lines in turn, each starting with the pair's keep and drop. A single
+`<keep> <drop>` prints the report above, unlabeled.
 `--format json` gives one report for the file written, with one report per
 pair under `merges`, for a single pair too: `keep`, `drop`, and a list per
 kind of line, `repointed` and `collapsed` holding pointers with `from`,
@@ -1527,7 +1542,7 @@ or a different value of the event itself, is a conflict: with
 `NOTE <prefix><TAG> <value>`; without it, nothing is written and the exit
 code is 1, so no value is dropped silently. `--batch` reads tab-separated
 rows of xref, tag, keep and drop, counted in the input as read, and applies
-every row or none. The output is validated before it is written, as for
+every row or none; a bad row exits `3`. The output is validated before it is written, as for
 `retag`, and every other line of the file is written as read. In
 `--format json` each fold gives its `keep_position` and `drop_position`, and
 its `row` in the `--batch` file (`null` without one).
@@ -1571,7 +1586,7 @@ These hold for every command, so scripts and agents can rely on them:
   or `combine` dropping a later file's header values) or that a
   pointer was dropped (`extract`). A write command given `-o -` puts the file
   on stdout and its report on stderr; with `--format json` stderr then holds
-  only that JSON report.
+  only that JSON report, on exit `1` too.
 - **A terminal is never sent a file's control characters.** When stdout or
   stderr is a terminal, each control character but the newline and the tab is
   written escaped (`\x1b` for an escape), so a file from someone else cannot
@@ -1615,7 +1630,7 @@ These hold for every command, so scripts and agents can rely on them:
   | `0` | The command succeeded. |
   | `1` | The command ran and its report says no: a check found a problem, or an edit was refused and nothing was written. The report is on stdout (on stderr with `-o -`), in the format asked for. |
   | `2` | The command line was wrong. |
-  | `3` | The command could not run: an unreadable file, a decode error, no such record, a malformed table. Stderr says why; there is no report. |
+  | `3` | The command could not run: an unreadable file, a decode error, no such record or an xref the file defines more than once, a malformed table (any bad row of a `<table.tsv>` or `--batch` file). Stderr says why; there is no report. |
 
   What makes each command exit `1`:
 
@@ -1631,8 +1646,17 @@ These hold for every command, so scripts and agents can rely on them:
   | `retag --add` | a structure already has a line `--add` would add |
   | `move-value`, `fold-publ` | a line cannot take the edit |
   | `fold-event` | the events conflict and no `--note-prefix` is given |
+  | `media add` | a citation named is not on the record exactly once |
+  | `media set` | a `FILE` holds another path and no `--replace` is given, or the record has no `FILE` or several |
+  | `media title` | the record has several `FILE`s and none is named, or the one named is not there exactly once |
+  | `merge people --links-only` | a person to drop has no family links |
 
-  `diff` and `duplicates` report what they find and exit `0`.
+  A command that lists what it finds exits `0`: `diff`, `duplicates`,
+  `repeated-events` and `repeated-names` without `--fold`, `chart tree` with
+  people in two generations, `media check --unreferenced` for the files no
+  `FILE` names, `convert` without `--fail-on-loss`, and `extract` for the
+  pointers it drops. A check (`validate`, `media check`) exits `1` on what it
+  is for; a listing leaves the judgment to you.
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
   once the whole output is written, keeping that file's permissions. A
@@ -1648,12 +1672,27 @@ These hold for every command, so scripts and agents can rely on them:
 
   Messages and reports name that input `stdin`, and an output given as
   `-o -` `stdout`. Besides the GEDCOM file, `-` reads from stdin only where a
-  command says so in its help: the xrefs of `get`, `extract` and the other
-  commands that take a list of them, the records of `put` and the header of
-  `put-header`. A table (`<table.tsv>`, `--batch`) is always read from a
-  path. Stdin is read once, so `-` may stand for one of those arguments
+  command says so in its help and usage: every list of xrefs
+  (`<xref|->...`, the merge commands' `<drop|->...`), read as words
+  separated by spaces or newlines, a line starting with `#` skipped; the
+  records of `put` and the header of `put-header`. A table (`<table.tsv>`,
+  `--batch`) is always read from a path. Stdin is read once, so `-` may stand for one of those arguments
   only: given for both the file and the xrefs of `get`, the records of `put`
   or the second file of `diff`, it is a usage error (exit `2`) naming both.
+- **Tables are tab-separated files**, in two forms. A command that does one
+  thing given as arguments does many with `--batch <tsv>`, with the file
+  given alone: one row per line, no header, its columns those arguments in
+  order (`merge`, `fold-event`, `media add`, `media set`, `media title`). A
+  command that only takes a table takes it as `<table.tsv>`: its first row is
+  a header naming the columns, in any order, and columns of other names are
+  ignored (`add-event`, `move-value`, `places apply`). In both, cells are not
+  quoted, a line that is empty or holds only whitespace is skipped, a line
+  starting with `#` is a comment and skipped (before the header too), and a
+  `CRLF` line ending is read as `LF`. A bad row (a missing or extra column,
+  a value that does not parse, a record the file lacks, a row that repeats
+  or undoes another) makes the table malformed: every bad row is reported by
+  line, nothing is written and the exit code is `3`. A table with no rows,
+  with or without a header, writes the file as read and exits `0`.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,

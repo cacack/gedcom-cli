@@ -137,30 +137,31 @@ func TestFoldEventMovesLines(t *testing.T) {
 	}
 }
 
-// TestFoldEventUsageErrors checks that a keep or drop the record does not
-// have, the same one twice, and the other mistakes in naming a fold exit 2
-// and write nothing.
+// TestFoldEventUsageErrors checks that the same event twice, a position
+// below 1 and the other mistakes in naming a fold exit 2, that a record or
+// event the file does not have exits 3, and that neither writes anything.
 func TestFoldEventUsageErrors(t *testing.T) {
 	tests := []struct {
 		name string
 		args []string
+		code int
 		want string
 	}{
-		{"keep past the last", []string{"@I1@", "BIRT", "--keep", "3", "--drop", "1"}, "@I1@ has 2 BIRT lines; keep 3 names none"},
-		{"drop of zero", []string{"@I1@", "BIRT", "--keep", "1", "--drop", "0"}, "@I1@ has 2 BIRT lines; drop 0 names none"},
-		{"a tag the record lacks", []string{"@I1@", "DEAT", "--keep", "1", "--drop", "2"}, "@I1@ has 0 DEAT lines; keep 1 names none"},
-		{"the same twice", []string{"@I1@", "BIRT", "--keep", "1", "--drop", "1"}, "keep and drop are both BIRT 1 of @I1@"},
-		{"no such record", []string{"@I9@", "BIRT", "--keep", "1", "--drop", "2"}, "no such record: @I9@"},
-		{"a source", []string{"@S1@", "TITL", "--keep", "1", "--drop", "2"}, "@S1@ is a SOUR record; want an individual or a family"},
-		{"no drop", []string{"@I1@", "BIRT", "--keep", "1"}, "name the events to fold with --keep and --drop"},
-		{"an invalid tag", []string{"@I1@", "birt", "--keep", "1", "--drop", "2"}, `invalid tag "birt"`},
+		{"keep past the last", []string{"@I1@", "BIRT", "--keep", "3", "--drop", "1"}, ExitError, "@I1@ has 2 BIRT lines; keep 3 names none"},
+		{"drop of zero", []string{"@I1@", "BIRT", "--keep", "1", "--drop", "0"}, ExitUsage, "keep and drop are positions, counted from 1"},
+		{"a tag the record lacks", []string{"@I1@", "DEAT", "--keep", "1", "--drop", "2"}, ExitError, "@I1@ has 0 DEAT lines; keep 1 names none"},
+		{"the same twice", []string{"@I1@", "BIRT", "--keep", "1", "--drop", "1"}, ExitUsage, "keep and drop are both BIRT 1 of @I1@"},
+		{"no such record", []string{"@I9@", "BIRT", "--keep", "1", "--drop", "2"}, ExitError, "no such record: @I9@"},
+		{"a source", []string{"@S1@", "TITL", "--keep", "1", "--drop", "2"}, ExitError, "@S1@ is a SOUR record; want an individual or a family"},
+		{"no drop", []string{"@I1@", "BIRT", "--keep", "1"}, ExitUsage, "name the events to fold with --keep and --drop"},
+		{"an invalid tag", []string{"@I1@", "birt", "--keep", "1", "--drop", "2"}, ExitUsage, `invalid tag "birt"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
 			code, stdout, stderr := run(t, append(append([]string{"fold-event", foldEventGED}, tt.args...), "-o", out)...)
-			if code != ExitUsage {
-				t.Fatalf("exit = %d, want %d, stderr = %q", code, ExitUsage, stderr)
+			if code != tt.code {
+				t.Fatalf("exit = %d, want %d, stderr = %q", code, tt.code, stderr)
 			}
 			if !strings.Contains(stderr, tt.want) {
 				t.Errorf("stderr = %q, want %q", stderr, tt.want)
@@ -206,12 +207,13 @@ func TestFoldEventBatch(t *testing.T) {
 		code       int
 		want       string
 	}{
-		{"a bad row", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t1\t3\n", ExitUsage, "line 2: @I1@ has 2 BIRT lines; drop 3 names none"},
-		{"a short row", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t1\n", ExitUsage, "line 2: want xref, tag, keep and drop, tab-separated"},
-		{"not a number", "@I1@\tRESI\tfirst\t2\n", ExitUsage, "line 1: keep and drop must be numbers"},
-		{"a drop dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t1\t2\n", ExitUsage, "line 2: RESI 2 of @I1@ was dropped by "},
-		{"a keep dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t2\t1\n", ExitUsage, "line 2: RESI 2 of @I1@ was dropped by "},
-		{"no rows", "# nothing\n", ExitUsage, "has no folds"},
+		{"a bad row", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t1\t3\n", ExitError, "line 2: @I1@ has 2 BIRT lines; drop 3 names none"},
+		{"a short row", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t1\n", ExitError, "line 2: want xref, tag, keep and drop, tab-separated"},
+		{"not a number", "@I1@\tRESI\tfirst\t2\n", ExitError, "line 1: keep and drop must be numbers"},
+		{"keep and drop the same", "@I1@\tRESI\t1\t1\n", ExitError, "line 1: keep and drop are both RESI 1 of @I1@"},
+		{"an invalid tag", "@I1@\tbirt\t1\t2\n", ExitError, `line 1: invalid tag "birt"`},
+		{"a drop dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t1\t2\n", ExitError, "line 2: RESI 2 of @I1@ was dropped by "},
+		{"a keep dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t2\t1\n", ExitError, "line 2: RESI 2 of @I1@ was dropped by "},
 		{"a conflict", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t2\t1\n", ExitFound, "1 conflict and no --note-prefix"},
 	}
 	for _, tt := range bad {
@@ -227,10 +229,19 @@ func TestFoldEventBatch(t *testing.T) {
 			if _, err := os.Stat(out); !os.IsNotExist(err) {
 				t.Errorf("%s was written", out)
 			}
-			if tt.code == ExitError && !strings.Contains(stdout, "row 2\tconflict\t@I1@\tBIRT\t2 PLAC Ohio, USA\t") {
+			if tt.code == ExitFound && !strings.Contains(stdout, "row 2\tconflict\t@I1@\tBIRT\t2 PLAC Ohio, USA\t") {
 				t.Errorf("report does not name the row:\n%s", stdout)
 			}
 		})
+	}
+
+	// A --batch with no rows folds nothing and writes the file as read.
+	empty := filepath.Join(dir, "empty.ged")
+	code, _, stderr = run(t, "fold-event", foldEventGED, "--batch", writeTemp(t, "empty.tsv", "# nothing\n\n"), "-o", empty)
+	if code != ExitOK || stderr != "" {
+		t.Errorf("an empty --batch: exit = %d, stderr = %q", code, stderr)
+	} else if got := readFile(t, empty); got != input {
+		t.Errorf("an empty --batch: output:\n%s\nwant the input", got)
 	}
 
 	code, _, stderr = run(t, "fold-event", foldEventGED, "@I1@", "--batch", batch, "-o", out)

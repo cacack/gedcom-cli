@@ -31,6 +31,8 @@ type mediaTitleResult struct {
 type mediaTitleReport struct {
 	writeReport
 	Objects []mediaTitleResult `json:"objects"`
+	// Refused is each row refused, which stopped the write.
+	Refused []mediaRefusal `json:"refused"`
 }
 
 func newMediaTitleCmd() *cobra.Command {
@@ -52,11 +54,22 @@ title, by its path as FILE holds it (\ and / read alike). Such a record's
 title is that FILE's own: a record-level TITL is left as it is, and in 5.5,
 where a new title would go beside the FILEs and title them all, it is refused.
 
+A row refused stops the write, with exit code 1 and nothing written: the
+report lists each refused row as xref, "refused" and why (JSON "refused",
+each with row, the --batch line or null, xref and reason). The reasons:
+
+  several-files           the record has several FILEs and none is named
+  no-file                 the record has no FILE
+  no-matching-file        no FILE of the record holds the path named
+  several-matching-files  several FILEs hold the path named
+  shared-title            a 5.5 record with several FILEs and no title on
+                          the one named: a title beside them titles them all
+
 --batch reads rows from a tab-separated file instead of <xref> and <title>:
 xref, title and an optional FILE path. Blank lines and lines starting with #
-are skipped. A record may appear in only one row. Every row is applied or none is: any
-row that names an unknown or non-OBJE record, or a record whose FILE it
-cannot tell, is reported, by line, and nothing is written.
+are skipped. A record may appear in only one row. Every row is applied or
+none is: any row that names an unknown or non-OBJE record, or a record named
+twice, is reported, by line, the exit code is 3 and nothing is written.
 
 Text output is one tab-separated line per row: xref, action, FILE, title. The
 action is "set" (the record had no title), "replaced" (it had another) or
@@ -108,28 +121,35 @@ Records not involved are written exactly as they were read.`,
 				return err
 			}
 			doc := res.Document
-			results, err := titleMedia(doc, rows)
+			results, refused, err := titleMedia(doc, rows)
 			if err != nil {
 				return err
 			}
-			if err := encoder.SyncTags(doc); err != nil {
-				return err
-			}
-			if err := writeOutput(cmd, out, doc); err != nil {
-				return err
+			report := mediaTitleReport{writeReport: newWriteReport(args[0], out), Objects: results, Refused: refused}
+			if len(refused) == 0 {
+				if err := encoder.SyncTags(doc); err != nil {
+					return err
+				}
+				if err := writeOutput(cmd, out, doc); err != nil {
+					return err
+				}
+				report.Written = true
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				report := mediaTitleReport{writeReport: newWriteReport(args[0], out), Objects: results}
-				report.Written = true
-				return writeJSON(w, report)
-			}
-			for _, r := range results {
-				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File), oneLine(r.Title)); err != nil {
-					return err
+				err = writeJSON(w, report)
+			} else {
+				for _, r := range results {
+					if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File), oneLine(r.Title)); err != nil {
+						return err
+					}
 				}
+				err = writeMediaRefusals(w, refused)
 			}
-			return nil
+			if err != nil || len(refused) == 0 {
+				return err
+			}
+			return mediaRefused(refused, out)
 		},
 	}
 	addOutputFlag(cmd)
@@ -156,8 +176,10 @@ func readMediaTitleBatch(name string) ([]mediaTitleRow, error) {
 }
 
 // titleMedia checks every row, then applies them all to doc's typed entities.
-// When any row fails, doc is left unchanged and every failure is returned.
-func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult, error) {
+// When any row fails, doc is left unchanged and every failure is returned;
+// when rows are refused and none fails, doc is left unchanged and the
+// refusals are returned.
+func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult, []mediaRefusal, error) {
 	type target struct {
 		object *gedcom.MediaObject
 		file   *gedcom.MediaFile
@@ -167,6 +189,11 @@ func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult,
 	targets := make([]target, len(rows))
 	seen := map[string]int{} // xref to the index of the row that titles it
 	var errs []string
+	refused := []mediaRefusal{}
+	refuse := func(r mediaRefusal) {
+		refused = append(refused, r)
+		errs = append(errs, r.message)
+	}
 	for i, row := range rows {
 		records, err := findRecords(doc, []string{row.object})
 		if err != nil {
@@ -184,13 +211,13 @@ func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult,
 			continue
 		}
 		seen[record.XRef] = i
-		file, msg := pickMediaFile(object, row.file)
-		if msg != "" {
-			errs = append(errs, rowError(row.line, "%s %s", record.XRef, msg))
+		file, reason, msg := pickMediaFile(object, row.file)
+		if reason != "" {
+			refuse(refuseRow(row.line, record.XRef, reason, "%s %s", record.XRef, msg))
 			continue
 		}
 		if legacy && len(object.Files) > 1 && file.Title == "" {
-			errs = append(errs, rowError(row.line, "%s has %d FILE lines; a GEDCOM 5.5 TITL beside them would title them all", record.XRef, len(object.Files)))
+			refuse(refuseRow(row.line, record.XRef, reasonSharedTitle, "%s has %d FILE lines; a GEDCOM 5.5 TITL beside them would title them all", record.XRef, len(object.Files)))
 			continue
 		}
 		action := actionReplaced
@@ -202,8 +229,11 @@ func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult,
 		}
 		targets[i] = target{object: object, file: file, action: action}
 	}
-	if len(errs) > 0 {
-		return nil, errors.New(strings.Join(errs, "\n"))
+	if len(errs) > len(refused) {
+		return nil, nil, errors.New(strings.Join(errs, "\n"))
+	}
+	if len(refused) > 0 {
+		return []mediaTitleResult{}, refused, nil
 	}
 
 	results := make([]mediaTitleResult, 0, len(rows))
@@ -214,17 +244,22 @@ func titleMedia(doc *gedcom.Document, rows []mediaTitleRow) ([]mediaTitleResult,
 		}
 		results = append(results, mediaTitleResult{Object: t.object.XRef, File: t.file.FileRef, Title: row.title, Action: t.action})
 	}
-	return results, nil
+	return results, refused, nil
 }
 
 // pickMediaFile returns the FILE of object that path names, or its only FILE
-// when path is empty; otherwise a message saying why it cannot tell.
-func pickMediaFile(object *gedcom.MediaObject, path string) (*gedcom.MediaFile, string) {
+// when path is empty; otherwise the reason it cannot tell, and a message
+// saying why.
+func pickMediaFile(object *gedcom.MediaObject, path string) (*gedcom.MediaFile, string, string) {
 	if path == "" {
 		if len(object.Files) != 1 || object.Files[0] == nil {
-			return nil, fmt.Sprintf("has %d FILE lines; name one with --file or a third column", len(object.Files))
+			reason := reasonSeveralFiles
+			if len(object.Files) == 0 {
+				reason = reasonNoFileLine
+			}
+			return nil, reason, fmt.Sprintf("has %d FILE lines; name one with --file or a third column", len(object.Files))
 		}
-		return object.Files[0], ""
+		return object.Files[0], "", ""
 	}
 	var found []*gedcom.MediaFile
 	for _, f := range object.Files {
@@ -232,10 +267,13 @@ func pickMediaFile(object *gedcom.MediaObject, path string) (*gedcom.MediaFile, 
 			found = append(found, f)
 		}
 	}
-	if len(found) != 1 {
-		return nil, fmt.Sprintf("has %d FILE lines naming %s; want exactly one", len(found), oneLine(path))
+	switch len(found) {
+	case 0:
+		return nil, reasonNoMatchingFile, fmt.Sprintf("has no FILE line naming %s", oneLine(path))
+	case 1:
+		return found[0], "", ""
 	}
-	return found[0], ""
+	return nil, reasonSeveralMatchingFiles, fmt.Sprintf("has %d FILE lines naming %s; want exactly one", len(found), oneLine(path))
 }
 
 // mediaTitle is the TITL of file in object: under FILE, or beside it in the

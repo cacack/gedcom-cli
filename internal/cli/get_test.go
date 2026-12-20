@@ -585,3 +585,20 @@ func TestGetJSONLevelZeroOnly(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// TestGetDefinedTwice checks that get, like refs and delete, refuses an xref
+// the file defines more than once, exit 3, printing nothing: which record
+// it means is a guess.
+func TestGetDefinedTwice(t *testing.T) {
+	dup := writeTemp(t, "dup.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Ada /Example/\n0 @I1@ INDI\n1 NAME Ben /Example/\n0 @F1@ FAM\n1 WIFE @I1@\n0 TRLR\n")
+	for _, cmd := range []string{"get", "refs"} {
+		code, stdout, stderr := run(t, cmd, dup, "@F1@", "I1")
+		if code != ExitError || stdout != "" || !strings.Contains(stderr, "defines @I1@ more than once") {
+			t.Errorf("%s: exit = %d, stdout = %q, stderr = %q", cmd, code, stdout, stderr)
+		}
+	}
+	if code, _, stderr := run(t, "get", dup, "@F1@"); code != ExitOK {
+		t.Errorf("an xref defined once: exit = %d, stderr = %q", code, stderr)
+	}
+}

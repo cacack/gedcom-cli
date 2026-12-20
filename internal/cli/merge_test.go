@@ -323,19 +323,33 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 	}
 
 	// Every pair is checked before anything is merged: each drop without
-	// family links is named, by line. A keep given links by an earlier pair
-	// may then be dropped.
+	// family links is refused, exit 1, with the report. A keep given links
+	// by an earlier pair may then be dropped.
 	input, err := os.ReadFile(mergeFixture)
 	if err != nil {
 		t.Fatal(err)
 	}
 	noLinks := writeTemp(t, "nolinks.ged", strings.Replace(string(input), "1 NAME Emil /Example/\n1 SEX M\n1 FAMC @F2@\n", "1 NAME Emil /Example/\n1 SEX M\n", 1))
 	bad := writeTemp(t, "bad.tsv", "I1\tI6\nI1\tI2\nI1\tI5\n")
-	code, stdout, stderr := run(t, "merge", "people", "--links-only", noLinks, "--batch", bad, "-o", filepath.Join(t.TempDir(), "out.ged"))
-	wantErr := "gedcom: " + bad + " line 1: @I6@ has no family links (FAMC, FAMS) for --links-only to take\n" +
-		bad + " line 3: @I5@ has no family links (FAMC, FAMS) for --links-only to take\n"
-	if code != ExitError || stdout != "" || stderr != wantErr {
-		t.Errorf("exit = %d, stdout = %q, stderr:\n%s\nwant:\n%s", code, stdout, stderr, wantErr)
+	refusedOut := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := run(t, "merge", "people", "--links-only", noLinks, "--batch", bad, "-o", refusedOut)
+	wantOut := "refused\t@I1@\t@I6@\t@I6@ has no family links (FAMC, FAMS) for --links-only to take\n" +
+		"refused\t@I1@\t@I5@\t@I5@ has no family links (FAMC, FAMS) for --links-only to take\n"
+	wantErr := "gedcom: 2 pairs refused; " + refusedOut + " not written\n"
+	if code != ExitFound || stdout != wantOut || stderr != wantErr {
+		t.Errorf("exit = %d, stdout:\n%s\nwant:\n%s\nstderr:\n%s\nwant:\n%s", code, stdout, wantOut, stderr, wantErr)
+	}
+	if _, err := os.Stat(refusedOut); err == nil {
+		t.Error("an output file was written")
+	}
+	code, stdout, _ = run(t, "merge", "people", "--format", "json", "--links-only", noLinks, "--batch", bad, "-o", refusedOut)
+	var refused []mergeRefusal
+	if err := unmarshalKey([]byte(stdout), "refused", &refused); err != nil {
+		t.Fatalf("stdout has no list \"refused\": %v\n%s", err, stdout)
+	}
+	wantRefused := []mergeRefusal{{Row: 1, Keep: "@I1@", Drop: "@I6@", Reason: reasonNoFamilyLinks}, {Row: 3, Keep: "@I1@", Drop: "@I5@", Reason: reasonNoFamilyLinks}}
+	if code != ExitFound || !slices.Equal(refused, wantRefused) || !strings.Contains(stdout, `"written": false`) {
+		t.Errorf("exit = %d, refused = %+v, want %+v; stdout:\n%s", code, refused, wantRefused, stdout)
 	}
 	chain := writeTemp(t, "chain.tsv", "I6\tI2\nI1\tI6\n")
 	out, _ = runMerge(t, "people", mergeFixture, "--links-only", "--batch", chain)
@@ -572,8 +586,6 @@ func TestMergeUsage(t *testing.T) {
 		{"source to merge media", []string{"merge", "media", mergeMediaFixture, "O1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a multimedia record"},
 		{"fold-events on merge media", []string{"merge", "media", "--fold-events", mergeMediaFixture, "O1", "O2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 		{"links-only with fold-events", []string{"merge", "people", "--links-only", "--fold-events", mergeFixture, "I1", "I2", "-o", out}, ExitUsage, "give --links-only or --fold-events, not both"},
-		{"links-only without links", []string{"merge", "people", "--links-only", mergeFixture, "I1", "I6", "-o", out}, ExitError, "@I6@ has no family links (FAMC, FAMS) for --links-only to take"},
-		{"links-only without links, several", []string{"merge", "people", "--links-only", mergeFixture, "I1", "I6", "I2", "I7", "-o", out}, ExitError, "argument 3 (I6): @I6@ has no family links"},
 		{"links-only on merge families", []string{"merge", "families", "--links-only", mergeFixture, "F1", "F2", "-o", out}, ExitUsage, "unknown flag: --links-only"},
 		{"fold-events on merge sources", []string{"merge", "sources", "--fold-events", sourcesFixture, "S1", "S2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 	}
@@ -1082,7 +1094,8 @@ func TestMergePeopleAndFamiliesSeveral(t *testing.T) {
 }
 
 // TestMergeManyInvalid checks that an invalid pair is reported by argument or
-// by line, and that nothing is written.
+// by line, and that nothing is written. A bad --batch row exits 3, as a
+// malformed table, where the same mistake in the arguments exits 2.
 func TestMergeManyInvalid(t *testing.T) {
 	dir := t.TempDir()
 	out := filepath.Join(dir, "out.ged")
@@ -1091,7 +1104,6 @@ func TestMergeManyInvalid(t *testing.T) {
 	twice := writeTemp(t, "twice.tsv", "S1\tS2\nS3\tS2\n")
 	removed := writeTemp(t, "removed.tsv", "S1\tS2\nS2\tS3\n")
 	malformed := writeTemp(t, "malformed.tsv", "S1\tS2\nS3\n")
-	empty := writeTemp(t, "empty.tsv", "# no pairs\n\n")
 	tests := []struct {
 		name string
 		args []string
@@ -1103,11 +1115,10 @@ func TestMergeManyInvalid(t *testing.T) {
 		{"keep among the drops", []string{"S1", "S2", "S1"}, ExitUsage, "argument 4 (S1): keep and drop are both @S1@"},
 		{"wrong type", []string{"S1", "S2", "R1"}, ExitError, "argument 4 (R1): @R1@ is a REPO record; want a source"},
 		{"missing row", []string{"--batch", missing}, ExitError, missing + " line 2: no such record: @S99@"},
-		{"self row", []string{"--batch", self}, ExitUsage, self + " line 3: keep and drop are both @S3@"},
-		{"drop twice", []string{"--batch", twice}, ExitUsage, twice + " line 2: @S2@ was merged into @S1@ by " + twice + " line 1"},
-		{"keep already dropped", []string{"--batch", removed}, ExitUsage, removed + " line 2: @S2@ was merged into @S1@ by " + removed + " line 1"},
+		{"self row", []string{"--batch", self}, ExitError, self + " line 3: keep and drop are both @S3@"},
+		{"drop twice", []string{"--batch", twice}, ExitError, twice + " line 2: @S2@ was merged into @S1@ by " + twice + " line 1"},
+		{"keep already dropped", []string{"--batch", removed}, ExitError, removed + " line 2: @S2@ was merged into @S1@ by " + removed + " line 1"},
 		{"malformed row", []string{"--batch", malformed}, ExitError, malformed + " line 2: want keep and drop, tab-separated"},
-		{"empty batch", []string{"--batch", empty}, ExitUsage, empty + " has no pairs to merge"},
 		{"batch and pairs", []string{"--batch", missing, "S1", "S2"}, ExitUsage, "give <file> alone"},
 		{"missing batch", []string{"--batch", filepath.Join(dir, "none.tsv")}, ExitError, "none.tsv"},
 	}
@@ -1131,5 +1142,40 @@ func TestMergeManyInvalid(t *testing.T) {
 	code, _, stderr := run(t, "merge", "sources", sourcesFixture, "S1", "S99", "S1", "-o", out)
 	if code != ExitError || !strings.Contains(stderr, "argument 3 (S99)") || !strings.Contains(stderr, "argument 4 (S1)") {
 		t.Errorf("exit = %d, stderr = %q", code, stderr)
+	}
+}
+
+// TestMergeEmptyBatch checks that a --batch with no pairs, only blank lines
+// and comments, merges nothing and writes the file as read, as every command
+// that takes --batch does.
+func TestMergeEmptyBatch(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.ged")
+	empty := writeTemp(t, "empty.tsv", "# no pairs\n\n \t\n")
+	code, stdout, stderr := run(t, "merge", "sources", sourcesFixture, "--batch", empty, "-o", out)
+	if code != ExitOK || stdout != "" || stderr != "" {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if got, want := fileText(t, out), fileText(t, sourcesFixture); got != want {
+		t.Errorf("out.ged differs from %s:\n%s", sourcesFixture, got)
+	}
+}
+
+// TestMergeDropsFromStdin checks that "-" among the drops reads more drops
+// from stdin, merged where it stands, as the same drops given as arguments.
+func TestMergeDropsFromStdin(t *testing.T) {
+	dir := t.TempDir()
+	want := filepath.Join(dir, "want.ged")
+	got := filepath.Join(dir, "got.ged")
+	code, wantReport, stderr := run(t, "merge", "sources", sourcesFixture, "S1", "S2", "S3", "-o", want)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	code, gotReport, stderr := runStdin(t, "# drops\nS2\n", "merge", "sources", sourcesFixture, "S1", "-", "S3", "-o", got)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	assertSameFile(t, got, want)
+	if gotReport != wantReport {
+		t.Errorf("report:\n%s\nwant:\n%s", gotReport, wantReport)
 	}
 }

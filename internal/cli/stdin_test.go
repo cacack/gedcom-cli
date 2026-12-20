@@ -324,3 +324,35 @@ func TestStdinPipe(t *testing.T) {
 		t.Errorf("out.ged differs from %s:\n%s", sample, got)
 	}
 }
+
+// TestXRefListsReadStdin checks that every list of xrefs a command's Use
+// gives (<xref>..., <drop>...) shows "-" and reads stdin by stdinArgs, and
+// that delete, given "-", deletes the records stdin names.
+func TestXRefListsReadStdin(t *testing.T) {
+	for _, cmd := range allCommands(newRootCmd()) {
+		for _, field := range strings.Fields(cmd.Use)[1:] {
+			field = strings.Trim(field, "()[]")
+			if !strings.HasSuffix(field, "...") || !(strings.HasPrefix(field, "<xref") || strings.HasPrefix(field, "<drop")) {
+				continue
+			}
+			name, _, _ := strings.Cut(field, "|")
+			if !strings.HasSuffix(field, "|->...") || !slices.Contains(stdinArgs[commandName(cmd)], name+">") {
+				t.Errorf("%q: %s does not read \"-\"", cmd.CommandPath(), field)
+			}
+		}
+	}
+
+	dir := t.TempDir()
+	want, got := filepath.Join(dir, "want.ged"), filepath.Join(dir, "got.ged")
+	code, wantReport, stderr := run(t, "delete", "--force", sample, "@U1@", "-o", want)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	code, gotReport, stderr := runStdin(t, "U1\n", "delete", "--force", sample, "-", "-o", got)
+	if code != ExitOK {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if fileText(t, got) != fileText(t, want) || replacePath(gotReport, got, "OUT") != replacePath(wantReport, want, "OUT") {
+		t.Errorf("delete with -:\n%s\nwant:\n%s", gotReport, wantReport)
+	}
+}

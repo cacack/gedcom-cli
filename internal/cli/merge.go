@@ -102,6 +102,20 @@ type mergeReport struct {
 type mergeRunReport struct {
 	writeReport
 	Merges []*mergeReport `json:"merges"`
+	// Refused is set by merge people --links-only only: the pairs whose drop
+	// has no family links, which stopped the write.
+	Refused *[]mergeRefusal `json:"refused,omitempty"`
+}
+
+// reasonNoFamilyLinks is why merge people --links-only refuses a pair.
+const reasonNoFamilyLinks = "no-family-links"
+
+// mergeRefusal is a pair a merge command refused.
+type mergeRefusal struct {
+	Row    optInt `json:"row"`
+	Keep   string `json:"keep"`
+	Drop   string `json:"drop"`
+	Reason string `json:"reason"`
 }
 
 func newMergeGroupCmd() *cobra.Command {
@@ -136,7 +150,7 @@ records are one is yours: gedcom-go does the merge.
 
 func newMergePeopleCmd() *cobra.Command {
 	return newMergeCmd(mergePeople, &cobra.Command{
-		Use:   "people <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "people <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one individual into another, writing a new file",
 		Long: `Merge the individual <drop> into the individual <keep>, and write the result
 to --output. The input file is never changed. Deciding that the two are one
@@ -172,7 +186,10 @@ to name keep. Use it when
 the file drop came from is trusted for its people's links, but not for what
 it says about a person keep already records, as after 'gedcom combine'. A
 drop with no family links is refused, and nothing is written: every pair
-is checked before anything is merged. It cannot be
+is checked before anything is merged, and the exit code is 1. The report
+then lists each pair refused, as "refused", keep, drop and why (JSON
+"refused", each with row, the --batch line or null, keep, drop and reason
+"no-family-links"; with --links-only, "refused" is always present). It cannot be
 given with --fold-events, as there are no events to fold. A record only a
 discarded line pointed at, such as a source cited under a discarded BIRT, is
 not removed, and 'gedcom validate' does not report it: 'gedcom refs' lists
@@ -221,7 +238,7 @@ Run 'gedcom validate' on the output to check the result.`,
 
 func newMergeFamiliesCmd() *cobra.Command {
 	return newMergeCmd(mergeFamilies, &cobra.Command{
-		Use:   "families <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "families <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one family into another, writing a new file",
 		Long: `Merge the family <drop> into the family <keep>, and write the result to
 --output. The input file is never changed. Deciding that the two are one
@@ -252,7 +269,7 @@ output to check the result.`,
 
 func newMergeSourcesCmd() *cobra.Command {
 	return newMergeCmd(mergeSources, &cobra.Command{
-		Use:   "sources <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "sources <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one source into another, writing a new file",
 		Long: `Merge the source record <drop> into the source record <keep>, and write the
 result to --output. The input file is never changed. Deciding that the two
@@ -297,7 +314,7 @@ output to check the result.`,
 
 func newMergeRepositoriesCmd() *cobra.Command {
 	return newMergeCmd(mergeRepositories, &cobra.Command{
-		Use:   "repositories <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "repositories <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one repository into another, writing a new file",
 		Long: `Merge the repository record <drop> into the repository record <keep>, and
 write the result to --output. The input file is never changed. Deciding that
@@ -327,7 +344,7 @@ Run 'gedcom validate' on the output to check the result.`,
 
 func newMergeMediaCmd() *cobra.Command {
 	return newMergeCmd(mergeMedia, &cobra.Command{
-		Use:   "media <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "media <file> (<keep> <drop|->... | --batch <tsv>) -o <out>",
 		Short: "Fold one multimedia record into another, writing a new file",
 		Long: `Merge the multimedia (OBJE) record <drop> into the multimedia record <keep>,
 and write the result to --output. The input file is never changed. Deciding
@@ -406,10 +423,12 @@ const mergeManyHelp = `
 
 Several merges in one run:
 
-  <keep> <drop>...  merge each drop into keep, in the order given
+  <keep> <drop>...  merge each drop into keep, in the order given; "-"
+                    reads more drops from stdin, separated by spaces or
+                    newlines, where it stands among them
   --batch <tsv>     merge the pairs of a tab-separated file, one per line:
                     keep, then drop; blank lines and lines starting with #
-                    are skipped
+                    are skipped, and an empty file merges nothing
 
 The merges run in the order given, each on the result of the one before, so
 the output is the file that merging the pairs one per run, each run on the
@@ -418,7 +437,9 @@ by a later one, and goes on to the new keep with what was merged into it.
 Every pair is checked before anything is
 merged: a pair that names no such record or a record of another type, merges
 a record into itself, or names a record an earlier pair dropped (a drop named
-twice) is reported, by argument or by line, and nothing is written.
+twice) is reported, by argument or by line, and nothing is written. The exit
+code is 3, or 2 when the arguments merge a record into itself or name a drop
+twice: in --batch, any bad row is a malformed table.
 
 The report then lists each pair's lines in turn, each line starting with the
 pair's keep and drop. --format json gives one object for the file written,
@@ -436,20 +457,31 @@ differs. Each pair's lines then end with the line "stamped", tab, "HEAD"
 ` + stampHelp
 
 // mergePair is one merge of a run: drop into keep, as typed, with where the
-// pair came from for an error.
+// pair came from for an error, and its --batch line (0 off --batch).
 type mergePair struct {
 	label      string
 	keep, drop string
+	line       int
 }
 
 // mergePairs is the pairs the command line names: one per drop after keep,
-// or one per row of --batch.
+// "-" reading drops from stdin, or one per row of --batch.
 func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 	batch, _ := cmd.Flags().GetString("batch")
 	if batch == "" {
-		pairs := make([]mergePair, 0, len(args)-2)
-		for i, drop := range args[2:] {
-			pairs = append(pairs, mergePair{label: fmt.Sprintf("argument %d (%s)", i+3, drop), keep: args[1], drop: drop})
+		var pairs []mergePair
+		for i, arg := range args[2:] {
+			if arg != stdio {
+				pairs = append(pairs, mergePair{label: fmt.Sprintf("argument %d (%s)", i+3, arg), keep: args[1], drop: arg})
+				continue
+			}
+			drops, err := readXRefs(cmd.InOrStdin(), []string{arg})
+			if err != nil {
+				return nil, err
+			}
+			for _, drop := range drops {
+				pairs = append(pairs, mergePair{label: fmt.Sprintf("stdin (%s)", drop), keep: args[1], drop: drop})
+			}
 		}
 		return pairs, nil
 	}
@@ -457,12 +489,9 @@ func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(rows) == 0 {
-		return nil, usageError{fmt.Errorf("%s has no pairs to merge", batch)}
-	}
 	pairs := make([]mergePair, 0, len(rows))
 	for _, row := range rows {
-		pairs = append(pairs, mergePair{label: fmt.Sprintf("%s line %d", batch, row.line), keep: row.fields[0], drop: row.fields[1]})
+		pairs = append(pairs, mergePair{label: fmt.Sprintf("%s line %d", batch, row.line), keep: row.fields[0], drop: row.fields[1], line: row.line})
 	}
 	return pairs, nil
 }
@@ -470,14 +499,15 @@ func mergePairs(cmd *cobra.Command, args []string) ([]mergePair, error) {
 // checkPairs checks every pair against doc, as it will be once the pairs
 // before it are merged, and returns each pair's keep and drop xrefs. With
 // labeled, each error names its pair. The error is a usageError when every
-// failure is one.
+// failure is one: a mistake in the arguments. A bad --batch row is a
+// malformed table, never a usageError.
 func checkPairs(doc *gedcom.Document, kind mergeKind, pairs []mergePair, labeled bool) ([][2]string, error) {
 	xrefs := make([][2]string, len(pairs))
 	droppedBy := map[string]mergePair{} // a dropped xref to the pair that dropped it
 	var errs []string
 	usage := true
 	fail := func(pair mergePair, err error) {
-		if _, ok := err.(usageError); !ok {
+		if _, ok := err.(usageError); !ok || pair.line > 0 {
 			usage = false
 		}
 		msg := err.Error()
@@ -590,9 +620,22 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		run := &mergeRunReport{writeReport: newWriteReport(args[0], out), Merges: make([]*mergeReport, 0, len(xrefs))}
+		w := reportWriter(cmd, out)
 		if linksOnly {
-			if err := checkFamilyLinks(doc, pairs, xrefs, many); err != nil {
-				return err
+			refused := refuseNoFamilyLinks(doc, pairs, xrefs)
+			run.Refused = &refused
+			if len(refused) > 0 {
+				run.Merges = []*mergeReport{}
+				if format == formatJSON {
+					err = writeJSON(w, run)
+				} else {
+					err = writeMergeRefusals(w, refused)
+				}
+				if err != nil {
+					return err
+				}
+				return found(fmt.Errorf("%s refused; %s not written", plural(len(refused), "pair", "pairs"), outputName(out)))
 			}
 		}
 
@@ -603,7 +646,6 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			}
 			return err
 		}
-		run := &mergeRunReport{writeReport: newWriteReport(args[0], out), Merges: make([]*mergeReport, 0, len(xrefs))}
 		for i, pair := range xrefs {
 			keep, drop := doc.GetRecord(pair[0]), doc.GetRecord(pair[1])
 			// Who is presumed living is read before drop loses its events.
@@ -653,7 +695,6 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			return err
 		}
 		run.Written = true
-		w := reportWriter(cmd, out)
 		if format == formatJSON {
 			return writeJSON(w, run)
 		}
@@ -682,30 +723,33 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 // familyLinkTags are the level-1 tags --links-only carries from drop.
 var familyLinkTags = map[string]bool{"FAMC": true, "FAMS": true}
 
-// checkFamilyLinks returns an error naming every pair, of xrefs as
-// checkPairs returned them, whose drop has no family link once the pairs
-// before it are merged with --links-only: gedcom-go merges no record left
-// without lines. A keep has links once a drop with links is merged into it.
-// With labeled, each error names its pair.
-func checkFamilyLinks(doc *gedcom.Document, pairs []mergePair, xrefs [][2]string, labeled bool) error {
+// refuseNoFamilyLinks refuses every pair, of xrefs as checkPairs returned
+// them, whose drop has no family link once the pairs before it are merged
+// with --links-only: gedcom-go merges no record left without lines. A keep
+// has links once a drop with links is merged into it.
+func refuseNoFamilyLinks(doc *gedcom.Document, pairs []mergePair, xrefs [][2]string) []mergeRefusal {
 	gained := map[string]bool{}
-	var errs []string
+	refused := []mergeRefusal{}
 	for i, pair := range xrefs {
 		keep, drop := pair[0], pair[1]
 		if !gained[drop] && !slices.ContainsFunc(doc.GetRecord(drop).Tags, func(tag *gedcom.Tag) bool { return tag.Level == 1 && familyLinkTags[tag.Tag] }) {
-			msg := drop + " has no family links (FAMC, FAMS) for --links-only to take"
-			if labeled {
-				msg = pairs[i].label + ": " + msg
-			}
-			errs = append(errs, msg)
+			refused = append(refused, mergeRefusal{Row: optInt(pairs[i].line), Keep: keep, Drop: drop, Reason: reasonNoFamilyLinks})
 			continue
 		}
 		gained[keep] = true
 	}
-	if len(errs) == 0 {
-		return nil
+	return refused
+}
+
+// writeMergeRefusals writes one line per pair refused: "refused", keep,
+// drop, and why.
+func writeMergeRefusals(w io.Writer, refused []mergeRefusal) error {
+	for _, r := range refused {
+		if _, err := fmt.Fprintf(w, "refused\t%s\t%s\t%s has no family links (FAMC, FAMS) for --links-only to take\n", r.Keep, r.Drop, r.Drop); err != nil {
+			return err
+		}
 	}
-	return errors.New(strings.Join(errs, "\n"))
+	return nil
 }
 
 // keepFamilyLinks removes every level-1 substructure of record but its family
