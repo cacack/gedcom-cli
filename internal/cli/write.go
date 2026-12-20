@@ -115,7 +115,9 @@ func outputName(out string) string {
 // only once the whole document is written.
 func writeOutput(cmd *cobra.Command, out string, doc *gedcom.Document) error {
 	if out == stdio {
-		return encodeDocument(cmd.OutOrStdout(), doc)
+		return writeBuffered(cmd.OutOrStdout(), func(w io.Writer) error {
+			return encodeDocument(w, doc)
+		})
 	}
 	return writeFileAtomic(filepath.Clean(out), func(w io.Writer) error {
 		return encodeDocument(w, doc)
@@ -285,7 +287,7 @@ func writeFileAtomic(path string, write func(io.Writer) error) (err error) {
 			_ = os.Remove(tmp.Name())
 		}
 	}()
-	if err = write(tmp); err != nil {
+	if err = writeBuffered(tmp, write); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	if keep {
@@ -301,6 +303,16 @@ func writeFileAtomic(path string, write func(io.Writer) error) (err error) {
 		return err
 	}
 	return os.Rename(tmp.Name(), path)
+}
+
+// writeBuffered runs write on a buffer over w and flushes it. The encoder
+// writes a line at a time, which unbuffered is a system call per line.
+func writeBuffered(w io.Writer, write func(io.Writer) error) error {
+	buf := bufio.NewWriterSize(w, 1<<16)
+	if err := write(buf); err != nil {
+		return err
+	}
+	return buf.Flush()
 }
 
 // createTemp creates a new file beside path with mode perm less the umask.
