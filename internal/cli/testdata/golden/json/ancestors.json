@@ -1,54 +1,56 @@
-[
-  {
-    "generation": 1,
-    "xref": "@I2@",
-    "name": "John /Example/",
-    "birth": "1900",
-    "death": "",
-    "living": false,
-    "citations": 2,
-    "rated_citations": 1,
-    "famc": "@F2@",
-    "pedi": "birth",
-    "stat": "proven"
-  },
-  {
-    "generation": 1,
-    "xref": "@I3@",
-    "name": "Mary /Sample/",
-    "birth": "",
-    "death": "",
-    "living": true,
-    "citations": 1,
-    "rated_citations": 0,
-    "famc": "@F4@",
-    "pedi": "",
-    "stat": ""
-  },
-  {
-    "generation": 2,
-    "xref": "@I4@",
-    "name": "Adam /Example/",
-    "birth": "",
-    "death": "",
-    "living": false,
-    "citations": 0,
-    "rated_citations": 0,
-    "famc": "",
-    "pedi": "",
-    "stat": ""
-  },
-  {
-    "generation": 2,
-    "xref": "@I6@",
-    "name": "Rose /Sample/",
-    "birth": "",
-    "death": "",
-    "living": true,
-    "citations": 0,
-    "rated_citations": 0,
-    "famc": "",
-    "pedi": "",
-    "stat": ""
-  }
-]
+{
+  "ancestors": [
+    {
+      "generation": 1,
+      "xref": "@I2@",
+      "name": "John /Example/",
+      "birth": "1900",
+      "death": "",
+      "living": false,
+      "citations": 2,
+      "rated_citations": 1,
+      "famc": "@F2@",
+      "pedi": "birth",
+      "stat": "proven"
+    },
+    {
+      "generation": 1,
+      "xref": "@I3@",
+      "name": "Mary /Sample/",
+      "birth": "",
+      "death": "",
+      "living": true,
+      "citations": 1,
+      "rated_citations": 0,
+      "famc": "@F4@",
+      "pedi": "",
+      "stat": ""
+    },
+    {
+      "generation": 2,
+      "xref": "@I4@",
+      "name": "Adam /Example/",
+      "birth": "",
+      "death": "",
+      "living": false,
+      "citations": 0,
+      "rated_citations": 0,
+      "famc": "",
+      "pedi": "",
+      "stat": ""
+    },
+    {
+      "generation": 2,
+      "xref": "@I6@",
+      "name": "Rose /Sample/",
+      "birth": "",
+      "death": "",
+      "living": true,
+      "citations": 0,
+      "rated_citations": 0,
+      "famc": "",
+      "pedi": "",
+      "stat": ""
+    }
+  ]
+}

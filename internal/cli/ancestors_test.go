@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"regexp"
@@ -73,7 +72,7 @@ func TestWalkJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []map[string]any{
@@ -106,8 +105,8 @@ func TestWalkJSONEmpty(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if strings.TrimSpace(stdout) != "[]" {
-		t.Errorf("stdout = %q, want []", stdout)
+	if want := "{\n  \"ancestors\": []\n}\n"; stdout != want {
+		t.Errorf("stdout = %q, want %q", stdout, want)
 	}
 }
 
@@ -235,7 +234,7 @@ func TestAncestorsBirthLinks(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "ancestors", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0]["xref"] != "@I2@" || got[1]["xref"] != "@I3@" {
@@ -295,7 +294,7 @@ func TestDescendantsBirthLinks(t *testing.T) {
 			t.Fatalf("json %v: exit = %d, stderr = %q", tt.flags, code, stderr)
 		}
 		var got []map[string]any
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 		}
 		var xrefs []string
@@ -367,7 +366,7 @@ func TestAncestorsAhnentafel(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "ancestors", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(got) != len(lines)-1 {
@@ -512,7 +511,7 @@ func TestAncestorsEvidenceCollapse(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "ancestors", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	rows := map[float64]map[string]any{}
@@ -564,7 +563,7 @@ func TestAncestorsEvidenceJSON(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "ancestors", &got); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			var john map[string]any

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"html"
 	"math"
@@ -266,7 +265,7 @@ func TestChartFanJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var segments []fanSegment
-	if err := json.Unmarshal([]byte(stdout), &segments); err != nil {
+	if err := unmarshalKey([]byte(stdout), "segments", &segments); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(segments) != 15 {

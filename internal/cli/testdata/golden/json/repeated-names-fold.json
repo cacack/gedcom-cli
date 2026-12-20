@@ -1,0 +1,30 @@
+{
+  "input": "testdata/repeated-names.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "folded": [
+    {
+      "xref": "@I1@",
+      "tag": "NAME",
+      "lines": [
+        "1 NAME john  sample, jr",
+        "2 SOUR @S1@",
+        "3 PAGE 1",
+        "2 SOUR @S1@",
+        "3 PAGE 2"
+      ],
+      "into": [
+        "1 NAME John /Sample/ Jr.",
+        "2 GIVN John",
+        "2 SURN Sample",
+        "2 NSFX Jr.",
+        "2 SOUR @S1@",
+        "3 PAGE 1",
+        "2 SOUR @S1@",
+        "3 PAGE 2"
+      ]
+    }
+  ]
+}

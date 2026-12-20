@@ -1,8 +1,15 @@
-[
-  {
-    "to": "@F1@",
-    "object": "@O1@",
-    "path": "photos/ada.jpg",
-    "action": "linked"
-  }
-]
+{
+  "input": "TMP/003/family.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "objects": [
+    {
+      "to": "@F1@",
+      "object": "@O1@",
+      "path": "photos/ada.jpg",
+      "action": "linked"
+    }
+  ]
+}

@@ -48,9 +48,7 @@ type foldEventFold struct {
 
 // foldEventReport is what fold-event did, or why it wrote nothing.
 type foldEventReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
+	writeReport
 	// Folded are the folds made, in row order; when Written is false, those
 	// that would have been.
 	Folded []foldEventFold `json:"folded"`

@@ -29,6 +29,11 @@ type pedigreeChart struct {
 	Boxes []*pedigreeBox `json:"boxes"`
 }
 
+// pedigreeReport is chart pedigree's JSON.
+type pedigreeReport struct {
+	Charts []*pedigreeChart `json:"charts"`
+}
+
 // pedigreeRef names a box: its chart and its number on that chart.
 type pedigreeRef struct {
 	Chart int `json:"chart"`
@@ -96,8 +101,8 @@ to it has %s. A parent reached only through
 not drawn. When a person has more than one birth family, the first in FAMC
 order is drawn.
 
---format json writes the charts' data instead of SVG: an array of charts,
-each with chart, from (null or chart and no) and boxes; each box has no,
+--format json writes the charts' data instead of SVG: "charts", a list of
+charts, each with chart, from (null or chart and no) and boxes; each box has no,
 xref, name, birth, birth_place, death, death_place, marriage,
 marriage_place, living, continued_on (null or a chart) and see (null or
 chart and no). Without --continuations only chart 1 is written, to stdout or -o.
@@ -110,7 +115,7 @@ dates or places.
   gedcom chart pedigree family.ged I1 | rsvg-convert -f pdf -o chart.pdf
   gedcom chart pedigree --generations 4 --continuations family.ged I1 -o charts/
   gedcom --redact-living chart pedigree family.ged I1 -o chart.svg
-  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.[].from'`,
+  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.charts[].from'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -155,7 +160,7 @@ dates or places.
 			}
 			switch {
 			case format == formatJSON:
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, charts) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, pedigreeReport{Charts: charts}) })
 			case !files:
 				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], columns) })
 			}

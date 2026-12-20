@@ -1,84 +1,86 @@
-[
-  {
-    "type": "INDI",
-    "xref": "@I1@",
-    "line": 10,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Cora /Sample/",
-        "line": 11
-      },
-      {
-        "tag": "SEX",
-        "value": "F",
-        "line": 12
-      },
-      {
-        "tag": "BIRT",
-        "line": 13,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "3 MAR 1901",
-            "line": 14
-          },
-          {
-            "tag": "PLAC",
-            "value": "Springfield, Example County",
-            "line": 15
-          }
-        ]
-      },
-      {
-        "tag": "DEAT",
-        "line": 16,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "14 NOV 1978",
-            "line": 17
-          }
-        ]
-      },
-      {
-        "tag": "FAMS",
-        "pointer": "@F1@",
-        "line": 18
-      }
-    ]
-  },
-  {
-    "type": "FAM",
-    "xref": "@F1@",
-    "line": 33,
-    "children": [
-      {
-        "tag": "HUSB",
-        "pointer": "@I2@",
-        "line": 34
-      },
-      {
-        "tag": "WIFE",
-        "pointer": "@I1@",
-        "line": 35
-      },
-      {
-        "tag": "CHIL",
-        "pointer": "@I3@",
-        "line": 36
-      },
-      {
-        "tag": "MARR",
-        "line": 37,
-        "children": [
-          {
-            "tag": "DATE",
-            "value": "12 JUN 1923",
-            "line": 38
-          }
-        ]
-      }
-    ]
-  }
-]
+{
+  "records": [
+    {
+      "type": "INDI",
+      "xref": "@I1@",
+      "line": 10,
+      "children": [
+        {
+          "tag": "NAME",
+          "value": "Cora /Sample/",
+          "line": 11
+        },
+        {
+          "tag": "SEX",
+          "value": "F",
+          "line": 12
+        },
+        {
+          "tag": "BIRT",
+          "line": 13,
+          "children": [
+            {
+              "tag": "DATE",
+              "value": "3 MAR 1901",
+              "line": 14
+            },
+            {
+              "tag": "PLAC",
+              "value": "Springfield, Example County",
+              "line": 15
+            }
+          ]
+        },
+        {
+          "tag": "DEAT",
+          "line": 16,
+          "children": [
+            {
+              "tag": "DATE",
+              "value": "14 NOV 1978",
+              "line": 17
+            }
+          ]
+        },
+        {
+          "tag": "FAMS",
+          "pointer": "@F1@",
+          "line": 18
+        }
+      ]
+    },
+    {
+      "type": "FAM",
+      "xref": "@F1@",
+      "line": 33,
+      "children": [
+        {
+          "tag": "HUSB",
+          "pointer": "@I2@",
+          "line": 34
+        },
+        {
+          "tag": "WIFE",
+          "pointer": "@I1@",
+          "line": 35
+        },
+        {
+          "tag": "CHIL",
+          "pointer": "@I3@",
+          "line": 36
+        },
+        {
+          "tag": "MARR",
+          "line": 37,
+          "children": [
+            {
+              "tag": "DATE",
+              "value": "12 JUN 1923",
+              "line": 38
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

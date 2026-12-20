@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -96,7 +95,7 @@ func TestMergePeopleText(t *testing.T) {
 
 func TestMergePeopleJSON(t *testing.T) {
 	_, stdout := runMerge(t, "people", mergeFixture, "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	if got.Keep != "@I1@" || got.Drop != "@I2@" {
 		t.Errorf("keep, drop = %s, %s", got.Keep, got.Drop)
 	}
@@ -225,7 +224,7 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "people", in, "--fold-events", "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	wantFolded := []mergedFold{{
 		Tag:   "BIRT",
 		Lines: []string{"1 BIRT", "2 DATE 07 Dec 1977", "2 SOUR @S2@", "2 NOTE Baptism register"},
@@ -288,7 +287,7 @@ func TestMergePeopleLinksOnly(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "people", mergeFixture, "--links-only", "--format", "json", "I1", "I2")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	wantDiscarded := []mergedPart{
 		{Tag: "NAME", Lines: []string{"1 NAME Ada /Example/"}},
 		{Tag: "SEX", Lines: []string{"1 SEX F"}},
@@ -390,7 +389,7 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 
 	// JSON reports the same fold.
 	_, stdout = runMerge(t, "families", in, "--fold-events", "--format", "json", "F1", "F2")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	marr := mergedFold{Tag: "MARR", Lines: []string{"1 MARR", "2 DATE 05 May 2000", "2 PLAC Newtown"}, Into: []string{"1 MARR", "2 DATE 5 MAY 2000", "2 PLAC Newtown"}}
 	if len(got.Folded) != 1 || !reflect.DeepEqual(got.Folded[0], marr) {
 		t.Errorf("folded = %+v, want [%+v]", got.Folded, marr)
@@ -478,7 +477,7 @@ func TestMergeFamilies(t *testing.T) {
 
 	// A differing spouse is a conflict.
 	_, stdout = runMerge(t, "families", mergeFixture, "--format", "json", "F1", "F3")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	husb := mergedPart{Tag: "HUSB", Lines: []string{"1 HUSB @I7@"}, Conflict: true}
 	if len(got.Moved) == 0 || !reflect.DeepEqual(got.Moved[0], husb) || got.Candidates != nil {
 		t.Errorf("report = %+v, want moved[0] = %+v and no candidates", got, husb)
@@ -718,7 +717,7 @@ func TestMergeSourcesConflicts(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "S1", "S3")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	titl := mergedConflict{Tag: "TITL", Lines: []string{"1 TITL Example parish register, 1800-1850"}, Kept: []string{"1 TITL Example parish register"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{titl}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, titl)
@@ -766,7 +765,7 @@ func TestMergeRepositories(t *testing.T) {
 
 	// A different name is dropped, and reported with keep's.
 	_, stdout = runMerge(t, "repositories", sourcesFixture, "--format", "json", "R1", "R3")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	name := mergedConflict{Tag: "NAME", Lines: []string{"1 NAME Example Library"}, Kept: []string{"1 NAME Example Archive"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{name}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, name)
@@ -829,7 +828,7 @@ func TestMergeMedia(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "media", mergeMediaFixture, "--format", "json", "O1", "O3")
-	got := oneReport[mergeReport](t, stdout)
+	got := oneReport[mergeReport](t, stdout, "merges")
 	resn := mergedConflict{Tag: "RESN", Lines: []string{"1 RESN CONFIDENTIAL"}, Kept: []string{"1 RESN PRIVACY"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{resn}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, resn)
@@ -1001,7 +1000,7 @@ func TestMergeSeveralDrops(t *testing.T) {
 
 	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "S1", "S2", "S3")
 	var got []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "merges", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].Keep != "@S1@" || got[0].Drop != "@S2@" || got[1].Keep != "@S1@" || got[1].Drop != "@S3@" {
@@ -1030,18 +1029,18 @@ func TestMergeBatch(t *testing.T) {
 
 	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "--batch", pairs)
 	var got []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "merges", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].Drop != "@S2@" || got[1].Keep != "@S3@" || got[1].Drop != "@S1@" {
 		t.Errorf("reports = %+v", got)
 	}
 
-	// A batch of one row is still labeled, and an array.
+	// A batch of one row is still a list of reports.
 	one := writeTemp(t, "one.tsv", "S1\tS2\n")
 	_, stdout = runMerge(t, "sources", sourcesFixture, "--format", "json", "--batch", one)
-	if !strings.HasPrefix(stdout, "[") {
-		t.Errorf("stdout is not an array:\n%s", stdout)
+	if r := oneReport[mergeReport](t, stdout, "merges"); r.Keep != "@S1@" || r.Drop != "@S2@" {
+		t.Errorf("report = %+v, want @S1@ and @S2@", r)
 	}
 }
 

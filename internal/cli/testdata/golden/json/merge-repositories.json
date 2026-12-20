@@ -1,23 +1,29 @@
-[
-  {
-    "keep": "@R1@",
-    "drop": "@R3@",
-    "moved": [],
-    "folded": [],
-    "deduplicated": [],
-    "repointed": [],
-    "collapsed": [],
-    "stamped": false,
-    "dropped": [
-      {
-        "tag": "NAME",
-        "lines": [
-          "1 NAME Example Library"
-        ],
-        "kept": [
-          "1 NAME Example Archive"
-        ]
-      }
-    ]
-  }
-]
+{
+  "input": "testdata/merge-sour.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "merges": [
+    {
+      "keep": "@R1@",
+      "drop": "@R3@",
+      "moved": [],
+      "folded": [],
+      "deduplicated": [],
+      "repointed": [],
+      "collapsed": [],
+      "dropped": [
+        {
+          "tag": "NAME",
+          "lines": [
+            "1 NAME Example Library"
+          ],
+          "kept": [
+            "1 NAME Example Archive"
+          ]
+        }
+      ]
+    }
+  ]
+}

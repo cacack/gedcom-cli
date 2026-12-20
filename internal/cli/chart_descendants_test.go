@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -266,7 +265,12 @@ func TestChartDescendantsMatchesDescendants(t *testing.T) {
 			XRef string `json:"xref"`
 			See  *string
 		}
-		if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+		// chart descendants lists its rows as "boxes", descendants under its name.
+		key := "descendants"
+		if args[0] == "chart" {
+			key = "boxes"
+		}
+		if err := unmarshalKey([]byte(stdout), key, &rows); err != nil {
 			t.Fatalf("%v: %v", args, err)
 		}
 		var got []string
@@ -323,7 +327,7 @@ func TestChartDescendantsJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var places []descNode
-	if err := json.Unmarshal([]byte(stdout), &places); err != nil {
+	if err := unmarshalKey([]byte(stdout), "boxes", &places); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	var nos []string

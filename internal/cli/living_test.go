@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -75,7 +74,7 @@ func TestListLiving(t *testing.T) {
 				t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 			}
 			var rows []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+			if err := unmarshalKey([]byte(stdout), "items", &rows); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			var got []bool
@@ -137,7 +136,7 @@ func TestRedactLiving(t *testing.T) {
 		{"extract json", []string{"extract", "--format", "json", living, "I3", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living"}},
 		{"validate", []string{"validate", "--min-severity", "info", living}, ExitFound, []string{"INVALID_LEVEL\tLiving", "@I5@ line 46\tINVALID_DATE\tLiving"}},
 		{"merge people", []string{"merge", "people", living, "@I3@", "@I5@", "-o", out}, ExitOK, []string{"conflict\tBIRT\tLiving", "repointed\t@F2@\tFAM.CHIL"}},
-		{"merge people json", []string{"merge", "people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n          \"Living\""}},
+		{"merge people json", []string{"merge", "people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n            \"Living\""}},
 		// Each pair is redacted by its own records: Bob's lines show, Cleo's
 		// do not.
 		{"merge people several", []string{"merge", "people", living, "@I1@", "@I2@", "@I3@", "-o", out}, ExitOK, []string{"@I1@\t@I2@\tconflict\tNAME\t1 NAME Bob /Example/", "@I1@\t@I3@\tconflict\tBIRT\tLiving"}},
@@ -211,8 +210,8 @@ func TestRedactLiving(t *testing.T) {
 		{"rewrite-dates", []string{"rewrite-dates", "--format", "json", livingWithRepeats(t), "-o", out}, ExitOK, []string{`"rewritten": 2`, "\"old\": \"Living\",\n      \"new\": \"Living\"", "\"old\": \"09 Oct 1979\",\n      \"new\": \"09 OCT 1979\""}},
 		// The decode finding is on Dirk's line, the note is Cleo's and the
 		// validation issue is about Esme's birth date.
-		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  Living\n", "VERSION_UPGRADE"}},
-		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"path": "Note @N1@"`, "\"validation_issues\": [\n    \"Living\"\n  ]"}},
+		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  warning\t@I5@ line 46\tINVALID_DATE\tLiving\tvalidate\n", "VERSION_UPGRADE"}},
+		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"path": "Note @N1@"`, "\"code\": \"INVALID_DATE\",\n      \"message\": \"Living\""}},
 	}
 	covered := map[string]bool{}
 	for _, tt := range tests {

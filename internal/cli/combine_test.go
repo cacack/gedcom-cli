@@ -241,15 +241,15 @@ func TestCombineZipDropped(t *testing.T) {
 	}
 }
 
-// TestCombineDroppedReports checks that --dropped takes its reports
-// comma-separated too, and that a report that is not one fails the command by
-// name, with nothing written.
+// TestCombineDroppedReports checks that --dropped takes one report per
+// flag, whose path may hold a comma, and that a report that is not one fails
+// the command by name, with nothing written.
 func TestCombineDroppedReports(t *testing.T) {
 	a, _ := extractWithReport(t, zipOrderFixture, "a", "I5", "I7")
-	b, bReport := extractWithReport(t, zipOrderFixture, "b", "I1", "I4", "I6")
-	c, cReport := extractWithReport(t, zipOrderFixture, "c", "I2", "I3", "I8")
+	b, bReport := extractWithReport(t, zipOrderFixture, "b,1", "I1", "I4", "I6")
+	c, cReport := extractWithReport(t, zipOrderFixture, "c,2", "I2", "I3", "I8")
 	out := filepath.Join(t.TempDir(), "zipped.ged")
-	if code, _, stderr := run(t, "combine", "--strategy", "zip", "--dropped", bReport+","+cReport, a, b, c, "-o", out); code != ExitOK || stderr != "" {
+	if code, _, stderr := run(t, "combine", "--strategy", "zip", "--dropped", bReport, "--dropped", cReport, a, b, c, "-o", out); code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	if _, diff, _ := run(t, "diff", zipOrderFixture, out); !strings.HasSuffix(diff, ": no differences\n") {
@@ -261,7 +261,7 @@ func TestCombineDroppedReports(t *testing.T) {
 	}{
 		{"missing", filepath.Join(t.TempDir(), "nope.json"), "nope.json"},
 		{"not JSON", writeTemp(t, "text.json", "wrote b.ged: 9 records\n"), "text.json: not an extract --format json report"},
-		{"a GEDCOM file", b, "b.ged: not an extract --format json report"},
+		{"a GEDCOM file", b, "b,1.ged: not an extract --format json report"},
 		{"JSON of another shape", writeTemp(t, "list.json", "[]\n"), "list.json: not an extract --format json report"},
 		{"no dropped list", writeTemp(t, "other.json", `{"output": "b.ged"}`), `other.json: not an extract --format json report: no "dropped" list`},
 		// As an extract that did not record positions wrote it: it would
@@ -328,13 +328,15 @@ func TestCombineZipJSON(t *testing.T) {
 	// structure is listed, but none differs.
 	var headerConflicts []combineHeaderConflict
 	for _, tag := range []string{"SOUR", "GEDC", "CHAR", "SUBM"} {
-		headerConflicts = append(headerConflicts, combineHeaderConflict{File: branches[1], Field: "Tags." + tag, Kept: "kept", Dropped: "dropped (KeepFirstHeader keeps doc1's header alone)"})
+		headerConflicts = append(headerConflicts, combineHeaderConflict{Input: branches[1], Field: "Tags." + tag, Kept: "kept", Dropped: "dropped (KeepFirstHeader keeps doc1's header alone)"})
 	}
+	from := "gedcom-cli-test"
 	want := combineReport{
-		Output: out, Strategy: "zip", Stamped: true, StampedFrom: "gedcom-cli-test", Records: 15, Individuals: 8, Families: 3,
+		writeReport: writeReport{Input: branches[0], Output: out, Written: true, Stamped: true, StampedFrom: &from},
+		Strategy:    "zip", Records: 15, Individuals: 8, Families: 3,
 		Inputs: []combineInput{
-			{File: branches[0], Encoding: "UTF-8", Remapped: map[string]string{}},
-			{File: branches[1], Encoding: "UTF-8", Remapped: map[string]string{}},
+			{Input: branches[0], Encoding: "UTF-8", Remapped: map[string]string{}},
+			{Input: branches[1], Encoding: "UTF-8", Remapped: map[string]string{}},
 		},
 		HeaderConflicts: headerConflicts,
 		Conflicts:       []combineConflict{},
@@ -393,9 +395,9 @@ func TestCombineZipConflict(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := []combineConflict{{File: other, XRef: "@I1@", Reason: "lines"}, {File: other, XRef: "@F1@", Reason: "lines"}}
-	if got.Output != "" || !reflect.DeepEqual(got.Conflicts, want) {
-		t.Errorf("output = %q, conflicts = %+v, want none written and %+v", got.Output, got.Conflicts, want)
+	want := []combineConflict{{Input: other, XRef: "@I1@", Reason: "lines"}, {Input: other, XRef: "@F1@", Reason: "lines"}}
+	if got.Written || !reflect.DeepEqual(got.Conflicts, want) {
+		t.Errorf("written = %v, conflicts = %+v, want none written and %+v", got.Written, got.Conflicts, want)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Errorf("output was written: %v", err)
@@ -434,7 +436,7 @@ func TestCombinePrefix(t *testing.T) {
 		t.Fatalf("fixtures hold %d and %d xrefs, want 4 and 15", len(first), len(later))
 	}
 	out := filepath.Join(t.TempDir(), "all.ged")
-	code, stdout, stderr := run(t, "combine", "--strategy", "prefix", "--prefix", "B_,C_", sample, sample, combineFixture, "-o", out)
+	code, stdout, stderr := run(t, "combine", "--strategy", "prefix", "--prefix", "B_", "--prefix", "C_", sample, sample, combineFixture, "-o", out)
 	// Each later file's header points at its own, now prefixed, submitter,
 	// a value the first file's header does not carry.
 	if want := "gedcom: warning: 2 differing header values from later files dropped (see --format json)\n"; code != ExitOK || stderr != want {
@@ -486,8 +488,8 @@ func TestCombinePrefix(t *testing.T) {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	wantInputs := []combineInput{
-		{File: sample, Encoding: "UTF-8", Remapped: map[string]string{}},
-		{File: combineFixture, Encoding: "UTF-8", Remapped: prefixed(later, "C_")},
+		{Input: sample, Encoding: "UTF-8", Remapped: map[string]string{}},
+		{Input: combineFixture, Encoding: "UTF-8", Remapped: prefixed(later, "C_")},
 	}
 	if got.Records != 19 || !reflect.DeepEqual(got.Inputs, wantInputs) {
 		t.Errorf("records = %d, inputs = %+v\nwant 19 and %+v", got.Records, got.Inputs, wantInputs)
@@ -550,7 +552,7 @@ func TestCombineEncodings(t *testing.T) {
 	if got.Inputs[0].Encoding != "UTF-8" || got.Inputs[1].Encoding != "ANSEL" {
 		t.Errorf("inputs = %+v, want UTF-8 and ANSEL", got.Inputs)
 	}
-	if want := (combineHeaderConflict{File: ansel, Field: "SourceSystem", Kept: "gedcom-cli-test", Dropped: "other-test"}); !slices.Contains(got.HeaderConflicts, want) {
+	if want := (combineHeaderConflict{Input: ansel, Field: "SourceSystem", Kept: "gedcom-cli-test", Dropped: "other-test"}); !slices.Contains(got.HeaderConflicts, want) {
 		t.Errorf("header conflicts = %+v, want %+v", got.HeaderConflicts, want)
 	}
 	text := readText(t, out)
@@ -653,16 +655,16 @@ func TestCombineErrors(t *testing.T) {
 		{"no output", []string{"combine", "--strategy", "zip", sample, sample}, ExitUsage, "--output (-o) is required"},
 		{"output is input", []string{"combine", "--strategy", "zip", sample, input, "-o", input}, ExitUsage, "is the input file"},
 		{"no prefix", []string{"combine", "--strategy", "prefix", sample, sample, "-o", out}, ExitUsage, "got 0, want 1"},
-		{"too many prefixes", []string{"combine", "--strategy", "prefix", "--prefix", "B_,C_", sample, sample, "-o", out}, ExitUsage, "got 2, want 1"},
-		{"empty prefix", []string{"combine", "--strategy", "prefix", "--prefix", "B_,", sample, sample, sample, "-o", out}, ExitUsage, `invalid --prefix ""`},
+		{"too many prefixes", []string{"combine", "--strategy", "prefix", "--prefix", "B_", "--prefix", "C_", sample, sample, "-o", out}, ExitUsage, "got 2, want 1"},
+		{"empty prefix", []string{"combine", "--strategy", "prefix", "--prefix", "B_", "--prefix", "", sample, sample, sample, "-o", out}, ExitUsage, `invalid --prefix ""`},
 		{"prefix with @", []string{"combine", "--strategy", "prefix", "--prefix", "B@", sample, sample, "-o", out}, ExitUsage, `invalid --prefix "B@"`},
 		{"prefix with a space", []string{"combine", "--strategy", "prefix", "--prefix", "B ", sample, sample, "-o", out}, ExitUsage, `invalid --prefix "B "`},
-		{"prefix given twice", []string{"combine", "--strategy", "prefix", "--prefix", "B_,B_", sample, sample, sample, "-o", out}, ExitUsage, `--prefix "B_" is given twice`},
+		{"prefix given twice", []string{"combine", "--strategy", "prefix", "--prefix", "B_", "--prefix", "B_", sample, sample, sample, "-o", out}, ExitUsage, `--prefix "B_" is given twice`},
 		{"prefix without prefix strategy", []string{"combine", "--strategy", "zip", "--prefix", "B_", sample, sample, "-o", out}, ExitUsage, "--prefix needs --strategy prefix"},
 		{"dropped without zip", []string{"combine", "--strategy", "renumber", "--dropped", "b.json", sample, sample, "-o", out}, ExitUsage, "--dropped needs --strategy zip"},
 		{"no dropped for a file", []string{"combine", "--strategy", "zip", "--dropped", "b.json", sample, sample, sample, "-o", out}, ExitUsage, "--dropped needs one report per file after the first (the first file needs none): got 1, want 2"},
 		{"empty dropped", []string{"combine", "--strategy", "zip", "--dropped", "", sample, sample, "-o", out}, ExitUsage, "got 0, want 1"},
-		{"too many dropped", []string{"combine", "--strategy", "zip", "--dropped", "b.json,c.json", sample, sample, "-o", out}, ExitUsage, "got 2, want 1"},
+		{"too many dropped", []string{"combine", "--strategy", "zip", "--dropped", "b.json", "--dropped", "c.json", sample, sample, "-o", out}, ExitUsage, "got 2, want 1"},
 		{"missing file", []string{"combine", "--strategy", "zip", sample, "testdata/nope.ged", "-o", out}, ExitError, "nope.ged"},
 	}
 	for _, tt := range tests {

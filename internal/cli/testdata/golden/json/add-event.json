@@ -1,8 +1,10 @@
 {
   "input": "testdata/add-event.ged",
-  "table": "TMP/009/events.tsv",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "table": "TMP/009/events.tsv",
   "added": 1,
   "citations": 1,
   "records_changed": 1,

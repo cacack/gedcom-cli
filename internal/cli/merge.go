@@ -94,11 +94,6 @@ type mergeReport struct {
 	Deduplicated []mergedPart `json:"deduplicated"`
 	Repointed    []mergeRef   `json:"repointed"`
 	Collapsed    []mergeRef   `json:"collapsed"`
-	// Stamped says the file written, which every pair's report shares, had
-	// its header stamped.
-	Stamped bool `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string `json:"stamped_from,omitempty"`
 	// Candidates is set by merge people only.
 	Candidates *[]familyCandidate `json:"candidates,omitempty"`
 	// Dropped is set by merge sources, merge repositories and merge media
@@ -106,6 +101,13 @@ type mergeReport struct {
 	Dropped *[]mergedConflict `json:"dropped,omitempty"`
 	// Discarded is set by merge people --links-only only.
 	Discarded *[]mergedPart `json:"discarded,omitempty"`
+}
+
+// mergeRunReport is what a merge command prints: the file written, and the
+// report of each pair merged into it, in the order they ran.
+type mergeRunReport struct {
+	writeReport
+	Merges []*mergeReport `json:"merges"`
 }
 
 func newMergeGroupCmd() *cobra.Command {
@@ -217,7 +219,7 @@ Run 'gedcom validate' on the output to check the result.`,
   gedcom merge people --fold-events family.ged @I1@ @I7@ -o merged.ged
   gedcom merge people family.ged @I1@ @I7@ @I9@ -o merged.ged
   gedcom merge people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
-  gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
+  gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.merges[].moved[] | select(.conflict)'
   gedcom merge families merged.ged @F1@ @F4@ -o merged2.ged`,
 	})
 }
@@ -293,7 +295,7 @@ output to check the result.`,
 		Example: `  gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
   gedcom merge sources family.ged @S1@ @S7@ @S9@ -o merged.ged
   gedcom merge sources family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
+  gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.merges[].dropped'
   gedcom merge repositories merged.ged @R1@ @R2@ -o merged2.ged`,
 	})
 }
@@ -385,7 +387,7 @@ the output to check the result.`,
 		Example: `  gedcom merge media family.ged @O1@ @O2@ -o merged.ged
   gedcom merge media family.ged @O1@ @O2@ @O5@ -o merged.ged
   gedcom merge media family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge media --format json family.ged O1 O2 -o merged.ged | jq '.[].dropped'`,
+  gedcom merge media --format json family.ged O1 O2 -o merged.ged | jq '.merges[].dropped'`,
 	})
 }
 
@@ -424,14 +426,13 @@ a record into itself, or names a record an earlier pair dropped (a drop named
 twice) is reported, by argument or by line, and nothing is written.
 
 The report then lists each pair's lines in turn, each line starting with the
-pair's keep and drop. --format json gives an array of reports, one per pair,
-for a single pair too.
+pair's keep and drop. --format json gives one object for the file written,
+whose "merges" holds a report per pair, for a single pair too.
 
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
-differs. The report then ends with the line "stamped",
-tab, "HEAD" (JSON "stamped"; with several pairs, in each pair's report,
-as they share the file).
+differs. Each pair's lines then end with the line "stamped", tab, "HEAD"
+(JSON "stamped", once for the file).
 
 ` + stampHelp
 
@@ -564,8 +565,8 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			return err
 		}
 		// One <keep> <drop> prints its report's lines unlabeled; several
-		// pairs, or any --batch, label each line with its pair. JSON is an
-		// array of reports either way.
+		// pairs, or any --batch, label each line with its pair. JSON holds
+		// a list of reports either way.
 		batch, _ := cmd.Flags().GetString("batch")
 		many := batch != "" || len(pairs) > 1
 
@@ -603,7 +604,7 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			}
 			return err
 		}
-		reports := make([]*mergeReport, 0, len(xrefs))
+		run := &mergeRunReport{writeReport: newWriteReport(args[0], out), Merges: make([]*mergeReport, 0, len(xrefs))}
 		for i, pair := range xrefs {
 			keep, drop := doc.GetRecord(pair[0]), doc.GetRecord(pair[1])
 			// Who is presumed living is read before drop loses its events.
@@ -634,7 +635,7 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 				candidates := familyCandidates(merged, keep.XRef)
 				report.Candidates = &candidates
 			}
-			reports = append(reports, report)
+			run.Merges = append(run.Merges, report)
 			doc = merged
 		}
 
@@ -647,22 +648,21 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			for _, report := range reports {
-				report.Stamped, report.StampedFrom = true, from
-			}
+			run.stamp(from)
 		}
 		if err := writeOutput(cmd, out, doc); err != nil {
 			return err
 		}
+		run.Written = true
 		w := reportWriter(cmd, out)
 		if format == formatJSON {
-			return writeJSON(w, reports)
+			return writeJSON(w, run)
 		}
 		if !many {
-			return writeMergeText(w, reports[0], "")
+			return writeMergeText(w, run.writeReport, run.Merges[0], "")
 		}
-		for _, report := range reports {
-			if err := writeMergeText(w, report, report.Keep+"\t"+report.Drop+"\t"); err != nil {
+		for _, report := range run.Merges {
+			if err := writeMergeText(w, run.writeReport, report, report.Keep+"\t"+report.Drop+"\t"); err != nil {
 				return err
 			}
 		}
@@ -863,8 +863,9 @@ func familyCandidates(doc *gedcom.Document, xref string) []familyCandidate {
 	return candidates
 }
 
-// writeMergeText writes r's lines, each starting with prefix.
-func writeMergeText(w io.Writer, r *mergeReport, prefix string) error {
+// writeMergeText writes r's lines, each starting with prefix, ending with
+// whether the file written was stamped.
+func writeMergeText(w io.Writer, written writeReport, r *mergeReport, prefix string) error {
 	var lines []string
 	for _, p := range r.Moved {
 		kind := "moved"
@@ -900,8 +901,12 @@ func writeMergeText(w io.Writer, r *mergeReport, prefix string) error {
 			lines = append(lines, "candidate\t"+c.Partner+"\t"+strings.Join(c.Families, "\t"))
 		}
 	}
-	if r.Stamped {
-		lines = append(lines, strings.TrimSuffix("stamped\tHEAD\t"+r.StampedFrom, "\t"))
+	if written.Stamped {
+		line := "stamped\tHEAD"
+		if written.StampedFrom != nil {
+			line += "\t" + *written.StampedFrom
+		}
+		lines = append(lines, line)
 	}
 	for _, line := range lines {
 		if _, err := fmt.Fprintln(w, prefix+line); err != nil {

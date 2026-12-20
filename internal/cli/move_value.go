@@ -68,10 +68,8 @@ func (r moveRow) matches(recordType string, stack []*gedcom.Tag) bool {
 // moveValueReport is what move-value did: per row and in total, and what
 // stopped the write.
 type moveValueReport struct {
-	Input   string `json:"input"`
-	Table   string `json:"table"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
+	writeReport
+	Table string `json:"table"`
 	// Moved is the number of lines whose value moved; MapsRemoved the MAP
 	// structures removed from a PLAC a value was prepended to.
 	Moved          int            `json:"moved"`

@@ -256,7 +256,7 @@ func TestFoldEventJSONAndStdout(t *testing.T) {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := foldEventReport{
-		Input: foldEventGED, Output: out, Written: true,
+		writeReport: writeReport{Input: foldEventGED, Output: out, Written: true},
 		Folded: []foldEventFold{{
 			XRef: "@I1@", Tag: "BIRT", Keep: 2, Drop: 1,
 			Lines: []string{"1 BIRT", "2 DATE 7 DEC 1977", "2 PLAC Ohio, USA", "2 SOUR @S1@"},

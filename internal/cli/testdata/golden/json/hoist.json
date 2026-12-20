@@ -2,6 +2,8 @@
   "input": "testdata/hoist.ged",
   "output": "TMP/001/out.ged",
   "written": false,
+  "stamped": false,
+  "stamped_from": null,
   "path": "INDI.BIRT.DATE",
   "records": [],
   "moved": 1,

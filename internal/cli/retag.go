@@ -15,11 +15,9 @@ import (
 // retagReport is what retag did: the lines it renamed and added, and the
 // findings the edit would have added, which stopped the write.
 type retagReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Path    string `json:"path"`
-	Tag     string `json:"tag"`
+	writeReport
+	Path string `json:"path"`
+	Tag  string `json:"tag"`
 	// Renamed is the number of lines at Path given the new tag; Added is the
 	// number of lines put under them.
 	Renamed        int `json:"renamed"`

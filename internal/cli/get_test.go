@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -99,7 +98,7 @@ func TestGetJSON(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 				t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 			}
 			if len(got) != len(tt.want) {
@@ -125,7 +124,7 @@ func TestGetJSONType(t *testing.T) {
 		Type string `json:"type"`
 		XRef string `json:"xref"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	want := []string{"SUBM", "INDI", "FAM", "SOUR", "REPO", "OBJE"}
@@ -152,7 +151,7 @@ func TestGetJSONUntypedRecord(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 1 || got[0]["xref"] != "@X1@" || got[0]["type"] != "_CUST" || !strings.Contains(stdout, `"value": "invented"`) {
@@ -211,7 +210,7 @@ func TestGetHeaderJSON(t *testing.T) {
 			Tag string `json:"tag"`
 		} `json:"children"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0].XRef != "@I1@" {
@@ -404,7 +403,7 @@ func TestGetJSONGolden(t *testing.T) {
 func TestGetJSONKeysLowercase(t *testing.T) {
 	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
 	var got any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	var walk func(v any)
@@ -431,7 +430,7 @@ func TestGetJSONKeysLowercase(t *testing.T) {
 func TestGetJSONRecoversLines(t *testing.T) {
 	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
 	var got []recordJSON
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	fileLines := strings.Split(strings.TrimSuffix(readFile(t, everyType), "0 TRLR\n"), "\n")
@@ -575,7 +574,7 @@ func TestGetJSONLevelZeroOnly(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []recordJSON
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "records", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	want := []recordJSON{{Type: "_CUST", XRef: "@X1@", Line: 4}, {Type: "SNOTE", XRef: "@N1@", Value: "Just text", Line: 5}}

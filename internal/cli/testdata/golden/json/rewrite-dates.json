@@ -1,6 +1,9 @@
 {
   "input": "testdata/rewrite-dates.ged",
   "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "rewritten": 13,
   "records_changed": 3,
   "dates": [

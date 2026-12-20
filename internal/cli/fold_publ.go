@@ -19,9 +19,7 @@ const (
 
 // foldPublReport is what fold-publ did, or why it wrote nothing.
 type foldPublReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
+	writeReport
 	// Records is the xrefs the command line named; empty when
 	// every source record was searched.
 	Records []string `json:"records"`

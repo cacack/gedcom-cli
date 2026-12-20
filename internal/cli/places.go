@@ -32,9 +32,8 @@ type placeTable struct {
 
 // placesReport is what places apply did.
 type placesReport struct {
-	Input  string `json:"input"`
-	Table  string `json:"table"`
-	Output string `json:"output"`
+	writeReport
+	Table string `json:"table"`
 	// PlacesRewritten is the number of PLAC lines whose value changed.
 	PlacesRewritten int `json:"places_rewritten"`
 	// MapsAdded and MapsUpdated are the MAP structures added under a PLAC,
@@ -122,7 +121,7 @@ was read, so an empty table writes the file byte-identical.`,
 		Example: `  gedcom places apply family.ged places.tsv -o out.ged
   # Start a table from the places in the file and the coordinates they have.
   gedcom list --format json family.ged plac |
-    jq -r '"place\tstandard\tlatitude\tlongitude", (.[] | [.place, "", .latitude // "", .longitude // ""] | join("\t"))' > places.tsv
+    jq -r '"place\tstandard\tlatitude\tlongitude", (.items[] | [.place, "", .latitude // "", .longitude // ""] | join("\t"))' > places.tsv
   gedcom places apply --format json family.ged places.tsv -o out.ged | jq .unmatched`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -147,6 +146,7 @@ was read, so an empty table writes the file byte-identical.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)

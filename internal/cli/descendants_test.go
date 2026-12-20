@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"reflect"
 	"slices"
@@ -96,7 +95,7 @@ func TestDescendantsNumberJSON(t *testing.T) {
 			t.Fatalf("%s %s: exit = %d, stderr = %q", tt.style, tt.file, code, stderr)
 		}
 		var got []map[string]any
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 		}
 		lines := strings.Split(strings.TrimSuffix(tt.text, "\n"), "\n")
@@ -146,7 +145,7 @@ func TestDescendantsNumberSamePeople(t *testing.T) {
 	people := func(args ...string) []person {
 		_, stdout, _ := run(t, append([]string{"descendants", "--format", "json"}, args...)...)
 		var got []person
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "descendants", &got); err != nil {
 			t.Fatalf("%v: stdout is not JSON: %v\n%s", args, err, stdout)
 		}
 		got = slices.DeleteFunc(got, func(p person) bool { return p.SameAs != nil })

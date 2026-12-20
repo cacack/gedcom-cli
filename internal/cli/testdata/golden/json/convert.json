@@ -2,6 +2,8 @@
   "input": "testdata/convert-lossy.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "source_version": "7.0",
   "target_version": "5.5.1",
   "decode": [],
@@ -87,5 +89,10 @@
       "details": []
     }
   ],
-  "validation_issues": []
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": []
 }

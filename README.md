@@ -132,35 +132,37 @@ gedcom get family.ged @I1@
 gedcom get family.ged I1 F1          # the @ delimiters are optional
 gedcom get family.ged HEAD           # the header
 gedcom get --format json family.ged @I1@
-gedcom list --format json family.ged fam | jq -r '.[].xref' | gedcom get family.ged -
+gedcom list --format json family.ged fam | jq -r '.items[].xref' | gedcom get family.ged -
 ```
 
 `-` reads more xrefs from stdin, as for [`extract`](#extract), printed where
 `-` stands among the arguments; the file is read once however many there are.
 `put` takes records back; [`put-header`](#put-header) takes the header back.
 
-With `--format json` each record is a tree of its lines, one array element per
-argument (abridged):
+With `--format json` the records are under `records`, each a tree of its
+lines, one per argument (abridged):
 
 ```json
-[
-  {
-    "type": "INDI",
-    "xref": "@I1@",
-    "line": 9,
-    "children": [
-      {
-        "tag": "NAME",
-        "value": "Wren /Example/",
-        "line": 10,
-        "children": [
-          { "tag": "GIVN", "value": "Wren", "line": 11 }
-        ]
-      },
-      { "tag": "FAMS", "pointer": "@F1@", "line": 19 }
-    ]
-  }
-]
+{
+  "records": [
+    {
+      "type": "INDI",
+      "xref": "@I1@",
+      "line": 9,
+      "children": [
+        {
+          "tag": "NAME",
+          "value": "Wren /Example/",
+          "line": 10,
+          "children": [
+            { "tag": "GIVN", "value": "Wren", "line": 11 }
+          ]
+        },
+        { "tag": "FAMS", "pointer": "@F1@", "line": 19 }
+      ]
+    }
+  ]
+}
 ```
 
 | Key | Holds |
@@ -186,7 +188,7 @@ merge or a cleanup.
 
 ```sh
 gedcom refs family.ged @O1@
-gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs family.ged -
+gedcom list --format json family.ged obje | jq -r '.items[].xref' | gedcom refs family.ged -
 ```
 
 ```text
@@ -196,8 +198,8 @@ gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs famil
 
 A record nothing points at lists nothing and exits `0`; an xref the file does
 not define exits `3`. `-` reads xrefs from stdin as for `get`. With
-`--format json` each pointer has the keys `delete` reports: `from`, `path`,
-`to`. The output is xrefs and tag paths only, so without `--media`,
+`--format json` the pointers are under `references`, each with the keys
+`delete` reports: `from`, `path`, `to`. The output is xrefs and tag paths only, so without `--media`,
 `--redact-living` does not change it.
 
 `--media` takes source xrefs and lists the media links under their citations
@@ -218,8 +220,8 @@ gedcom refs --media family.ged @S1@
 
 A source cited with no `OBJE` under its citations lists nothing; an inline
 media link is not listed; an xref that is not a source exits `3`. With
-`--format json` each link has the keys `from`, `path`, `source`, `media`,
-`page`. With `--redact-living`, the `PAGE` of a citation a living person or
+`--format json` the links are under `links`, each with the keys `from`,
+`path`, `source`, `media`, `page`. With `--redact-living`, the `PAGE` of a citation a living person or
 their family holds reads `Living`.
 
 ### list
@@ -240,13 +242,13 @@ gedcom list --limit 20 family.ged fam
 ```
 
 The last `indi` field, `living`, is whether gedcom-go presumes the person
-living (see [Conventions](#conventions)). With `--format json` each record is
-a flat object, so `jq` does the searching: to leave the living out, or to find
+living (see [Conventions](#conventions)). With `--format json` the rows are
+under `items`, each a flat object, so `jq` does the searching: to leave the living out, or to find
 people by surname:
 
 ```sh
-gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
-gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
+gedcom list --format json family.ged indi | jq '.items[] | select(.living | not)'
+gedcom list --format json family.ged indi | jq '.items[] | select(.name | test("/Example/"))'
 ```
 
 `--living-reason` adds why: `living_reason`, the rule that decided (`death`,
@@ -257,7 +259,7 @@ the child it is on). For `death` the event is the `DEAT`, or failing one the
 `BURI` or `CREM`, so the people dead by burial or cremation only are:
 
 ```sh
-gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'
+gedcom list --living-reason --format json family.ged indi | jq '.items[] | select(.living_event == "BURI" or .living_event == "CREM")'
 ```
 
 `list <file> names` lists each `NAME` line of each individual, one per row in
@@ -388,8 +390,8 @@ gedcom descendants --generations 2 family.ged I1
 gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
-gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
-gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'
+gedcom ancestors --format json family.ged @I1@ | jq '.ancestors[] | select(.generation == 3)'
+gedcom ancestors --evidence --format json family.ged @I1@ | jq '.ancestors[] | select(.rated_citations == 0)'
 ```
 
 ```text
@@ -411,7 +413,7 @@ through a step-parent (`PEDI OTHER`) is marked `OTHER`:
 
 ```sh
 gedcom relatives family.ged I1
-gedcom relatives --format json family.ged I1 | jq '.[].relatives[] | select(.relationship == "child")'
+gedcom relatives --format json family.ged I1 | jq '.people[].relatives[] | select(.relationship == "child")'
 ```
 
 ```text
@@ -425,13 +427,13 @@ child	@F3@	@I10@	Jill /Sample/	1945		birth
 
 Several people can be given in one call, which reads the file once, and `-`
 reads more xrefs from stdin, as for [`extract`](#extract). Each person's lines
-follow in turn, each starting with its `self` line. `--format json` prints an
-array with one object per person, for one person as for several:
+follow in turn, each starting with its `self` line. `--format json` lists
+under `people` one object per person, for one person as for several:
 
 ```sh
 gedcom relatives --format json family.ged I1 I2 I3
 printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
-gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -
+gedcom duplicates --format json old-export.ged family.ged | jq -r '.pairs[].b.xref' | gedcom relatives --format json family.ged -
 ```
 
 ### chart tree
@@ -482,7 +484,7 @@ under the file prefix it names (`-o smith` writes `smith-1.svg`, ...). An
 ancestor reached twice, as in a cousin marriage, is drawn in full once and
 elsewhere as a dashed box reading "see chart N, no. M". Only birth links are
 followed, as in [`ancestors`](#ancestors-and-descendants). `--format json`
-writes the charts' boxes instead of SVG.
+writes the charts' boxes instead of SVG, under `charts`.
 
 ### chart fan
 
@@ -509,7 +511,7 @@ generation` (the default) colors each ring; `--color line` colors the four
 grandparents' quarters. An ancestor reached twice fills every segment they
 hold. Only birth links are followed, as in
 [`ancestors`](#ancestors-and-descendants). `--format json` writes the
-segments, empty ones included, instead of SVG.
+segments, empty ones included, instead of SVG, under `segments`.
 
 ### chart descendants
 
@@ -533,7 +535,7 @@ reached twice, as when descendants marry each other, is drawn in full once
 and elsewhere as a dashed box reading "see N". Only birth links are
 followed, as in [`descendants`](#ancestors-and-descendants); `--all-links`
 follows the others too. `--format json` writes the chart's places instead of
-SVG.
+SVG, under `boxes`.
 
 ### validate
 
@@ -624,7 +626,7 @@ for review, not conclusions; nothing is merged or written:
 ```sh
 gedcom duplicates old-export.ged family.ged
 gedcom duplicates --min-score 0.9 old-export.ged family.ged
-gedcom duplicates --format json old-export.ged family.ged | jq '.[] | [.a.xref, .b.xref]'
+gedcom duplicates --format json old-export.ged family.ged | jq '.pairs[] | [.a.xref, .b.xref]'
 ```
 
 ```text
@@ -657,7 +659,7 @@ with `a`, `b` and `pairs`:
 
 ```sh
 gedcom duplicates --groups old-export.ged family.ged
-gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.[0].b[]' | gedcom relatives family.ged -
+gedcom duplicates --groups --format json old-export.ged family.ged | jq -r '.groups[0].b[]' | gedcom relatives family.ged -
 ```
 
 ```text
@@ -844,7 +846,7 @@ pulled in. `-` reads xrefs from stdin, so a branch can come from
 
 ```sh
 gedcom extract tree.ged @I1@ @I2@ -o couple.ged
-gedcom descendants --format json tree.ged I1 | jq -r '.[].xref' | gedcom extract tree.ged - -o branch.ged
+gedcom descendants --format json tree.ged I1 | jq -r '.descendants[].xref' | gedcom extract tree.ged - -o branch.ged
 gedcom extract --redact-living --strip-submitter tree.ged I1 -o share.ged
 ```
 
@@ -1225,7 +1227,9 @@ transformations (2)
   ...
 ```
 
-A conversion that loses data still writes the output and exits `0` unless
+The report ends with what validation finds in the output, its errors and
+warnings, as `validate` reports them (`counts` and `findings` in JSON). A
+conversion that loses data still writes the output and exits `0` unless
 asked to fail. 5.5 is not a target, since 5.5 does not allow UTF-8. Text from
 an ANSEL file is written decomposed (a letter followed by a combining
 accent), as gedcom-go decodes it.
@@ -1246,7 +1250,7 @@ two families:
 ```sh
 gedcom merge people family.ged @I1@ @I7@ -o merged.ged
 gedcom merge families merged.ged @F1@ @F4@ -o merged2.ged
-gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
+gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.merges[].moved[] | select(.conflict)'
 ```
 
 ```text
@@ -1324,7 +1328,7 @@ the sources' `REPO` lines:
 ```sh
 gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
 gedcom merge repositories merged.ged @R1@ @R2@ -o merged2.ged
-gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
+gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.merges[].dropped'
 ```
 
 ```text
@@ -1390,8 +1394,8 @@ another type, merges a record into itself, or names a record an earlier pair
 dropped is reported by argument or by line, and nothing is written. The
 report lists each pair's lines in turn, each starting with the pair's keep
 and drop. A single `<keep> <drop>` prints the report above, unlabeled.
-`--format json` gives an array of reports, one per pair, for a single pair
-too. On every merge command
+`--format json` gives one report for the file written, with one report per
+pair under `merges`, for a single pair too. On every merge command
 `--stamp` [stamps](#conventions) the header, which is otherwise written as
 read.
 
@@ -1515,6 +1519,14 @@ These hold for every command, so scripts and agents can rely on them:
   retitle the terminal or hide lines. Output that is piped or redirected is
   written as it is: `get` still prints what `put` takes back.
 - **`--format json`** gives machine-readable output; the default is text.
+  Every report is one JSON object, never a bare array, so a key can be added
+  to it: a command that lists things puts them under a key (`list`'s under
+  `items`). A command that writes a file reports `input` (the file read,
+  `stdin` for `-`), `output` (the file written, `stdout` for `-o -`),
+  `written`, `stamped` and `stamped_from` (the `SOUR` the stamp replaced, or
+  `null`) before its own keys. A key means the same thing, with the same
+  type, in every command (the glossary in
+  [CONTRIBUTING.md](CONTRIBUTING.md#json-keys)).
 - **The header names who wrote the file.** `extract` and `combine` make a new
   dataset, so they stamp its header: the input's `SOUR` structure is replaced
   by `1 SOUR gedcom-cli`, with `VERS` (what `gedcom --version` prints) and

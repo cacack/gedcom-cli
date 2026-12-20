@@ -26,6 +26,13 @@ type mediaTitleResult struct {
 	Action string `json:"action"`
 }
 
+// mediaTitleReport is what media title prints: the file written, and what it
+// did for each row, in row order.
+type mediaTitleReport struct {
+	writeReport
+	Objects []mediaTitleResult `json:"objects"`
+}
+
 func newMediaTitleCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "title <file> (<xref> <title> [--file <path>] | --batch <tsv>) -o <out>",
@@ -53,7 +60,8 @@ cannot tell, is reported, by line, and nothing is written.
 
 Text output is one tab-separated line per row: xref, action, FILE, title. The
 action is "set" (the record had no title), "replaced" (it had another) or
-"unchanged" (it already had this one).
+"unchanged" (it already had this one). --format json lists the same under
+"objects", one object per row.
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media title family.ged @O1@ "Example portrait" -o out.ged
@@ -112,7 +120,9 @@ Records not involved are written exactly as they were read.`,
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				return writeJSON(w, results)
+				report := mediaTitleReport{writeReport: newWriteReport(args[0], out), Objects: results}
+				report.Written = true
+				return writeJSON(w, report)
 			}
 			for _, r := range results {
 				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File), oneLine(r.Title)); err != nil {

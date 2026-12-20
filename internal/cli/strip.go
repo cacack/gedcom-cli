@@ -15,10 +15,8 @@ import (
 // under them, and the findings the edit would have added, which stopped the
 // write.
 type removeReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Path    string `json:"path"`
+	writeReport
+	Path string `json:"path"`
 	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
 	Records []string `json:"records"`

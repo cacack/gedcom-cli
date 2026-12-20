@@ -49,7 +49,7 @@ presumed-living person read Living; the file written is not redacted.
 		example: `  gedcom repeated-names family.ged
   gedcom repeated-names family.ged @I1@ @I2@
   gedcom repeated-names --fold family.ged -o folded.ged
-  gedcom repeated-names --format json family.ged | jq -r '.[].xref'`,
+  gedcom repeated-names --format json family.ged | jq -r '.groups[].xref'`,
 		types: []gedcom.RecordType{gedcom.RecordTypeIndividual},
 		want:  "an individual",
 		find: func(doc *gedcom.Document, xrefs ...string) []repeatedFound {

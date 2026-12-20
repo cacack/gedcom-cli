@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -56,7 +55,7 @@ func TestMediaTitleReplace70(t *testing.T) {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
 	var results []mediaTitleResult
-	if err := json.Unmarshal([]byte(stdout), &results); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &results); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	wantResult := mediaTitleResult{Object: "@O1@", File: "photos/scan0001.jpg", Title: "Example portrait", Action: "unchanged"}

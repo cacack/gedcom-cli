@@ -1,6 +1,9 @@
 {
   "input": "testdata/keep-latest-chan.ged",
   "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "records": [],
   "changed": [
     {

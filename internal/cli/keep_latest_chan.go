@@ -14,8 +14,7 @@ import (
 
 // keepLatestChanReport is what keep-latest-chan did.
 type keepLatestChanReport struct {
-	Input  string `json:"input"`
-	Output string `json:"output"`
+	writeReport
 	// Records is the xrefs the command line named; empty when
 	// every record was searched.
 	Records []string `json:"records"`
@@ -153,6 +152,7 @@ and the report to stderr.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)

@@ -2,6 +2,8 @@
   "input": "testdata/records.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "deleted": [
     "@I2@",
     "@U1@"

@@ -27,7 +27,7 @@ a file defines an xref twice, the first definition is printed. "-" reads more
 xrefs from stdin, separated by spaces or newlines, as for 'gedcom extract', and
 prints those records where "-" stands among the arguments. Every word read is
 taken as an xref, so feed it the xref column only, such as the JSON output of
-'gedcom list' through jq -r '.[].xref'. However many xrefs are given, the file
+'gedcom list' through jq -r '.items[].xref'. However many xrefs are given, the file
 is read once.
 
 HEAD, exactly, prints the header's lines instead, and may be given among the
@@ -36,7 +36,7 @@ xrefs; @HEAD@ is an xref. The header is printed as the file has it, even with
 names in its lines yourself. 'gedcom put-header' takes the header back;
 'gedcom put' replaces records only.
 
---format json prints an array holding each record as a tree of its lines:
+--format json lists the records under "records", each as a tree of its lines:
 type (its level-0 tag: INDI, FAM, _CUSTOM; HEAD for the header), xref, value
 and line (its line number in the file), then children, the lines beneath it,
 each with tag, value or pointer, line and children of its own. Values are as
@@ -45,7 +45,7 @@ output prints is there. A line --redact-living writes has no line number.`,
 		Example: `  gedcom get family.ged @I1@
   gedcom get family.ged I1 F1
   gedcom get family.ged HEAD @U1@
-  gedcom list --format json family.ged fam | jq -r '.[].xref' | gedcom get family.ged -
+  gedcom list --format json family.ged fam | jq -r '.items[].xref' | gedcom get family.ged -
   gedcom get --format json family.ged @I1@`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -149,7 +149,12 @@ type lineJSON struct {
 	Children []*lineJSON `json:"children,omitempty"`
 }
 
-// writeRecordsJSON always writes an array, one recordJSON per selected item.
+// getReport is get's JSON: one recordJSON per selected item.
+type getReport struct {
+	Records []*recordJSON `json:"records"`
+}
+
+// writeRecordsJSON writes a getReport of the selected items.
 func writeRecordsJSON(w io.Writer, doc *gedcom.Document, selected []any) error {
 	out := make([]*recordJSON, len(selected))
 	for i, item := range selected {
@@ -158,7 +163,7 @@ func writeRecordsJSON(w io.Writer, doc *gedcom.Document, selected []any) error {
 			return err
 		}
 	}
-	return writeJSON(w, out)
+	return writeJSON(w, getReport{Records: out})
 }
 
 // newRecordJSON builds item's recordJSON from the lines it was read from. An

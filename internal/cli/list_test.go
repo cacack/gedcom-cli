@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -93,7 +92,7 @@ func TestListNotes(t *testing.T) {
 				t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 			}
 			var got []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 				t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 			}
 			want := []map[string]any{
@@ -129,7 +128,7 @@ func TestListJSON(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []map[string]any
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 				t.Fatalf("stdout is not a JSON array of objects: %v\n%s", err, stdout)
 			}
 			if !reflect.DeepEqual(got, tt.json) {
@@ -178,7 +177,7 @@ func TestListLimit(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
 	if len(got) != 2 || got[0]["xref"] != "@I1@" || got[1]["xref"] != "@I2@" {
@@ -194,8 +193,8 @@ func TestListEmpty(t *testing.T) {
 			t.Errorf("%s text: exit = %d, stdout = %q, stderr = %q", kind, code, stdout, stderr)
 		}
 		code, stdout, stderr = run(t, "list", "--format", "json", sample, kind)
-		if code != ExitOK || stdout != "[]\n" || stderr != "" {
-			t.Errorf("%s json: exit = %d, stdout = %q, stderr = %q; want []", kind, code, stdout, stderr)
+		if code != ExitOK || stdout != "{\n  \"items\": []\n}\n" || stderr != "" {
+			t.Errorf("%s json: exit = %d, stdout = %q, stderr = %q; want an empty items", kind, code, stdout, stderr)
 		}
 	}
 }
@@ -238,7 +237,7 @@ func TestListSparseRecords(t *testing.T) {
 			t.Fatalf("%s: exit = %d, stderr = %q", kind, code, stderr)
 		}
 		var got []map[string]any
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 			t.Fatalf("%s: stdout is not a JSON array: %v\n%s", kind, err, stdout)
 		}
 		if len(got) != 1 || !reflect.DeepEqual(got[0], want) {
@@ -322,7 +321,7 @@ func TestListPlacJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array of objects: %v\n%s", err, stdout)
 	}
 	// Only the place with a MAP under a use of it has coordinates.
@@ -374,7 +373,7 @@ func TestListPlacCoordinates(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []placRow
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not a JSON array of places: %v\n%s", err, stdout)
 	}
 	if want := []placRow{{Count: 3, Place: "Oldtown", Latitude: "N2", Longitude: "W3"}}; !reflect.DeepEqual(got, want) {
@@ -395,8 +394,8 @@ func TestListPlacEmpty(t *testing.T) {
 		t.Errorf("text: exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
 	code, stdout, stderr = run(t, "list", "--format", "json", path, "plac")
-	if code != ExitOK || stdout != "[]\n" || stderr != "" {
-		t.Errorf("json: exit = %d, stdout = %q, stderr = %q; want []", code, stdout, stderr)
+	if code != ExitOK || stdout != "{\n  \"items\": []\n}\n" || stderr != "" {
+		t.Errorf("json: exit = %d, stdout = %q, stderr = %q; want an empty items", code, stdout, stderr)
 	}
 }
 
@@ -491,7 +490,7 @@ func TestListTagsLimitAndJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	// --limit applies after sorting: the three most used paths.
@@ -523,7 +522,7 @@ func TestListValues(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if want := []map[string]any{{"count": float64(1), "value": "Cora /Sample/"}}; !reflect.DeepEqual(got, want) {
@@ -531,8 +530,8 @@ func TestListValues(t *testing.T) {
 	}
 	// A path that matches nothing is an empty list.
 	code, stdout, stderr = run(t, "list", "--format", "json", path, "values", "FAM.MARR")
-	if code != ExitOK || stdout != "[]\n" || stderr != "" {
-		t.Errorf("none: exit = %d, stdout = %q, stderr = %q; want []", code, stdout, stderr)
+	if code != ExitOK || stdout != "{\n  \"items\": []\n}\n" || stderr != "" {
+		t.Errorf("none: exit = %d, stdout = %q, stderr = %q; want an empty items", code, stdout, stderr)
 	}
 }
 
@@ -560,7 +559,7 @@ func TestListWith(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	wantJSON := []map[string]any{
@@ -660,7 +659,7 @@ func TestListNames(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	name := func(position float64, value, givn, surn, nsfx, nick, typ string, citations, sameAs float64) map[string]any {
@@ -700,7 +699,7 @@ func TestListNamesRepeated(t *testing.T) {
 		code, stdout, stderr = run(t, "list", "--repeated", "--format", format, records, "names")
 		want := ""
 		if format == "json" {
-			want = "[]\n"
+			want = "{\n  \"items\": []\n}\n"
 		}
 		if code != ExitOK || stderr != "" || stdout != want {
 			t.Errorf("%s, none: exit = %d, stderr = %q, stdout = %q, want %q", format, code, stderr, stdout, want)
@@ -782,7 +781,7 @@ func TestListLivingReason(t *testing.T) {
 			t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 		}
 		var got []map[string]any
-		if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 			t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 		}
 		inds := doc.Individuals()

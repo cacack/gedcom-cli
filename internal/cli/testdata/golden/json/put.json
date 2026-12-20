@@ -1,9 +1,10 @@
 {
   "input": "testdata/records.ged",
-  "records": "TMP/006/records.ged",
   "output": "TMP/001/out.ged",
   "written": true,
   "stamped": false,
+  "stamped_from": null,
+  "records": "TMP/006/records.ged",
   "replaced": [
     "@I1@"
   ],

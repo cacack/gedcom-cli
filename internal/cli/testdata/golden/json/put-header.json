@@ -1,8 +1,10 @@
 {
   "input": "testdata/header-mixed.ged",
-  "header": "TMP/007/records.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "header": "TMP/007/records.ged",
   "replaced": true,
   "counts": {
     "error": 0,

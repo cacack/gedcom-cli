@@ -28,7 +28,14 @@ type repeatedFold struct {
 
 // repeatedFoldReport is what --fold did.
 type repeatedFoldReport struct {
+	writeReport
 	Folded []repeatedFold `json:"folded"`
+}
+
+// repeatedReport is what repeated-events and repeated-names print without
+// --fold.
+type repeatedReport struct {
+	Groups []repeatedGroup `json:"groups"`
 }
 
 // repeatedCommand is what repeated-events and repeated-names differ in: the
@@ -74,7 +81,7 @@ the file written is not redacted.
 		example: `  gedcom repeated-events family.ged
   gedcom repeated-events family.ged @I1@ @F2@
   gedcom repeated-events --fold family.ged -o folded.ged
-  gedcom repeated-events --format json family.ged | jq '.[] | select(.tag == "BIRT")'`,
+  gedcom repeated-events --format json family.ged | jq '.groups[] | select(.tag == "BIRT")'`,
 		types: []gedcom.RecordType{gedcom.RecordTypeIndividual, gedcom.RecordTypeFamily},
 		want:  "an individual or a family",
 		find: func(doc *gedcom.Document, xrefs ...string) []repeatedFound {
@@ -100,6 +107,9 @@ func repeatedReportHelp(group, lacks string) string {
   repeated  xref, tag, lines...
 ` + indent + group + `, in file order, each as its lines
 
+--format json lists the groups under "groups", each with xref, tag and
+members.
+
 With --fold, each group is folded into its first member: the first member's
 lines stay, and each line of the others it lacks is added (` + lacks + `),
 so a line both hold identically is kept once; the others are removed. The
@@ -110,7 +120,10 @@ again folds nothing. The report then lists, instead:
   folded    xref, tag, lines, into
                           a substructure removed, folded into the first of
                           its group; into is that one once every fold into
-                          it is done`
+                          it is done
+
+and --format json lists them under "folded", each with xref, tag, lines and
+into.`
 }
 
 // repeatedOutputHelp is the help on -o that repeated-events and
@@ -172,7 +185,7 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 			if !fold {
 				groups := newRepeatedGroups(c.find(doc, xrefs...), hidden)
 				if format == formatJSON {
-					return writeJSON(cmd.OutOrStdout(), groups)
+					return writeJSON(cmd.OutOrStdout(), repeatedReport{Groups: groups})
 				}
 				return writeRepeatedText(cmd.OutOrStdout(), groups)
 			}
@@ -184,7 +197,8 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 			if err := writeOutput(cmd, out, folded); err != nil {
 				return err
 			}
-			report := &repeatedFoldReport{Folded: make([]repeatedFold, 0, len(libReport.Folded))}
+			report := &repeatedFoldReport{writeReport: newWriteReport(args[0], out), Folded: make([]repeatedFold, 0, len(libReport.Folded))}
+			report.Written = true
 			for _, f := range libReport.Folded {
 				report.Folded = append(report.Folded, repeatedFold{XRef: f.XRef, mergedFold: mergedFold{
 					Tag:   f.Drop.Tags[0].Tag,

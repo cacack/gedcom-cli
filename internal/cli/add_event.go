@@ -28,10 +28,8 @@ type eventRow struct {
 // addEventReport is what add-event did: the events added and refused, and
 // the findings that stopped the write.
 type addEventReport struct {
-	Input   string `json:"input"`
-	Table   string `json:"table"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
+	writeReport
+	Table string `json:"table"`
 	// Added is the number of events added, Citations the SOUR lines under
 	// them.
 	Added          int          `json:"added"`

@@ -138,6 +138,11 @@ type valueRow struct {
 	Value string `json:"value"`
 }
 
+// listReport is list's JSON: the rows, in the order text output prints them.
+type listReport struct {
+	Items []row `json:"items"`
+}
+
 // withRow is a record's row with, after its own fields, the record's values at
 // each --with path: every line at the path, in file order, its CONT and CONC
 // lines folded in. Its JSON form is the row's with a "with" key, an object
@@ -204,8 +209,8 @@ each NAME line of each individual, in file order; or, for plac, tags and
 values, the distinct places, tag paths or values of one tag path in
 the file, most used first.
 
-Text output is tab-separated with no header. The fields, which are also the
-JSON keys, are:
+Text output is tab-separated with no header. --format json lists the rows
+under "items". The fields, which are also the JSON keys, are:
 
   indi   xref, name, birth, death, living (true or false)
   fam    xref, husband, wife, marriage, children (a count)
@@ -313,9 +318,9 @@ date.`,
   gedcom list --vendor family.ged tags
   gedcom list family.ged values INDI.EVEN.TYPE
   gedcom list --with OBJE.FILE.FORM._SIZE --with OBJE._OID family.ged obje
-  gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
-  gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
-  gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
+  gedcom list --format json family.ged indi | jq '.items[] | select(.name | test("/Example/"))'
+  gedcom list --format json family.ged indi | jq '.items[] | select(.living | not)'
+  gedcom list --living-reason --format json family.ged indi | jq '.items[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 3 {
 				return nil // the tag path of values; any other type refuses it below
@@ -395,7 +400,7 @@ date.`,
 			}
 			rows := listRows(doc, decisions, kind, opts)
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), rows)
+				return writeJSON(cmd.OutOrStdout(), listReport{Items: rows})
 			}
 			return writeRowsText(cmd.OutOrStdout(), rows)
 		},

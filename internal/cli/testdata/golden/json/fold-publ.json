@@ -2,6 +2,8 @@
   "input": "testdata/fold-publ.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "records": [],
   "folded": [
     {

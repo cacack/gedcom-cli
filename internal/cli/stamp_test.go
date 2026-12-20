@@ -253,8 +253,8 @@ func TestStampEditingCommands(t *testing.T) {
 	}
 }
 
-// TestStampMergeSeveral holds that with several pairs every pair's report
-// says the file they share was stamped.
+// TestStampMergeSeveral holds that with several pairs the report says once
+// that the file they share was stamped, and the text gives each pair the line.
 func TestStampMergeSeveral(t *testing.T) {
 	in := writeTemp(t, "in.ged", stampFixtures[0].header+strings.Replace(stampBody, "0 TRLR\n", "0 @I3@ INDI\n1 NAME Ada /Example/\n0 TRLR\n", 1))
 	out := filepath.Join(t.TempDir(), "out.ged")
@@ -262,13 +262,21 @@ func TestStampMergeSeveral(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	var reports []mergeReport
-	if err := json.Unmarshal([]byte(stdout), &reports); err != nil || len(reports) != 2 {
-		t.Fatalf("%v, %d reports:\n%s", err, len(reports), stdout)
+	var report mergeRunReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil || len(report.Merges) != 2 {
+		t.Fatalf("%v, %d reports:\n%s", err, len(report.Merges), stdout)
 	}
-	for _, r := range reports {
-		if !r.Stamped {
-			t.Errorf("pair %s %s: stamped = false", r.Keep, r.Drop)
+	if !report.Stamped || report.StampedFrom == nil || *report.StampedFrom != "ExampleSoft" {
+		t.Errorf("stamped = %v, stamped_from = %v; want true and ExampleSoft", report.Stamped, report.StampedFrom)
+	}
+
+	code, stdout, stderr = run(t, "merge", "people", "--stamp", in, "@I1@", "@I2@", "@I3@", "-o", out)
+	if code != ExitOK {
+		t.Fatalf("text: exit = %d, stderr = %q", code, stderr)
+	}
+	for _, want := range []string{"@I1@\t@I2@\tstamped\tHEAD\tExampleSoft\n", "@I1@\t@I3@\tstamped\tHEAD\tExampleSoft\n"} {
+		if !strings.Contains(stdout, want) {
+			t.Errorf("text report lacks %q:\n%s", want, stdout)
 		}
 	}
 }

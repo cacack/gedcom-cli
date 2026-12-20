@@ -50,6 +50,13 @@ type mediaAdded struct {
 	Citation string `json:"citation,omitempty"`
 }
 
+// mediaAddReport is what media add prints: the file written, and what it did
+// for each row, in row order.
+type mediaAddReport struct {
+	writeReport
+	Objects []mediaAdded `json:"objects"`
+}
+
 func newMediaAddCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "add <file> (<xref> <path> [--source <xref> --in <path> [--page <text>]] | --batch <tsv>) -o <out>",
@@ -101,7 +108,8 @@ cannot be told is reported, by line, and nothing is written.
 Text output is one tab-separated line per row: xref, object, action, path,
 and for a citation its path with every position (INDI.BIRT:1.SOUR:1).
 The action is "created" (a new OBJE record), "linked" (an existing one, newly
-linked) or "unchanged" (already linked).
+linked) or "unchanged" (already linked). --format json lists the same under
+"objects", one object per row.
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media add family.ged @I1@ photos/ada.jpg --title "Ada, 1920" -o out.ged
@@ -176,7 +184,9 @@ Records not involved are written exactly as they were read.`,
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				return writeJSON(w, added)
+				report := mediaAddReport{writeReport: newWriteReport(args[0], out), Objects: added}
+				report.Written = true
+				return writeJSON(w, report)
 			}
 			for _, a := range added {
 				line := fmt.Sprintf("%s\t%s\t%s\t%s", a.To, a.Object, a.Action, oneLine(a.Path))

@@ -149,7 +149,7 @@ func newAncestorsCmd() *cobra.Command {
 		(*gedcom.Document).AncestorsWithGenerations)
 	cmd.Long += "\n\n" + ahnentafelRule + "\n\n" + evidenceRule
 	cmd.Example += "\n  gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@" +
-		"\n  gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'"
+		"\n  gedcom ancestors --evidence --format json family.ged @I1@ | jq '.ancestors[] | select(.rated_citations == 0)'"
 	cmd.Flags().String("number", "", "number the rows: ahnentafel lists the person as 1, the father of n as 2n and the mother 2n+1")
 	cmd.Flags().Bool("evidence", false, "add each person's citation count, rated citation count and followed FAMC with its PEDI and STAT")
 	list := cmd.RunE
@@ -262,7 +262,8 @@ lists %[6]s (default 0, all). The xref may be given without its
 
 Text output is tab-separated with no header. The fields, which are also the
 JSON keys, are generation, xref, name, birth, death and living: the fields of
-'gedcom list indi' with the generation first.
+'gedcom list indi' with the generation first. --format json lists the rows
+under "%[1]s".
 
 Rows are ordered by generation, then in gedcom-go's order within it:
 %[4]s
@@ -274,7 +275,7 @@ marriage) is listed once, at the generation of the shortest path.
 		Example: fmt.Sprintf(`  gedcom %[1]s family.ged @I1@
   gedcom %[1]s --generations 3 family.ged I1
   gedcom %[1]s --all-links family.ged @I1@
-  gedcom %[1]s --format json family.ged @I1@ | jq '.[] | select(.generation == 2)'`, name),
+  gedcom %[1]s --format json family.ged @I1@ | jq '.%[1]s[] | select(.generation == 2)'`, name),
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			w, err := readWalk(cmd, args)
@@ -349,10 +350,11 @@ func readWalk(cmd *cobra.Command, args []string) (walkInput, error) {
 	return walkInput{format, generations, allLinks, evidence, doc, living, person}, nil
 }
 
-// write writes rows to stdout in w's format.
+// write writes rows to stdout in w's format. JSON lists them under the
+// command's name, "ancestors" or "descendants".
 func (w walkInput) write(cmd *cobra.Command, rows []row) error {
 	if w.format == formatJSON {
-		return writeJSON(cmd.OutOrStdout(), rows)
+		return writeJSON(cmd.OutOrStdout(), map[string][]row{cmd.Name(): rows})
 	}
 	return writeRowsText(cmd.OutOrStdout(), rows)
 }

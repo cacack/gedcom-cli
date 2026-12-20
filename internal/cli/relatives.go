@@ -31,10 +31,15 @@ type kinRow struct {
 	ViaPedigree  string `json:"via_pedigree"`
 }
 
-// relativesReport is the JSON form of relatives.
+// relativesReport is one person's relatives, as JSON lists them.
 type relativesReport struct {
 	Person    indiRow  `json:"person"`
 	Relatives []kinRow `json:"relatives"`
+}
+
+// relativesPeople is the JSON form of relatives: one report per person.
+type relativesPeople struct {
+	People []relativesReport `json:"people"`
 }
 
 func (r kinRow) fields() []string {
@@ -75,7 +80,7 @@ several. So a half-sibling reached only through a step-parent (PEDI OTHER),
 or an adoptive or foster parent, is marked with that PEDI, and a half-sibling
 by birth is not.
 
---format json prints an array with one object per person, whether one is
+--format json lists under "people" one object per person, whether one is
 given or several: "person", with the keys of 'gedcom list' indi (xref, name,
 birth, death), and "relatives", an array of objects with those keys plus
 relationship, family, pedigree and via_pedigree. The person is not repeated
@@ -91,10 +96,10 @@ line.
 ` + linkRule,
 		Example: `  gedcom relatives family.ged @I1@
   gedcom relatives family.ged I1 | awk -F'\t' '$1 == "child"'
-  gedcom relatives --format json family.ged I1 | jq '.[].relatives[] | select(.relationship == "parent")'
+  gedcom relatives --format json family.ged I1 | jq '.people[].relatives[] | select(.relationship == "parent")'
   gedcom relatives --format json family.ged I1 I2 I3
   printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
-  gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -`,
+  gedcom duplicates --format json old-export.ged family.ged | jq -r '.pairs[].b.xref' | gedcom relatives --format json family.ged -`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -130,7 +135,7 @@ line.
 				})
 			}
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), reports)
+				return writeJSON(cmd.OutOrStdout(), relativesPeople{People: reports})
 			}
 			for _, report := range reports {
 				if err := writeRelativesText(cmd.OutOrStdout(), report); err != nil {

@@ -78,9 +78,8 @@ func TestPlacesApplyChangesOnlyPlaces(t *testing.T) {
 	}
 
 	wantReport := placesReport{
-		Input:            placesGED,
+		writeReport:      writeReport{Input: placesGED, Output: report.Output, Written: true},
 		Table:            placesTable,
-		Output:           report.Output,
 		PlacesRewritten:  5,
 		MapsAdded:        3,
 		MapsUpdated:      1,
@@ -117,7 +116,7 @@ func TestPlacesApplyListsCoordinates(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var rows []placRow
-	if err := json.Unmarshal([]byte(stdout), &rows); err != nil {
+	if err := unmarshalKey([]byte(stdout), "items", &rows); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]placRow{

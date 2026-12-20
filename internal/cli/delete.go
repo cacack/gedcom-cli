@@ -30,9 +30,7 @@ func (p pointer) line() string {
 // deleteReport is what delete removed and the pointers left to it: they
 // stopped the write, or, with --force, dangle in the output.
 type deleteReport struct {
-	Input      string    `json:"input"`
-	Output     string    `json:"output"`
-	Written    bool      `json:"written"`
+	writeReport
 	Deleted    []string  `json:"deleted"`
 	References []pointer `json:"references"`
 }
@@ -113,7 +111,7 @@ func deleteRecords(cmd *cobra.Command, in string, xrefs []string, out string, fo
 		return nil, err
 	}
 
-	report := &deleteReport{Input: inputName(in), Output: outputName(out), Deleted: []string{}, References: []pointer{}}
+	report := &deleteReport{writeReport: newWriteReport(in, out), Deleted: []string{}, References: []pointer{}}
 	deleted := make(map[string]bool, len(records))
 	for _, record := range records {
 		if deleted[record.XRef] {

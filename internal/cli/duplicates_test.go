@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -78,7 +77,7 @@ func TestDuplicatesGroupsJSON(t *testing.T) {
 		B     []string        `json:"b"`
 		Pairs []duplicatePair `json:"pairs"`
 	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	type summary struct {
@@ -133,7 +132,7 @@ func TestDuplicatesGroupsMinScore(t *testing.T) {
 		})
 	}
 	code, stdout, stderr := run(t, "duplicates", "--groups", "--format", "json", "--min-score", "1", duplicatesA, duplicatesB)
-	if code != ExitOK || stderr != "" || strings.TrimSpace(stdout) != "[]" {
+	if code != ExitOK || stderr != "" || stdout != "{\n  \"groups\": []\n}\n" {
 		t.Errorf("json: exit = %d, stderr = %q, stdout = %q", code, stderr, stdout)
 	}
 }
@@ -144,7 +143,7 @@ func TestDuplicatesJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []map[string]any
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	person := func(xref, name, birth, death string, living bool) map[string]any {
@@ -189,7 +188,7 @@ func TestDuplicatesMinScore(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []duplicatePair
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			if got == nil {
@@ -256,7 +255,7 @@ func TestDuplicatesMissingValues(t *testing.T) {
 				t.Fatalf("exit = %d, stderr = %q", code, stderr)
 			}
 			var got []duplicatePair
-			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+			if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 			}
 			if len(got) != 1 || got[0].Score != 0.7 {

@@ -13,8 +13,7 @@ import (
 
 // rewriteDatesReport is what rewrite-dates did.
 type rewriteDatesReport struct {
-	Input  string `json:"input"`
-	Output string `json:"output"`
+	writeReport
 	// Rewritten is the number of DATE lines whose value changed.
 	Rewritten      int `json:"rewritten"`
 	RecordsChanged int `json:"records_changed"`
@@ -135,6 +134,7 @@ and the report to stderr.`,
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}
+			report.Written = true
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
 				return writeJSON(w, report)

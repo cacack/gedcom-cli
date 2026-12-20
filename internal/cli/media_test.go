@@ -322,7 +322,7 @@ func TestMediaAddReusesObject(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []mediaAdded
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(got) != 1 || got[0] != (mediaAdded{To: "@F1@", Object: "@O1@", Path: "photos/ada.jpg", Action: "linked"}) {
@@ -714,7 +714,7 @@ func TestMediaAddCitationRecordLevel(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []mediaAdded
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := mediaAdded{To: "@I1@", Object: "@O9@", Path: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}

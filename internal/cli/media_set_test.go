@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -63,7 +62,7 @@ func TestMediaSetEmptyFile(t *testing.T) {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
 	var results []mediaSetResult
-	if err := json.Unmarshal([]byte(stdout), &results); err != nil {
+	if err := unmarshalKey([]byte(stdout), "objects", &results); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(results) != 1 || results[0] != (mediaSetResult{Object: "@O1@", Path: "photos/ada.jpg", Action: "unchanged"}) {

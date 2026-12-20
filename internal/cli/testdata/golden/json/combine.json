@@ -1,19 +1,21 @@
 {
+  "input": "testdata/minimal.ged",
   "output": "TMP/001/out.ged",
-  "strategy": "prefix",
+  "written": true,
   "stamped": true,
   "stamped_from": "gedcom-cli-test",
+  "strategy": "prefix",
   "records": 19,
   "individuals": 10,
   "families": 4,
   "inputs": [
     {
-      "file": "testdata/minimal.ged",
+      "input": "testdata/minimal.ged",
       "encoding": "UTF-8",
       "remapped": {}
     },
     {
-      "file": "testdata/combine.ged",
+      "input": "testdata/combine.ged",
       "encoding": "UTF-8",
       "remapped": {
         "@F1@": "@C_F1@",
@@ -36,25 +38,25 @@
   ],
   "header_conflicts": [
     {
-      "file": "testdata/combine.ged",
+      "input": "testdata/combine.ged",
       "field": "Submitter",
       "kept": "@U1@",
       "dropped": "@C_U1@"
     },
     {
-      "file": "testdata/combine.ged",
+      "input": "testdata/combine.ged",
       "field": "Tags.SOUR",
       "kept": "kept",
       "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"
     },
     {
-      "file": "testdata/combine.ged",
+      "input": "testdata/combine.ged",
       "field": "Tags.GEDC",
       "kept": "kept",
       "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"
     },
     {
-      "file": "testdata/combine.ged",
+      "input": "testdata/combine.ged",
       "field": "Tags.CHAR",
       "kept": "kept",
       "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"

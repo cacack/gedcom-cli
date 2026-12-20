@@ -14,13 +14,10 @@ import (
 // extractReport is what extract prints: the file written, what it holds, and
 // the pointers cut at the boundary.
 type extractReport struct {
-	Output      string `json:"output"`
-	Records     int    `json:"records"`
-	Individuals int    `json:"individuals"`
-	Families    int    `json:"families"`
-	Stamped     bool   `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string           `json:"stamped_from,omitempty"`
+	writeReport
+	Records     int              `json:"records"`
+	Individuals int              `json:"individuals"`
+	Families    int              `json:"families"`
 	Dropped     []droppedPointer `json:"dropped"`
 }
 
@@ -64,9 +61,10 @@ individuals are not pulled in, however they are related.
 
 An xref may be given without its @ delimiters. "-" reads more xrefs from
 stdin, separated by spaces or newlines; a line starting with # is skipped.
-Every other word read is taken as an xref, so feed it the xref column only, such as the JSON output of 'gedcom ancestors',
-'gedcom descendants' or 'gedcom list ... indi' through jq -r '.[].xref'; their
-text output carries names and flags too.
+Every other word read is taken as an xref, so feed it the xref column only,
+such as the JSON output of 'gedcom ancestors', 'gedcom descendants' or
+'gedcom list ... indi' through jq -r '.ancestors[].xref', '.descendants[].xref'
+or '.items[].xref'; their text output carries names and flags too.
 
 A pointer in an included record to an individual or family left out, such as
 a family's CHIL for a child not extracted, is removed, so the output has no
@@ -104,7 +102,7 @@ once the whole file is written.
 
 ` + stampHelp + "\n\n" + exportStampHelp,
 		Example: `  gedcom extract tree.ged @I1@ @I2@ -o couple.ged
-  gedcom descendants --format json tree.ged I1 | jq -r '.[].xref' | gedcom extract tree.ged - -o branch.ged
+  gedcom descendants --format json tree.ged I1 | jq -r '.descendants[].xref' | gedcom extract tree.ged - -o branch.ged
   gedcom extract --redact-living --strip-submitter tree.ged I1 -o share.ged
   gedcom extract --format json tree.ged I3 I4 -o b.ged > b.json
   gedcom combine a.ged b.ged --strategy zip --dropped b.json -o tree2.ged`,
@@ -163,17 +161,18 @@ once the whole file is written.
 			// does. A Layout is safe to share: the encoder writes a source
 			// line only where the record still reads as it.
 			branch.Layout = doc.Layout
-			from := ""
+			report := newExtractReport(args[0], out, branch, dropped)
 			if stamp {
-				if from, err = stampHeader(branch, exportStructures...); err != nil {
+				from, err := stampHeader(branch, exportStructures...)
+				if err != nil {
 					return err
 				}
+				report.stamp(from)
 			}
 			if err := writeOutput(cmd, out, branch); err != nil {
 				return err
 			}
-			report := newExtractReport(out, branch, dropped)
-			report.Stamped, report.StampedFrom = stamp, from
+			report.Written = true
 			// With -o - and JSON the report goes to stderr, and its dropped
 			// list stands in for the warnings so stderr is one JSON document.
 			if out != stdio || format != formatJSON {
@@ -188,7 +187,7 @@ once the whole file is written.
 			_, err = fmt.Fprintf(w, "wrote %s: %s, %s, %s, %s dropped%s\n", outputName(out),
 				plural(report.Records, "record", "records"), plural(report.Individuals, "individual", "individuals"),
 				plural(report.Families, "family", "families"), plural(len(report.Dropped), "pointer", "pointers"),
-				stampedText(report.Stamped, report.StampedFrom))
+				report.stampedText())
 			return err
 		},
 	}
@@ -241,9 +240,9 @@ func stripSubmitters(doc *gedcom.Document) {
 	}
 }
 
-func newExtractReport(out string, branch *gedcom.Document, dropped []gedcom.DroppedPointer) extractReport {
+func newExtractReport(in, out string, branch *gedcom.Document, dropped []gedcom.DroppedPointer) extractReport {
 	report := extractReport{
-		Output:      outputName(out),
+		writeReport: newWriteReport(in, out),
 		Records:     len(branch.Records),
 		Individuals: len(branch.Individuals()),
 		Families:    len(branch.Families()),

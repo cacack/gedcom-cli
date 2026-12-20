@@ -17,10 +17,8 @@ import (
 // putHeaderReport is what put-header did: whether it replaced the header, and
 // what the decoder could not read cleanly in the header given.
 type putHeaderReport struct {
-	Input    string         `json:"input"`
+	writeReport
 	Header   string         `json:"header"`
-	Output   string         `json:"output"`
-	Written  bool           `json:"written"`
 	Replaced bool           `json:"replaced"`
 	Counts   severityCounts `json:"counts"`
 	Findings []finding      `json:"findings"`
@@ -115,11 +113,10 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 
 	findings := decodeFindings(diags)
 	report := &putHeaderReport{
-		Input:    inputName(in),
-		Header:   header,
-		Output:   outputName(out),
-		Counts:   countSeverities(findings),
-		Findings: findings,
+		writeReport: newWriteReport(in, out),
+		Header:      header,
+		Counts:      countSeverities(findings),
+		Findings:    findings,
 	}
 	if n := report.Counts.Error; n > 0 {
 		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(header), outputName(out)))

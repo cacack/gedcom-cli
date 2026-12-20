@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -21,13 +22,13 @@ func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return code, out.String(), errOut.String()
 }
 
-// oneReport reads stdout as the JSON array of one report that a command
-// writes for one person or one pair, as it writes an array for several.
-func oneReport[T any](t *testing.T, stdout string) T {
+// oneReport reads the one report under key in stdout, a JSON report that
+// lists one report per person or pair given, here one.
+func oneReport[T any](t *testing.T, stdout, key string) T {
 	t.Helper()
 	var got []T
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
+	if err := unmarshalKey([]byte(stdout), key, &got); err != nil {
+		t.Fatalf("stdout has no list %q: %v\n%s", key, err, stdout)
 	}
 	if len(got) != 1 {
 		t.Fatalf("stdout holds %d reports, want 1:\n%s", len(got), stdout)
@@ -135,6 +136,20 @@ func TestCommandsDocumented(t *testing.T) {
 
 // TestJSONKeysSnakeCase holds every json tag in this package to snake_case,
 // the case of every command's JSON keys (CONTRIBUTING.md).
+// unmarshalKey decodes into v the value at key in data, a JSON report: the
+// one list a test of that report reads.
+func unmarshalKey(data []byte, key string, v any) error {
+	var report map[string]json.RawMessage
+	if err := json.Unmarshal(data, &report); err != nil {
+		return err
+	}
+	raw, ok := report[key]
+	if !ok {
+		return fmt.Errorf("report has no %q", key)
+	}
+	return json.Unmarshal(raw, v)
+}
+
 func TestJSONKeysSnakeCase(t *testing.T) {
 	tag := regexp.MustCompile(`json:` + `"([^",]*)`) // split so this line has no tag
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)

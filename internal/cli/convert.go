@@ -7,8 +7,10 @@ import (
 	"slices"
 	"strings"
 
+	gedcomgo "github.com/cacack/gedcom-go/v3"
 	"github.com/cacack/gedcom-go/v3/converter"
 	"github.com/cacack/gedcom-go/v3/gedcom"
+	"github.com/cacack/gedcom-go/v3/validator"
 	"github.com/spf13/cobra"
 )
 
@@ -17,22 +19,21 @@ import (
 var convertTargets = []string{string(gedcom.Version551), string(gedcom.Version70)}
 
 // convertReport is the library's ConversionReport with lowercase keys, plus
-// the files involved, whether the output was written, and what the decoder
-// could not read cleanly in the input.
+// the files involved, whether the output was written, what the decoder could
+// not read cleanly in the input, and what validation finds in the output.
 type convertReport struct {
-	Input            string           `json:"input"`
-	Output           string           `json:"output"`
-	Written          bool             `json:"written"`
-	SourceVersion    string           `json:"source_version"`
-	TargetVersion    string           `json:"target_version"`
-	Decode           []finding        `json:"decode"`
-	DataLoss         []dataLossItem   `json:"data_loss"`
-	Dropped          []conversionNote `json:"dropped"`
-	Approximated     []conversionNote `json:"approximated"`
-	Normalized       []conversionNote `json:"normalized"`
-	Preserved        []conversionNote `json:"preserved"`
-	Transformations  []transformation `json:"transformations"`
-	ValidationIssues []string         `json:"validation_issues"`
+	writeReport
+	SourceVersion   string           `json:"source_version"`
+	TargetVersion   string           `json:"target_version"`
+	Decode          []finding        `json:"decode"`
+	DataLoss        []dataLossItem   `json:"data_loss"`
+	Dropped         []conversionNote `json:"dropped"`
+	Approximated    []conversionNote `json:"approximated"`
+	Normalized      []conversionNote `json:"normalized"`
+	Preserved       []conversionNote `json:"preserved"`
+	Transformations []transformation `json:"transformations"`
+	Counts          severityCounts   `json:"counts"`
+	Findings        []finding        `json:"findings"`
 }
 
 type dataLossItem struct {
@@ -82,14 +83,16 @@ comes the library's conversion report, most serious first:
   normalized       values whose form changed but whose meaning did not
   preserved        vendor tags (_TAG) carried through unchanged
   transformations  each kind of change, with a count
-  validation       problems found in the converted document
+  validation       what validation finds in the converted document, as
+                   'gedcom validate' reports it (JSON "counts" and
+                   "findings"): its errors and warnings
 
 With --fail-on-loss, a conversion that would lose data writes no output file
 and exits 1, with the report still printed.
 
 With --redact-living, what the report says about a presumed-living person
-reads Living: a decode finding on a line of their record, and a note,
-transformation detail or validation issue naming it. The note that renames
+reads Living: a decode or validation finding on a line of their record or
+naming it, and a note or transformation detail naming it. The note that renames
 their xref for 7.0 is kept, as an xref is not redacted. The file written is
 not redacted.`,
 		Example: `  gedcom convert legacy.ged --to 5.5.1 -o legacy-utf8.ged
@@ -154,15 +157,25 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 	}
 	opts := converter.DefaultOptions()
 	opts.StrictDataLoss = failOnLoss
+	// The converted document is validated below, for findings with their
+	// severity and code; the library's own validation gives only text.
+	opts.Validate = false
 	converted, lib, err := converter.ConvertWithOptions(res.Document, to, opts)
 	if lib == nil {
 		return nil, fmt.Errorf("convert %s: %w", inputName(in), err)
 	}
 	report := newConvertReport(in, out, lib)
 	report.Decode = decode
+	if converted != nil {
+		report.Findings = convertedFindings(converted)
+	}
 	if living.redact {
 		redactConvertReport(report, hidden)
+		if converted != nil {
+			redactFindings(report.Findings, converted, hiddenRecords(converted, presumedLiving(converted, living.cfg)))
+		}
 	}
+	report.Counts = countSeverities(report.Findings)
 	if errors.Is(err, converter.ErrDataLoss) {
 		return report, found(fmt.Errorf("conversion of %s to %s would lose data (%s); %s not written",
 			in, to, plural(len(lib.DataLoss), "item", "items"), outputName(out)))
@@ -180,17 +193,16 @@ func convertFile(cmd *cobra.Command, in, out string, to gedcom.Version, failOnLo
 
 func newConvertReport(in, out string, r *gedcom.ConversionReport) *convertReport {
 	report := &convertReport{
-		Input:            inputName(in),
-		Output:           outputName(out),
-		SourceVersion:    string(r.SourceVersion),
-		TargetVersion:    string(r.TargetVersion),
-		DataLoss:         []dataLossItem{},
-		Dropped:          notes(r.Dropped),
-		Approximated:     notes(r.Approximated),
-		Normalized:       notes(r.Normalized),
-		Preserved:        notes(r.Preserved),
-		Transformations:  []transformation{},
-		ValidationIssues: append([]string{}, r.ValidationIssues...),
+		writeReport:     newWriteReport(in, out),
+		SourceVersion:   string(r.SourceVersion),
+		TargetVersion:   string(r.TargetVersion),
+		DataLoss:        []dataLossItem{},
+		Dropped:         notes(r.Dropped),
+		Approximated:    notes(r.Approximated),
+		Normalized:      notes(r.Normalized),
+		Preserved:       notes(r.Preserved),
+		Transformations: []transformation{},
+		Findings:        []finding{},
 	}
 	for _, d := range r.DataLoss {
 		report.DataLoss = append(report.DataLoss, dataLossItem{d.Feature, d.Reason, append([]string{}, d.AffectedRecords...)})
@@ -201,9 +213,20 @@ func newConvertReport(in, out string, r *gedcom.ConversionReport) *convertReport
 	return report
 }
 
+// convertedFindings is what validation finds in the converted document doc:
+// the checks the library's converter runs on it, with its default strictness
+// (errors and warnings), without duplicate detection.
+func convertedFindings(doc *gedcom.Document) []finding {
+	out := []finding{}
+	for _, i := range gedcomgo.ValidateAllWithOptions(doc, &validator.ValidateOptions{SkipDuplicateDetection: true}) {
+		out = append(out, validationFinding(i))
+	}
+	return out
+}
+
 // redactConvertReport hides what the report says about a record named by one
-// of xrefs: a note's original, result and reason, a transformation detail and
-// a validation issue read Living. The library reports these as text, so an
+// of xrefs: a note's original, result and reason, and a transformation detail
+// read Living. The library reports these as text, so an
 // entry is matched by the xref it names. Conversion to 7.0 may rename a
 // record, and its normalized note maps the xref to the new one: that note is
 // kept, as an xref is not redacted, and the new xref is hidden too.
@@ -231,11 +254,6 @@ func redactConvertReport(r *convertReport, xrefs []string) {
 			if names(d) {
 				t.Details[i] = redactedValue
 			}
-		}
-	}
-	for i, issue := range r.ValidationIssues {
-		if names(issue) {
-			r.ValidationIssues[i] = redactedValue
 		}
 	}
 }
@@ -306,8 +324,8 @@ func writeConvertText(w io.Writer, r *convertReport) error {
 	}
 	section("transformations", changes)
 	var issues []string
-	for _, issue := range r.ValidationIssues {
-		issues = append(issues, oneLine(issue))
+	for _, f := range r.Findings {
+		issues = append(issues, f.Severity+"\t"+findingLine(f))
 	}
 	section("validation", issues)
 

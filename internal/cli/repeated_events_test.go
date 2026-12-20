@@ -52,7 +52,7 @@ func TestRepeatedEventsReport(t *testing.T) {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
 	var got []repeatedGroup
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []repeatedGroup{{XRef: "@F1@", Tag: "MARR", Members: [][]string{
@@ -63,8 +63,8 @@ func TestRepeatedEventsReport(t *testing.T) {
 		t.Errorf("json = %+v, want %+v", got, want)
 	}
 
-	if _, stdout, _ = run(t, "repeated-events", "--format", "json", repeatedGED, "@I3@"); stdout != "[]\n" {
-		t.Errorf("json with nothing repeated = %q, want []", stdout)
+	if _, stdout, _ = run(t, "repeated-events", "--format", "json", repeatedGED, "@I3@"); stdout != "{\n  \"groups\": []\n}\n" {
+		t.Errorf("json with nothing repeated = %q, want an empty groups", stdout)
 	}
 }
 
@@ -148,8 +148,8 @@ func TestRepeatedEventsFoldJSON(t *testing.T) {
 		Lines: []string{"1 MARR", "2 DATE 12 JUN 2000", "2 SOUR @S1@"},
 		Into:  []string{"1 MARR", "2 DATE 12 JUN 2000", "2 PLAC Exampletown Chapel", "2 SOUR @S1@"},
 	}}}}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("json = %+v, want %+v", got, want)
+	if !got.Written || !reflect.DeepEqual(got.Folded, want.Folded) {
+		t.Errorf("json = %+v, want written and %+v", got, want)
 	}
 }
 

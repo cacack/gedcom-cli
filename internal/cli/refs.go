@@ -31,8 +31,8 @@ A record nothing points at lists nothing, with exit code 0. An xref the file
 does not define, or defines more than once, is an error, and nothing is
 listed.
 
---format json prints an array of objects with the keys 'gedcom delete' uses:
-from, path and to. Without --media, --redact-living does not change the
+--format json lists the pointers under "references", as 'gedcom delete' does,
+each with the keys from, path and to. Without --media, --redact-living does not change the
 output: it is xrefs and tag paths only.
 
 --media takes source xrefs and lists, instead, the media links under their
@@ -44,13 +44,14 @@ json, a "from" of ""). The PAGE is its first, with CONT and CONC folded in, as w
 in the file ("@@" stays escaped). An OBJE that is no pointer (an inline media
 link, or 7.0's @VOID@) is not listed; a source cited with no OBJE under its
 citations lists nothing. An xref that is not a source is an error. --format
-json gives the keys from, path, source, media and page. With --redact-living,
+json lists them under "links", each with the keys from, path, source, media
+and page. With --redact-living,
 the PAGE of a citation a living person or their family holds reads
 Living.`,
 		Example: `  gedcom refs family.ged @O1@
   gedcom refs family.ged S1 R1
-  gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs family.ged -
-  gedcom refs --format json family.ged @S1@ | jq -r '.[].from'
+  gedcom list --format json family.ged obje | jq -r '.items[].xref' | gedcom refs family.ged -
+  gedcom refs --format json family.ged @S1@ | jq -r '.references[].from'
   gedcom refs --media family.ged @S1@`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -82,7 +83,7 @@ Living.`,
 					return err
 				}
 				if format == formatJSON {
-					return writeJSON(cmd.OutOrStdout(), links)
+					return writeJSON(cmd.OutOrStdout(), refsMediaReport{Links: links})
 				}
 				return writeCitationMediaText(cmd.OutOrStdout(), links)
 			}
@@ -91,13 +92,24 @@ Living.`,
 				return err
 			}
 			if format == formatJSON {
-				return writeJSON(cmd.OutOrStdout(), pointers)
+				return writeJSON(cmd.OutOrStdout(), refsReport{References: pointers})
 			}
 			return writeRefsText(cmd.OutOrStdout(), pointers)
 		},
 	}
 	cmd.Flags().Bool("media", false, "for source xrefs, list the media links under their citations, with each citation's PAGE")
 	return cmd
+}
+
+// refsReport is refs' JSON: the pointers to the records given.
+type refsReport struct {
+	References []pointer `json:"references"`
+}
+
+// refsMediaReport is refs --media's JSON: the media links under the
+// citations of the sources given.
+type refsMediaReport struct {
+	Links []citationMedia `json:"links"`
 }
 
 // citationMedia is one media link under a citation of a source.

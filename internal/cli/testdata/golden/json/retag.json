@@ -2,6 +2,8 @@
   "input": "testdata/retag.ged",
   "output": "TMP/001/out.ged",
   "written": false,
+  "stamped": false,
+  "stamped_from": null,
   "path": "INDI.BIRT.SOUR._APID",
   "tag": "EXID",
   "renamed": 1,

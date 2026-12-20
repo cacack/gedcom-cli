@@ -34,6 +34,11 @@ var fanGenerationFills = []string{"#eeeeee", "#cfe2f3", "#d9ead3", "#fff2cc", "#
 // mother's mother.
 var fanLineFills = []string{"#cfe2f3", "#d9ead3", "#fce5cd", "#ead1dc"}
 
+// fanReport is chart fan's JSON.
+type fanReport struct {
+	Segments []*fanSegment `json:"segments"`
+}
+
 // fanSegment is one segment of a fan chart, numbered as in an Ahnentafel: the
 // person is 1, the father of n is 2n and the mother 2n+1. An empty segment,
 // one whose ancestor is not in the file, has no xref.
@@ -88,8 +93,8 @@ to it has %s. A parent reached only through
 not drawn. When a person has more than one birth family, the first in FAMC
 order is drawn.
 
---format json writes the segments instead of SVG, in number order, empty
-ones included: each has no, generation (0 for the person), xref, name,
+--format json writes the segments instead of SVG, under "segments", in
+number order, empty ones included: each has no, generation (0 for the person), xref, name,
 birth and death (dates as written) and living. An empty segment's xref and
 name are "".
 
@@ -101,7 +106,7 @@ no dates.
   gedcom chart fan family.ged I1 | rsvg-convert -f pdf -o fan.pdf
   gedcom chart fan --generations 6 --arc 360 --color line family.ged I1 -o fan.svg
   gedcom --redact-living chart fan family.ged I1 -o fan.svg
-  gedcom chart fan --format json family.ged I1 | jq '[.[] | select(.xref == "") | .no]'`,
+  gedcom chart fan --format json family.ged I1 | jq '[.segments[] | select(.xref == "") | .no]'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -144,7 +149,7 @@ no dates.
 			rings := generations + 1 // the person's disk, then a ring per generation
 			segments := fanSegments(doc, person, rings, living)
 			if format == formatJSON {
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, segments) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, fanReport{Segments: segments}) })
 			}
 			layout := newFanLayout(float64(arc), rings)
 			return writeChart(cmd, args[0], func(w io.Writer) error { return layout.writeSVG(w, segments, color) })

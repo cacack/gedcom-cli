@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -179,7 +178,7 @@ func TestChartPedigreeJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var charts []pedigreeChart
-	if err := json.Unmarshal([]byte(stdout), &charts); err != nil {
+	if err := unmarshalKey([]byte(stdout), "charts", &charts); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	if len(charts) != 1 || charts[0].From != nil {

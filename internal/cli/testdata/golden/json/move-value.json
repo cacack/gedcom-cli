@@ -1,8 +1,10 @@
 {
   "input": "testdata/move-value.ged",
-  "table": "TMP/008/moves.tsv",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
+  "table": "TMP/008/moves.tsv",
   "moved": 4,
   "maps_removed": 1,
   "records_changed": 3,

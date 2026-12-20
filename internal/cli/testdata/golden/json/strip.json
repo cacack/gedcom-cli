@@ -2,6 +2,8 @@
   "input": "testdata/remove.ged",
   "output": "TMP/001/out.ged",
   "written": false,
+  "stamped": false,
+  "stamped_from": null,
   "path": "OBJE.FILE",
   "records": [
     "@O2@"

@@ -1,10 +1,12 @@
 {
+  "input": "testdata/extract.ged",
   "output": "TMP/001/out.ged",
+  "written": true,
+  "stamped": true,
+  "stamped_from": "gedcom-cli-test",
   "records": 9,
   "individuals": 2,
   "families": 2,
-  "stamped": true,
-  "stamped_from": "gedcom-cli-test",
   "dropped": [
     {
       "xref": "@F1@",

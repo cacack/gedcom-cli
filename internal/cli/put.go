@@ -17,18 +17,13 @@ import (
 // putReport is what put did: the records it replaced, added and left as they
 // were, and what the decoder could not read cleanly in the fragment.
 type putReport struct {
-	Input   string `json:"input"`
-	Records string `json:"records"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	Stamped bool   `json:"stamped"`
-	// StampedFrom is the value of the SOUR the stamp replaced.
-	StampedFrom string         `json:"stamped_from,omitempty"`
-	Replaced    []string       `json:"replaced"`
-	Added       []string       `json:"added"`
-	Unchanged   []string       `json:"unchanged"`
-	Counts      severityCounts `json:"counts"`
-	Findings    []finding      `json:"findings"`
+	writeReport
+	Records   string         `json:"records"`
+	Replaced  []string       `json:"replaced"`
+	Added     []string       `json:"added"`
+	Unchanged []string       `json:"unchanged"`
+	Counts    severityCounts `json:"counts"`
+	Findings  []finding      `json:"findings"`
 }
 
 func newPutCmd() *cobra.Command {
@@ -122,14 +117,13 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 
 	findings := decodeFindings(diags)
 	report := &putReport{
-		Input:     inputName(in),
-		Records:   records,
-		Output:    outputName(out),
-		Replaced:  []string{},
-		Added:     []string{},
-		Unchanged: []string{},
-		Counts:    countSeverities(findings),
-		Findings:  findings,
+		writeReport: newWriteReport(in, out),
+		Records:     records,
+		Replaced:    []string{},
+		Added:       []string{},
+		Unchanged:   []string{},
+		Counts:      countSeverities(findings),
+		Findings:    findings,
 	}
 	if n := report.Counts.Error; n > 0 {
 		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(records), outputName(out)))
@@ -163,14 +157,16 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 		return nil, err
 	}
 	if stamp {
-		if report.StampedFrom, err = stampHeader(doc); err != nil {
+		from, err := stampHeader(doc)
+		if err != nil {
 			return nil, err
 		}
+		report.stamp(from)
 	}
 	if err := writeOutput(cmd, out, doc); err != nil {
 		return nil, err
 	}
-	report.Written, report.Stamped = true, stamp
+	report.Written = true
 	return report, nil
 }
 
@@ -209,7 +205,7 @@ func writePutText(w io.Writer, r *putReport) error {
 	var b strings.Builder
 	if r.Written {
 		fmt.Fprintf(&b, "wrote %s: %d replaced, %d added, %d unchanged%s\n",
-			outputName(r.Output), len(r.Replaced), len(r.Added), len(r.Unchanged), stampedText(r.Stamped, r.StampedFrom))
+			outputName(r.Output), len(r.Replaced), len(r.Added), len(r.Unchanged), r.stampedText())
 	} else {
 		fmt.Fprintf(&b, "%s not written\n", outputName(r.Output))
 	}

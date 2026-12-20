@@ -38,6 +38,11 @@ type descNode struct {
 	hang     []*descGroup // n's children as they hang, from layout
 }
 
+// descReport is chart descendants' JSON.
+type descReport struct {
+	Boxes []*descNode `json:"boxes"`
+}
+
 // descFamily is one family of a descendant drawn in full: the other partner,
 // nil when the family has none, and the children drawn under it.
 type descFamily struct {
@@ -85,7 +90,7 @@ the name and "see N", the number of the full entry, without their families.
 
 ` + birthChildRule + `
 
---format json writes the chart's data instead of SVG: an array of the
+--format json writes the chart's data instead of SVG: "boxes", the
 descendants' places in reading order, each with no, generation, xref, name,
 birth and death (dates as written), living, see and families. no and see
 are d'Aboville numbers as strings, such as "1.2.1"; see is null for a full
@@ -101,7 +106,7 @@ dates.
   gedcom chart descendants family.ged I1 | rsvg-convert -f pdf -o desc.pdf
   gedcom chart descendants --generations 3 --all-links family.ged I1 -o desc.svg
   gedcom --redact-living chart descendants family.ged I1 -o desc.svg
-  gedcom chart descendants --format json family.ged I1 | jq '.[] | select(.see != null) | .no'`,
+  gedcom chart descendants --format json family.ged I1 | jq '.boxes[] | select(.see != null) | .no'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -133,7 +138,7 @@ dates.
 			}
 			root := descendantChart(doc, person, generations, allLinks, living)
 			if format == formatJSON {
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, root.places()) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, descReport{Boxes: root.places()}) })
 			}
 			return writeChart(cmd, args[0], func(w io.Writer) error { return writeDescendantSVG(w, root) })
 		},

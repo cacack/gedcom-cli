@@ -18,10 +18,8 @@ import (
 // nameReport is what name did to one name: its lines before and after, and
 // the findings the edit would have added, which stopped the write.
 type nameReport struct {
-	Input   string `json:"input"`
-	Output  string `json:"output"`
-	Written bool   `json:"written"`
-	XRef    string `json:"xref"`
+	writeReport
+	XRef string `json:"xref"`
 	// Name is the position addressed; Position is the name's position in
 	// the output.
 	Name     int            `json:"name"`
@@ -232,13 +230,12 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	}
 	name := blocks[names[pos-1]]
 	report := &nameReport{
-		Input:    inputName(in),
-		Output:   outputName(out),
-		XRef:     old.XRef,
-		Name:     pos,
-		Position: pos,
-		Before:   newMergedPart(merge.Substructure{Tags: name}, redact).Lines,
-		Findings: []finding{},
+		writeReport: newWriteReport(in, out),
+		XRef:        old.XRef,
+		Name:        pos,
+		Position:    pos,
+		Before:      newMergedPart(merge.Substructure{Tags: name}, redact).Lines,
+		Findings:    []finding{},
 	}
 
 	if edit.value != nil {

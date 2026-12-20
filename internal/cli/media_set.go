@@ -32,6 +32,13 @@ type mediaSetResult struct {
 	Action string `json:"action"`
 }
 
+// mediaSetReport is what media set prints: the file written, and what it did
+// for each row, in row order.
+type mediaSetReport struct {
+	writeReport
+	Objects []mediaSetResult `json:"objects"`
+}
+
 func newMediaSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "set <file> (<xref> <path> | --batch <tsv>) -o <out>",
@@ -63,7 +70,8 @@ is "set" (an empty FILE now holds the path), "replaced" (with --replace) or
 "unchanged" (the FILE, and the FORM if given, already held it). "set" also
 covers a FILE that already held the path but whose FORM --form changed. The
 path reported is the one FILE holds: a FILE that already named the path, such
-as photos\ada.jpg for photos/ada.jpg, keeps how it spells it.
+as photos\ada.jpg for photos/ada.jpg, keeps how it spells it. --format json
+lists the same under "objects", one object per row.
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media set family.ged @O1@ photos/ada.jpg -o out.ged
@@ -123,7 +131,9 @@ Records not involved are written exactly as they were read.`,
 			}
 			w := reportWriter(cmd, out)
 			if format == formatJSON {
-				return writeJSON(w, results)
+				report := mediaSetReport{writeReport: newWriteReport(args[0], out), Objects: results}
+				report.Written = true
+				return writeJSON(w, report)
 			}
 			for _, r := range results {
 				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.Path)); err != nil {

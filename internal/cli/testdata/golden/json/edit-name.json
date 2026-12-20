@@ -2,6 +2,8 @@
   "input": "testdata/names.ged",
   "output": "TMP/001/out.ged",
   "written": true,
+  "stamped": false,
+  "stamped_from": null,
   "xref": "@I1@",
   "name": 2,
   "position": 1,
