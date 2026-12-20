@@ -940,7 +940,8 @@ upload metadata on a media record once its file is matched. The path is one
 `list <file> tags` prints, and only lines at exactly that path are removed:
 `OBJE._OID` leaves an `_OID` under an `INDI` as it is. Xrefs after the path
 limit it to the records they name, and `-` reads more from stdin, as for
-[`extract`](#extract):
+[`extract`](#extract); a line starting with `#` is skipped, so a list of
+xrefs can carry notes:
 
 ```sh
 gedcom list --vendor family.ged tags

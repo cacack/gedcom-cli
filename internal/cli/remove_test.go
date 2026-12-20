@@ -185,7 +185,7 @@ func TestRemoveUsageErrors(t *testing.T) {
 // stdin, with those given beside it, and that the file can be read only once.
 func TestRemoveRecordsFromStdin(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := runStdin(t, "@O1@\nO2\n", "remove", "--format", "json", removeGED, "OBJE._OID", "-", "-o", out)
+	code, stdout, stderr := runStdin(t, "# matched\n@O1@\n\nO2\n", "remove", "--format", "json", removeGED, "OBJE._OID", "-", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}

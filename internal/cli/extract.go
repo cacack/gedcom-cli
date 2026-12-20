@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strings"
 
 	"github.com/cacack/gedcom-go/v3/gedcom"
 	"github.com/spf13/cobra"
@@ -63,8 +64,8 @@ self-contained GEDCOM file. This is gedcom-go's bounded subset: other
 individuals are not pulled in, however they are related.
 
 An xref may be given without its @ delimiters. "-" reads more xrefs from
-stdin, separated by spaces or newlines. Every word read is taken as an xref,
-so feed it the xref column only, such as the JSON output of 'gedcom ancestors',
+stdin, separated by spaces or newlines; a line starting with # is skipped.
+Every other word read is taken as an xref, so feed it the xref column only, such as the JSON output of 'gedcom ancestors',
 'gedcom descendants' or 'gedcom list ... indi' through jq -r '.[].xref'; their
 text output carries names and flags too.
 
@@ -198,7 +199,8 @@ once the whole file is written.
 	return cmd
 }
 
-// readXRefs is the xrefs given, with "-" replaced by the xrefs on stdin.
+// readXRefs is the xrefs given, with "-" replaced by the xrefs on stdin:
+// separated by spaces or newlines, lines starting with # skipped.
 func readXRefs(stdin io.Reader, args []string) ([]string, error) {
 	if i := slices.Index(args, stdio); i >= 0 && slices.Contains(args[i+1:], stdio) {
 		return nil, usageError{errors.New(`"-" may be given only once`)}
@@ -210,11 +212,15 @@ func readXRefs(stdin io.Reader, args []string) ([]string, error) {
 			continue
 		}
 		scanner := bufio.NewScanner(stdin)
-		scanner.Split(bufio.ScanWords)
 		n := 0
 		for scanner.Scan() {
-			xrefs = append(xrefs, scanner.Text())
-			n++
+			// A line starting with # is a comment, as in a --batch file.
+			if strings.HasPrefix(scanner.Text(), "#") {
+				continue
+			}
+			fields := strings.Fields(scanner.Text())
+			xrefs = append(xrefs, fields...)
+			n += len(fields)
 		}
 		if err := scanner.Err(); err != nil {
 			return nil, fmt.Errorf("read stdin: %w", err)
