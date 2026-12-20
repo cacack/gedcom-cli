@@ -163,7 +163,7 @@ Run 'gedcom validate' on the output to check the result.`,
 		Example: `  gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
   gedcom merge-people --fold-events family.ged @I1@ @I7@ -o merged.ged
   gedcom merge-people family.ged @I1@ @I7@ @I9@ -o merged.ged
-  gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.moved[] | select(.conflict)'
+  gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
   gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged`,
 	})
 }
@@ -239,7 +239,7 @@ output to check the result.`,
 		Example: `  gedcom merge-sources family.ged @S1@ @S7@ -o merged.ged
   gedcom merge-sources family.ged @S1@ @S7@ @S9@ -o merged.ged
   gedcom merge-sources family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.dropped'
+  gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
   gedcom merge-repositories merged.ged @R1@ @R2@ -o merged2.ged`,
 	})
 }
@@ -331,7 +331,7 @@ the output to check the result.`,
 		Example: `  gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
   gedcom merge-media family.ged @O1@ @O2@ @O5@ -o merged.ged
   gedcom merge-media family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-media --format json family.ged O1 O2 -o merged.ged | jq '.dropped'`,
+  gedcom merge-media --format json family.ged O1 O2 -o merged.ged | jq '.[].dropped'`,
 	})
 }
 
@@ -370,7 +370,8 @@ a record into itself, or names a record an earlier pair dropped (a drop named
 twice) is reported, by argument or by line, and nothing is written.
 
 The report then lists each pair's lines in turn, each line starting with the
-pair's keep and drop; --format json gives an array of reports, one per pair.
+pair's keep and drop. --format json gives an array of reports, one per pair,
+for a single pair too.
 
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
@@ -508,8 +509,9 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		// One <keep> <drop> prints one report, as it always has; several
-		// pairs, or any --batch, print one per pair, labeled.
+		// One <keep> <drop> prints its report's lines unlabeled; several
+		// pairs, or any --batch, label each line with its pair. JSON is an
+		// array of reports either way.
 		batch, _ := cmd.Flags().GetString("batch")
 		many := batch != "" || len(pairs) > 1
 
@@ -567,14 +569,11 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 			return err
 		}
 		w := reportWriter(cmd, out)
-		if !many {
-			if format == formatJSON {
-				return writeJSON(w, reports[0])
-			}
-			return writeMergeText(w, reports[0], "")
-		}
 		if format == formatJSON {
 			return writeJSON(w, reports)
+		}
+		if !many {
+			return writeMergeText(w, reports[0], "")
 		}
 		for _, report := range reports {
 			if err := writeMergeText(w, report, report.Keep+"\t"+report.Drop+"\t"); err != nil {

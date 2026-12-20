@@ -355,7 +355,7 @@ through a step-parent (`PEDI OTHER`) is marked `OTHER`:
 
 ```sh
 gedcom relatives family.ged I1
-gedcom relatives --format json family.ged I1 | jq '.relatives[] | select(.relationship == "child")'
+gedcom relatives --format json family.ged I1 | jq '.[].relatives[] | select(.relationship == "child")'
 ```
 
 ```text
@@ -369,10 +369,8 @@ child	@F3@	@I10@	Jill /Sample/	1945		birth
 
 Several people can be given in one call, which reads the file once, and `-`
 reads more xrefs from stdin, as for [`extract`](#extract). Each person's lines
-follow in turn, each starting with its `self` line; `--format json` prints an
-array of the single-person objects. One xref given alone prints one object,
-as above, so a script whose list may hold one xref should send it on stdin
-to get an array every time:
+follow in turn, each starting with its `self` line. `--format json` prints an
+array with one object per person, for one person as for several:
 
 ```sh
 gedcom relatives --format json family.ged I1 I2 I3
@@ -1184,7 +1182,7 @@ two families:
 ```sh
 gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
 gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged
-gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.moved[] | select(.conflict)'
+gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
 ```
 
 ```text
@@ -1312,7 +1310,7 @@ the sources' `REPO` lines:
 ```sh
 gedcom merge-sources family.ged @S1@ @S7@ -o merged.ged
 gedcom merge-repositories merged.ged @R1@ @R2@ -o merged2.ged
-gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.dropped'
+gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
 ```
 
 ```text
@@ -1377,8 +1375,9 @@ one. Every pair is checked first: one that names a missing record or one of
 another type, merges a record into itself, or names a record an earlier pair
 dropped is reported by argument or by line, and nothing is written. The
 report lists each pair's lines in turn, each starting with the pair's keep
-and drop; `--format json` gives an array of reports, one per pair. A single
-`<keep> <drop>` prints the report above, unlabeled. On every merge command
+and drop. A single `<keep> <drop>` prints the report above, unlabeled.
+`--format json` gives an array of reports, one per pair, for a single pair
+too. On every merge command
 `--stamp` [stamps](#conventions) the header, which is otherwise written as
 read.
 

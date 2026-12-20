@@ -133,7 +133,7 @@ func TestRedactLiving(t *testing.T) {
 		{"extract json", []string{"extract", "--format", "json", living, "I3", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living"}},
 		{"validate", []string{"validate", "--min-severity", "info", living}, ExitError, []string{"INVALID_LEVEL\tLiving", "@I5@ line 46\tINVALID_DATE\tLiving"}},
 		{"merge-people", []string{"merge-people", living, "@I3@", "@I5@", "-o", out}, ExitOK, []string{"conflict\tBIRT\tLiving", "repointed\t@F2@\tFAM.CHIL"}},
-		{"merge-people json", []string{"merge-people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n        \"Living\""}},
+		{"merge-people json", []string{"merge-people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n          \"Living\""}},
 		// Each pair is redacted by its own records: Bob's lines show, Cleo's
 		// do not.
 		{"merge-people several", []string{"merge-people", living, "@I1@", "@I2@", "@I3@", "-o", out}, ExitOK, []string{"@I1@\t@I2@\tconflict\tNAME\t1 NAME Bob /Example/", "@I1@\t@I3@\tconflict\tBIRT\tLiving"}},

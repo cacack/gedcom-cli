@@ -75,24 +75,23 @@ several. So a half-sibling reached only through a step-parent (PEDI OTHER),
 or an adoptive or foster parent, is marked with that PEDI, and a half-sibling
 by birth is not.
 
---format json prints one object: "person", with the keys of 'gedcom list'
-indi (xref, name, birth, death), and "relatives", an array of objects with
-those keys plus relationship, family, pedigree and via_pedigree. The person
-is not repeated in "relatives".
+--format json prints an array with one object per person, whether one is
+given or several: "person", with the keys of 'gedcom list' indi (xref, name,
+birth, death), and "relatives", an array of objects with those keys plus
+relationship, family, pedigree and via_pedigree. The person is not repeated
+in "relatives".
 
 Several people may be given in one call, which reads the file once. An xref
 may be given without its @ delimiters. "-" reads more xrefs from stdin,
 separated by spaces or newlines, as for 'gedcom extract'. With more than one
 xref, or with "-", each person is reported once, in the order first given:
 text output prints each person's lines in turn, each starting with its self
-line, and --format json prints an array of the objects above, even when stdin
-held a single xref. A script whose list may hold one xref should send it on
-stdin to get an array every time.
+line.
 
 ` + linkRule,
 		Example: `  gedcom relatives family.ged @I1@
   gedcom relatives family.ged I1 | awk -F'\t' '$1 == "child"'
-  gedcom relatives --format json family.ged I1 | jq '.relatives[] | select(.relationship == "parent")'
+  gedcom relatives --format json family.ged I1 | jq '.[].relatives[] | select(.relationship == "parent")'
   gedcom relatives --format json family.ged I1 I2 I3
   printf '%s\n' $XREFS | gedcom relatives --format json family.ged -
   gedcom duplicates --format json old-export.ged family.ged | jq -r '.[].b.xref' | gedcom relatives --format json family.ged -`,
@@ -102,9 +101,6 @@ stdin to get an array every time.
 			if err != nil {
 				return err
 			}
-			// One xref typed as it is keeps the single-object output; any
-			// other call may name several people, so prints an array.
-			single := len(args) == 2 && args[1] != stdio
 			xrefs, err := readXRefs(cmd.InOrStdin(), args[1:])
 			if err != nil {
 				return err
@@ -134,9 +130,6 @@ stdin to get an array every time.
 				})
 			}
 			if format == formatJSON {
-				if single {
-					return writeJSON(cmd.OutOrStdout(), reports[0])
-				}
 				return writeJSON(cmd.OutOrStdout(), reports)
 			}
 			for _, report := range reports {
