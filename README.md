@@ -984,6 +984,7 @@ references (1)
   @F1@	FAM.HUSB	@I2@
 ```
 
+`--force` deletes anyway, leaving those pointers dangling in the output.
 `-` reads more xrefs from stdin, as for [`get`](#get).
 
 ### edit-name
@@ -1731,21 +1732,51 @@ From v1.0, a change that breaks any of these comes only in a new major
 version:
 
 - command and subcommand names;
-- flag names and what they mean;
+- positional arguments and their order, and what `-` reads from stdin;
+- flag names, what they mean, the values they take and their defaults;
+- the input formats: tag paths and the two table forms;
 - JSON keys, their types and the shape of each command's `--format json`
   output;
-- exit codes and their meaning, as listed in [Conventions](#conventions);
-- the content of a file a command writes, given the same input and flags;
-  gedcom-go encodes the file, so a library release that fixes its encoding
-  may still change how a line is written.
+- the `reason` and `action` tokens in JSON: one is never renamed or removed;
+- exit codes and their meaning;
+- the rest of [Conventions](#conventions): results on stdout and diagnostics
+  on stderr, stderr empty on success, inputs never modified;
+- the content of a file a command writes, given the same input and flags,
+  and text output that is itself data: `get`'s GEDCOM lines, which `put`
+  takes back, and a chart written to stdout.
 
 These may change in any release:
 
-- the wording of text output, and of error messages on stderr (errors are
-  text even with `--format json`);
-- new keys added to a JSON object;
+- the wording of other text output, its columns included, and of error
+  messages on stderr (errors are text even with `--format json`); a script
+  should read `--format json`;
+- new keys added to a JSON object, and new `reason` and `action` tokens;
 - new commands and new flags;
-- new `validate` finding codes.
+- what `gedcom --version` prints;
+- the Go packages: all of them are under `internal/`, so there is no Go API,
+  and this promise covers the command line only.
+
+### Results gedcom-go decides
+
+gedcom-go decodes, validates, converts and encodes, and these follow it. A
+gedcom-go upgrade may change them in a minor release:
+
+- `validate` finding codes: new ones, reworded messages and what a code
+  covers;
+- who is presumed living;
+- `duplicates` scores;
+- how a line is encoded in a written file.
+
+A written file differs from release to release in two places even when the
+input and flags are the same: the `VERS` line that `extract` and `combine`
+stamp is the release that wrote it, and `convert` writes the header that
+gedcom-go's converter gives it rather than the header as read.
+
+### Deprecation
+
+A command, flag or JSON key that is to go keeps working and is marked
+deprecated in its `--help` for at least one minor release, then is removed
+only in a new major version.
 
 ## Development
 
