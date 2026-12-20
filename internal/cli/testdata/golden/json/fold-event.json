@@ -1,0 +1,44 @@
+{
+  "input": "testdata/fold-event.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "folded": [
+    {
+      "xref": "@I1@",
+      "tag": "BIRT",
+      "keep": 2,
+      "drop": 1,
+      "lines": [
+        "1 BIRT",
+        "2 DATE 7 DEC 1977",
+        "2 PLAC Ohio, USA",
+        "2 SOUR @S1@"
+      ],
+      "into": [
+        "1 BIRT",
+        "2 DATE 7 DEC 1977",
+        "2 PLAC Springfield, Example, Ohio, USA",
+        "2 SOUR @S2@",
+        "2 SOUR @S1@",
+        "2 NOTE Also given as PLAC Ohio, USA"
+      ],
+      "noted": [
+        {
+          "lines": [
+            "2 PLAC Ohio, USA"
+          ],
+          "kept": [
+            "2 PLAC Springfield, Example, Ohio, USA"
+          ]
+        }
+      ]
+    }
+  ],
+  "refused": [],
+  "findings": [],
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  }
+}

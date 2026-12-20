@@ -1,0 +1,18 @@
+[
+  {
+    "xref": "@I3@",
+    "tag": "NAME",
+    "members": [
+      [
+        "1 NAME Cleo /Sample/"
+      ],
+      [
+        "1 NAME Cleo /Sample/",
+        "2 NOTE Copied from the register"
+      ],
+      [
+        "1 NAME CLEO /SAMPLE/"
+      ]
+    ]
+  }
+]

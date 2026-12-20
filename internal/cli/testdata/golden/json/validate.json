@@ -1,0 +1,53 @@
+{
+  "file": "testdata/problems.ged",
+  "min_severity": "info",
+  "counts": {
+    "error": 3,
+    "warning": 1,
+    "info": 1
+  },
+  "findings": [
+    {
+      "source": "decode",
+      "severity": "error",
+      "code": "INVALID_LEVEL",
+      "message": "invalid level number",
+      "line": 13,
+      "xref": "@I1@",
+      "context": "this line is not GEDCOM"
+    },
+    {
+      "source": "validate",
+      "severity": "error",
+      "code": "DEATH_BEFORE_BIRTH",
+      "message": "death date (1 JAN 1940) is before birth date (4 APR 1950)",
+      "line": 16,
+      "xref": "@I1@"
+    },
+    {
+      "source": "validate",
+      "severity": "error",
+      "code": "ORPHANED_FAMS",
+      "message": "FAMS reference to non-existent family @F9@",
+      "line": 18,
+      "xref": "@I1@",
+      "related_xref": "@F9@"
+    },
+    {
+      "source": "validate",
+      "severity": "warning",
+      "code": "MISSING_NAME",
+      "message": "Individual record has no NAME",
+      "line": 19,
+      "xref": "@I2@"
+    },
+    {
+      "source": "validate",
+      "severity": "info",
+      "code": "POTENTIAL_DUPLICATE",
+      "message": "Potential duplicate: Gwen Mock may be the same as Gwen Mock (96% confidence)",
+      "xref": "@I3@",
+      "related_xref": "@I4@"
+    }
+  ]
+}

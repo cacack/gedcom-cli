@@ -1,0 +1,33 @@
+{
+  "input": "testdata/fold-publ.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "records": [],
+  "folded": [
+    {
+      "xref": "@S1@",
+      "line": 7,
+      "before": "Example Publishing, Inc",
+      "after": "Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010"
+    },
+    {
+      "xref": "@S2@",
+      "line": 13,
+      "before": "Example Press",
+      "after": "Example Press, 1901"
+    },
+    {
+      "xref": "@S3@",
+      "line": 17,
+      "before": "Example Directory Company",
+      "after": "Shelbyville, Example County, Ohio, USA: Example Directory Company"
+    }
+  ],
+  "refused": [],
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": []
+}

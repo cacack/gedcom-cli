@@ -1,0 +1,23 @@
+[
+  {
+    "keep": "@R1@",
+    "drop": "@R3@",
+    "moved": [],
+    "folded": [],
+    "deduplicated": [],
+    "repointed": [],
+    "collapsed": [],
+    "stamped": false,
+    "dropped": [
+      {
+        "tag": "NAME",
+        "lines": [
+          "1 NAME Example Library"
+        ],
+        "kept": [
+          "1 NAME Example Archive"
+        ]
+      }
+    ]
+  }
+]

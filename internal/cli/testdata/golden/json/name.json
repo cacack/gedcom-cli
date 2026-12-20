@@ -1,0 +1,31 @@
+{
+  "input": "testdata/names.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "xref": "@I1@",
+  "name": 2,
+  "position": 1,
+  "before": [
+    "1 NAME Adaline /Sample/ Jr",
+    "2 TYPE aka",
+    "2 NICK Addie",
+    "2 GIVN Adaline",
+    "2 SURN Sample",
+    "2 NSFX Jr",
+    "2 SOUR @S1@"
+  ],
+  "after": [
+    "1 NAME Adaline /Sample/ Jr",
+    "2 NICK Addie",
+    "2 GIVN Adaline",
+    "2 SURN Sample",
+    "2 NSFX Jr",
+    "2 SOUR @S1@"
+  ],
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": []
+}

@@ -2,7 +2,6 @@ package cli
 
 import (
 	"encoding/json"
-	"flag"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -389,8 +388,6 @@ const everyType = "testdata/every-type.ged"
 // everyTypeArgs names every record in everyType, in file order.
 var everyTypeArgs = []string{"HEAD", "@U1@", "@I1@", "@I2@", "@F1@", "@S1@", "@R1@", "@O1@", "@N1@", "@N2@"}
 
-var updateGolden = flag.Bool("update", false, "rewrite the golden files from the current output")
-
 // TestGetJSONGolden pins get's JSON for one record of every type, so a
 // gedcom-go upgrade that changes it fails. Run with -update to rewrite it.
 func TestGetJSONGolden(t *testing.T) {
@@ -399,14 +396,7 @@ func TestGetJSONGolden(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	if *updateGolden {
-		if err := os.WriteFile(golden, []byte(stdout), 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if want := readFile(t, golden); stdout != want {
-		t.Errorf("stdout =\n%s\nwant %s:\n%s", stdout, golden, want)
-	}
+	checkGolden(t, golden, stdout)
 }
 
 // TestGetJSONKeysLowercase checks that no key in get's JSON, at any depth,

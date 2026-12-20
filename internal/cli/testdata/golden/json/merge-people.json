@@ -1,0 +1,83 @@
+[
+  {
+    "keep": "@I1@",
+    "drop": "@I2@",
+    "moved": [
+      {
+        "tag": "BIRT",
+        "lines": [
+          "1 BIRT",
+          "2 DATE 1802",
+          "2 SOUR @S1@"
+        ],
+        "conflict": true
+      },
+      {
+        "tag": "DEAT",
+        "lines": [
+          "1 DEAT",
+          "2 DATE 14 NOV 1878"
+        ]
+      },
+      {
+        "tag": "FAMS",
+        "lines": [
+          "1 FAMS @F2@"
+        ]
+      },
+      {
+        "tag": "NOTE",
+        "lines": [
+          "1 NOTE Recorded twice in the parish register"
+        ]
+      }
+    ],
+    "folded": [],
+    "deduplicated": [
+      {
+        "tag": "NAME",
+        "lines": [
+          "1 NAME Ada /Example/"
+        ]
+      },
+      {
+        "tag": "SEX",
+        "lines": [
+          "1 SEX F"
+        ]
+      },
+      {
+        "tag": "FAMC",
+        "lines": [
+          "1 FAMC @F3@"
+        ]
+      }
+    ],
+    "repointed": [
+      {
+        "xref": "@I6@",
+        "path": "INDI.ASSO"
+      },
+      {
+        "xref": "@F2@",
+        "path": "FAM.WIFE"
+      }
+    ],
+    "collapsed": [
+      {
+        "xref": "@F3@",
+        "path": "FAM.CHIL"
+      }
+    ],
+    "stamped": false,
+    "candidates": [
+      {
+        "partner": "@I3@",
+        "families": [
+          "@F1@",
+          "@F2@"
+        ]
+      }
+    ]
+  }
+]
