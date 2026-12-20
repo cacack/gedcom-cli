@@ -43,13 +43,10 @@ func TestRelativesJSON(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	var got struct {
+	got := oneReport[struct {
 		Person    map[string]any   `json:"person"`
 		Relatives []map[string]any `json:"relatives"`
-	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not a JSON object: %v\n%s", err, stdout)
-	}
+	}](t, stdout)
 	wantPerson := map[string]any{"xref": "@I1@", "name": "Ann /Example/", "birth": "4 APR 1920", "death": "1 JAN 1990", "living": false}
 	if !reflect.DeepEqual(got.Person, wantPerson) {
 		t.Errorf("person = %v\nwant %v", got.Person, wantPerson)
@@ -204,8 +201,8 @@ func TestRelativesSeveral(t *testing.T) {
 	}
 }
 
-// TestRelativesSeveralJSON checks that several people print as an array of
-// the single-person object, one per person.
+// TestRelativesSeveralJSON checks that several people print as an array with
+// one object per person, the same object one person alone is given.
 func TestRelativesSeveralJSON(t *testing.T) {
 	code, stdout, stderr := run(t, "relatives", "--format", "json", families, "I1", "I13")
 	if code != ExitOK || stderr != "" {
@@ -219,10 +216,7 @@ func TestRelativesSeveralJSON(t *testing.T) {
 		t.Fatalf("got %+v, want @I1@ then @I13@", got)
 	}
 	_, one, _ := run(t, "relatives", "--format", "json", families, "I1")
-	var single relativesReport
-	if err := json.Unmarshal([]byte(one), &single); err != nil {
-		t.Fatalf("single-xref output is not a JSON object: %v\n%s", err, one)
-	}
+	single := oneReport[relativesReport](t, one)
 	if !reflect.DeepEqual(got[0], single) {
 		t.Errorf("got[0] = %+v\nwant the single-xref object %+v", got[0], single)
 	}
@@ -312,10 +306,7 @@ func TestRelativesStepHalfSibling(t *testing.T) {
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
-	var got relativesReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatal(err)
-	}
+	got := oneReport[relativesReport](t, stdout)
 	marks := map[string]string{}
 	for _, r := range got.Relatives {
 		if r.Relationship == relHalfSibling {

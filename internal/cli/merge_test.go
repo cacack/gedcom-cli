@@ -96,10 +96,7 @@ func TestMergePeopleText(t *testing.T) {
 
 func TestMergePeopleJSON(t *testing.T) {
 	_, stdout := runMerge(t, "merge-people", mergeFixture, "--format", "json", "I1", "I2")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	if got.Keep != "@I1@" || got.Drop != "@I2@" {
 		t.Errorf("keep, drop = %s, %s", got.Keep, got.Drop)
 	}
@@ -228,10 +225,7 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "merge-people", in, "--fold-events", "--format", "json", "I1", "I2")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	wantFolded := []mergedFold{{
 		Tag:   "BIRT",
 		Lines: []string{"1 BIRT", "2 DATE 07 Dec 1977", "2 SOUR @S2@", "2 NOTE Baptism register"},
@@ -279,10 +273,7 @@ func TestMergeFamiliesFoldEvents(t *testing.T) {
 
 	// JSON reports the same fold.
 	_, stdout = runMerge(t, "merge-families", in, "--fold-events", "--format", "json", "F1", "F2")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	marr := mergedFold{Tag: "MARR", Lines: []string{"1 MARR", "2 DATE 05 May 2000", "2 PLAC Newtown"}, Into: []string{"1 MARR", "2 DATE 5 MAY 2000", "2 PLAC Newtown"}}
 	if len(got.Folded) != 1 || !reflect.DeepEqual(got.Folded[0], marr) {
 		t.Errorf("folded = %+v, want [%+v]", got.Folded, marr)
@@ -370,10 +361,7 @@ func TestMergeFamilies(t *testing.T) {
 
 	// A differing spouse is a conflict.
 	_, stdout = runMerge(t, "merge-families", mergeFixture, "--format", "json", "F1", "F3")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	husb := mergedPart{Tag: "HUSB", Lines: []string{"1 HUSB @I7@"}, Conflict: true}
 	if len(got.Moved) == 0 || !reflect.DeepEqual(got.Moved[0], husb) || got.Candidates != nil {
 		t.Errorf("report = %+v, want moved[0] = %+v and no candidates", got, husb)
@@ -603,10 +591,7 @@ func TestMergeSourcesConflicts(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "merge-sources", sourcesFixture, "--format", "json", "S1", "S3")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	titl := mergedConflict{Tag: "TITL", Lines: []string{"1 TITL Example parish register, 1800-1850"}, Kept: []string{"1 TITL Example parish register"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{titl}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, titl)
@@ -654,10 +639,7 @@ func TestMergeRepositories(t *testing.T) {
 
 	// A different name is dropped, and reported with keep's.
 	_, stdout = runMerge(t, "merge-repositories", sourcesFixture, "--format", "json", "R1", "R3")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	name := mergedConflict{Tag: "NAME", Lines: []string{"1 NAME Example Library"}, Kept: []string{"1 NAME Example Archive"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{name}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, name)
@@ -720,10 +702,7 @@ func TestMergeMedia(t *testing.T) {
 	}
 
 	_, stdout = runMerge(t, "merge-media", mergeMediaFixture, "--format", "json", "O1", "O3")
-	var got mergeReport
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
-	}
+	got := oneReport[mergeReport](t, stdout)
 	resn := mergedConflict{Tag: "RESN", Lines: []string{"1 RESN CONFIDENTIAL"}, Kept: []string{"1 RESN PRIVACY"}}
 	if got.Dropped == nil || !reflect.DeepEqual(*got.Dropped, []mergedConflict{resn}) {
 		t.Errorf("dropped = %+v, want [%+v]", got.Dropped, resn)

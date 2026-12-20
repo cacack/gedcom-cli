@@ -18,6 +18,20 @@ func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return code, out.String(), errOut.String()
 }
 
+// oneReport reads stdout as the JSON array of one report that a command
+// writes for one person or one pair, as it writes an array for several.
+func oneReport[T any](t *testing.T, stdout string) T {
+	t.Helper()
+	var got []T
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
+	}
+	if len(got) != 1 {
+		t.Fatalf("stdout holds %d reports, want 1:\n%s", len(got), stdout)
+	}
+	return got[0]
+}
+
 func TestInfoText(t *testing.T) {
 	code, stdout, stderr := run(t, "info", sample)
 	if code != ExitOK {
