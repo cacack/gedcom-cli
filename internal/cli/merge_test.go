@@ -252,6 +252,123 @@ func TestMergePeopleFoldEvents(t *testing.T) {
 	}
 }
 
+// TestMergePeopleLinksOnly takes only the second Ada's family links: keep's
+// lines are as they were but for the FAMS added, every other substructure of
+// drop is reported as discarded, and every pointer to drop names keep.
+func TestMergePeopleLinksOnly(t *testing.T) {
+	out, stdout := runMerge(t, "merge-people", mergeFixture, "--links-only", "I1", "I2")
+	want := "moved\tFAMS\t1 FAMS @F2@\n" +
+		"deduplicated\tFAMC\t1 FAMC @F3@\n" +
+		"discarded\tNAME\t1 NAME Ada /Example/\n" +
+		"discarded\tSEX\t1 SEX F\n" +
+		"discarded\tBIRT\t1 BIRT | 2 DATE 1802 | 2 SOUR @S1@\n" +
+		"discarded\tDEAT\t1 DEAT | 2 DATE 14 NOV 1878\n" +
+		"discarded\tNOTE\t1 NOTE Recorded twice in the parish register\n" +
+		"repointed\t@I6@\tINDI.ASSO\n" +
+		"repointed\t@F2@\tFAM.WIFE\n" +
+		"collapsed\t@F3@\tFAM.CHIL\n" +
+		"candidate\t@I3@\t@F1@\t@F2@\n"
+	if stdout != want {
+		t.Errorf("stdout:\n%s\nwant:\n%s", stdout, want)
+	}
+	assertValid(t, out)
+	doc, err := decodeFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pointedXRefs(doc)["@I2@"] {
+		t.Error("a record still points at @I2@")
+	}
+	code, stdout, _ := run(t, "get", out, "@I1@", "@F2@")
+	wantRecords := "0 @I1@ INDI\n1 NAME Ada /Example/\n1 SEX F\n1 BIRT\n2 DATE 3 MAR 1801\n" +
+		"1 FAMS @F1@\n1 FAMS @F2@\n1 FAMC @F3@\n" +
+		"0 @F2@ FAM\n1 HUSB @I3@\n1 WIFE @I1@\n1 CHIL @I5@\n1 MARR\n2 DATE 1820\n"
+	if code != ExitOK || stdout != wantRecords {
+		t.Errorf("get = %q, want %q", stdout, wantRecords)
+	}
+
+	_, stdout = runMerge(t, "merge-people", mergeFixture, "--links-only", "--format", "json", "I1", "I2")
+	got := oneReport[mergeReport](t, stdout)
+	wantDiscarded := []mergedPart{
+		{Tag: "NAME", Lines: []string{"1 NAME Ada /Example/"}},
+		{Tag: "SEX", Lines: []string{"1 SEX F"}},
+		{Tag: "BIRT", Lines: []string{"1 BIRT", "2 DATE 1802", "2 SOUR @S1@"}},
+		{Tag: "DEAT", Lines: []string{"1 DEAT", "2 DATE 14 NOV 1878"}},
+		{Tag: "NOTE", Lines: []string{"1 NOTE Recorded twice in the parish register"}},
+	}
+	if got.Discarded == nil || !reflect.DeepEqual(*got.Discarded, wantDiscarded) {
+		t.Errorf("discarded = %+v, want %+v", got.Discarded, wantDiscarded)
+	}
+	// Without the flag there is no discarded key.
+	if _, stdout = runMerge(t, "merge-people", mergeFixture, "--format", "json", "I1", "I2"); strings.Contains(stdout, "discarded") {
+		t.Errorf("without --links-only, the report has a discarded key:\n%s", stdout)
+	}
+
+	// Several pairs, by argument or --batch, give the runs one pair at a time.
+	one, oneOut := runMerge(t, "merge-people", mergeFixture, "--links-only", "I1", "I2")
+	two, twoOut := runMerge(t, "merge-people", one, "--links-only", "I1", "I3")
+	var wantReport string
+	for line := range strings.Lines(oneOut) {
+		wantReport += "@I1@\t@I2@\t" + line
+	}
+	for line := range strings.Lines(twoOut) {
+		wantReport += "@I1@\t@I3@\t" + line
+	}
+	pairs := writeTemp(t, "pairs.tsv", "I1\tI2\nI1\tI3\n")
+	for _, args := range [][]string{{"I1", "I2", "I3"}, {"--batch", pairs}} {
+		out, stdout := runMerge(t, "merge-people", mergeFixture, append([]string{"--links-only"}, args...)...)
+		assertSameFile(t, out, two)
+		if stdout != wantReport {
+			t.Errorf("%v: stdout:\n%s\nwant:\n%s", args, stdout, wantReport)
+		}
+	}
+
+	// Every pair is checked before anything is merged: each drop without
+	// family links is named, by line. A keep given links by an earlier pair
+	// may then be dropped.
+	input, err := os.ReadFile(mergeFixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	noLinks := writeTemp(t, "nolinks.ged", strings.Replace(string(input), "1 NAME Emil /Example/\n1 SEX M\n1 FAMC @F2@\n", "1 NAME Emil /Example/\n1 SEX M\n", 1))
+	bad := writeTemp(t, "bad.tsv", "I1\tI6\nI1\tI2\nI1\tI5\n")
+	code, stdout, stderr := run(t, "merge-people", "--links-only", noLinks, "--batch", bad, "-o", filepath.Join(t.TempDir(), "out.ged"))
+	wantErr := "gedcom: " + bad + " line 1: @I6@ has no family links (FAMC, FAMS) for --links-only to take\n" +
+		bad + " line 3: @I5@ has no family links (FAMC, FAMS) for --links-only to take\n"
+	if code != ExitError || stdout != "" || stderr != wantErr {
+		t.Errorf("exit = %d, stdout = %q, stderr:\n%s\nwant:\n%s", code, stdout, stderr, wantErr)
+	}
+	chain := writeTemp(t, "chain.tsv", "I6\tI2\nI1\tI6\n")
+	out, _ = runMerge(t, "merge-people", mergeFixture, "--links-only", "--batch", chain)
+	assertValid(t, out)
+
+	// Ida is presumed living, so --redact-living hides the discarded lines.
+	living := strings.Replace(foldFixture, "0 @I2@ INDI\n", "0 @I2@ INDI\n1 FAMC @F9@\n", 1)
+	in := writeTemp(t, "living.ged", strings.Replace(living, "0 TRLR\n", "0 @F9@ FAM\n1 CHIL @I2@\n0 TRLR\n", 1))
+	code, stdout, stderr = run(t, "--redact-living", "--reference-year", referenceYear, "merge-people", "--links-only", in, "I1", "I2", "-o", filepath.Join(t.TempDir(), "out.ged"))
+	wantRedacted := "moved\tFAMC\tLiving\n" +
+		"discarded\tNAME\tLiving\n" +
+		"discarded\tSEX\tLiving\n" +
+		"discarded\tBIRT\tLiving\n" +
+		"discarded\tCHR\tLiving\n" +
+		"repointed\t@F9@\tFAM.CHIL\n"
+	if code != ExitOK || stdout != wantRedacted {
+		t.Errorf("redacted: exit = %d, stderr = %q, stdout:\n%s\nwant:\n%s", code, stderr, stdout, wantRedacted)
+	}
+
+	// The lines under a family link are carried with it, even after a
+	// discarded substructure, and are not reported as discarded.
+	pedi := strings.Replace(foldFixture, "2 NOTE Baptism register\n", "2 NOTE Baptism register\n1 FAMC @F9@\n2 PEDI adopted\n", 1)
+	in = writeTemp(t, "pedi.ged", strings.Replace(pedi, "0 TRLR\n", "0 @F9@ FAM\n1 CHIL @I2@\n0 TRLR\n", 1))
+	out, stdout = runMerge(t, "merge-people", in, "--links-only", "I1", "I2")
+	if !strings.Contains(stdout, "moved\tFAMC\t1 FAMC @F9@ | 2 PEDI adopted\n") || !strings.Contains(stdout, "discarded\tBIRT\t1 BIRT | 2 DATE 07 Dec 1977 | 2 SOUR @S2@ | 2 NOTE Baptism register\n") {
+		t.Errorf("stdout:\n%s", stdout)
+	}
+	if code, stdout, _ := run(t, "get", out, "@I1@"); code != ExitOK || !strings.HasSuffix(stdout, "1 FAMC @F9@\n2 PEDI adopted\n") {
+		t.Errorf("get @I1@ = %q, want it to end with the FAMC and its PEDI", stdout)
+	}
+}
+
 // TestMergeFamiliesFoldEvents folds a marriage on the same date, written two
 // ways, the place only drop's has joining keep's.
 func TestMergeFamiliesFoldEvents(t *testing.T) {
@@ -455,6 +572,10 @@ func TestMergeUsage(t *testing.T) {
 		{"missing media", []string{"merge-media", mergeMediaFixture, "O9", "O1", "-o", out}, ExitError, "no such record: @O9@"},
 		{"source to merge-media", []string{"merge-media", mergeMediaFixture, "O1", "S1", "-o", out}, ExitError, "@S1@ is a SOUR record; want a multimedia record"},
 		{"fold-events on merge-media", []string{"merge-media", "--fold-events", mergeMediaFixture, "O1", "O2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
+		{"links-only with fold-events", []string{"merge-people", "--links-only", "--fold-events", mergeFixture, "I1", "I2", "-o", out}, ExitUsage, "give --links-only or --fold-events, not both"},
+		{"links-only without links", []string{"merge-people", "--links-only", mergeFixture, "I1", "I6", "-o", out}, ExitError, "@I6@ has no family links (FAMC, FAMS) for --links-only to take"},
+		{"links-only without links, several", []string{"merge-people", "--links-only", mergeFixture, "I1", "I6", "I2", "I7", "-o", out}, ExitError, "argument 3 (I6): @I6@ has no family links"},
+		{"links-only on merge-families", []string{"merge-families", "--links-only", mergeFixture, "F1", "F2", "-o", out}, ExitUsage, "unknown flag: --links-only"},
 		{"fold-events on merge-sources", []string{"merge-sources", "--fold-events", sourcesFixture, "S1", "S2", "-o", out}, ExitUsage, "unknown flag: --fold-events"},
 	}
 	for _, tt := range tests {

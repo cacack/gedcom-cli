@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/cacack/gedcom-go/v3/decoder"
 	"github.com/cacack/gedcom-go/v3/gedcom"
 	"github.com/cacack/gedcom-go/v3/merge"
 	"github.com/spf13/cobra"
@@ -26,10 +27,13 @@ type mergeKind struct {
 	// dropped is set for a record the library may leave lines of drop's out
 	// of (RecordMergeReport.Conflicts), which the report then lists.
 	dropped bool
+	// linksOnly is set for a record whose family links --links-only takes
+	// alone.
+	linksOnly bool
 }
 
 var (
-	mergePeople       = mergeKind{recordType: gedcom.RecordTypeIndividual, noun: "an individual", merge: merge.Individuals, foldEvents: true}
+	mergePeople       = mergeKind{recordType: gedcom.RecordTypeIndividual, noun: "an individual", merge: merge.Individuals, foldEvents: true, linksOnly: true}
 	mergeFamilies     = mergeKind{recordType: gedcom.RecordTypeFamily, noun: "a family", merge: merge.Families, onePointer: map[string]bool{"HUSB": true, "WIFE": true}, foldEvents: true}
 	mergeSources      = mergeKind{recordType: gedcom.RecordTypeSource, noun: "a source", merge: merge.Sources, dropped: true}
 	mergeRepositories = mergeKind{recordType: gedcom.RecordTypeRepository, noun: "a repository", merge: merge.Repositories, dropped: true}
@@ -100,6 +104,8 @@ type mergeReport struct {
 	// Dropped is set by merge-sources, merge-repositories and merge-media
 	// only.
 	Dropped *[]mergedConflict `json:"dropped,omitempty"`
+	// Discarded is set by merge-people --links-only only.
+	Discarded *[]mergedPart `json:"discarded,omitempty"`
 }
 
 func newMergePeopleCmd() *cobra.Command {
@@ -131,6 +137,21 @@ one of keep's is folded into it instead of moved beside it: keep's lines
 stay, and each line of drop's that keep's lacks (a citation, a note, a place
 keep's has none of) is added.
 
+With --links-only, only drop's family links (FAMC and FAMS, with the lines
+under them, such as PEDI) are added under keep; every other substructure of
+drop (names, events, notes, citations) is discarded and reported as
+discarded; with --format json, "discarded" is then always present, empty
+when drop held only family links. Every pointer to drop is still rewritten
+to name keep. Use it when
+the file drop came from is trusted for its people's links, but not for what
+it says about a person keep already records, as after 'gedcom combine'. A
+drop with no family links is refused, and nothing is written: every pair
+is checked before anything is merged. It cannot be
+given with --fold-events, as there are no events to fold. A record only a
+discarded line pointed at, such as a source cited under a discarded BIRT, is
+not removed, and 'gedcom validate' does not report it: 'gedcom refs' lists
+nothing for it, and 'gedcom delete' removes it.
+
 ` + sameEventHelp + `
 
 Events that differ in any of these are moved and reported as conflicts:
@@ -149,6 +170,8 @@ The report lists, one per line and tab-separated:
                               too, folded into keep's; into is keep's once
                               every fold into it is done
   deduplicated  tag, lines    not moved, keep already held the same lines
+  discarded     tag, lines    with --links-only, a substructure of drop not
+                              carried: the output lacks it
   repointed     xref, path    a pointer that named drop and now names keep
   collapsed     xref, path    a pointer to drop removed as a repeat
   candidate     partner, families
@@ -163,6 +186,7 @@ Run 'gedcom validate' on the output to check the result.`,
 		Example: `  gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
   gedcom merge-people --fold-events family.ged @I1@ @I7@ -o merged.ged
   gedcom merge-people family.ged @I1@ @I7@ @I9@ -o merged.ged
+  gedcom merge-people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
   gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
   gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged`,
 	})
@@ -515,6 +539,18 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 		batch, _ := cmd.Flags().GetString("batch")
 		many := batch != "" || len(pairs) > 1
 
+		fold := false
+		if kind.foldEvents {
+			fold, _ = cmd.Flags().GetBool("fold-events")
+		}
+		linksOnly := false
+		if kind.linksOnly {
+			linksOnly, _ = cmd.Flags().GetBool("links-only")
+		}
+		if fold && linksOnly {
+			return usageError{errors.New("--links-only takes no events from drop, so there are none to fold: give --links-only or --fold-events, not both")}
+		}
+
 		res, err := decodeForWrite(args[0])
 		if err != nil {
 			return err
@@ -524,26 +560,46 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 		if err != nil {
 			return err
 		}
+		if linksOnly {
+			if err := checkFamilyLinks(doc, pairs, xrefs, many); err != nil {
+				return err
+			}
+		}
 
-		fold := false
-		if kind.foldEvents {
-			fold, _ = cmd.Flags().GetBool("fold-events")
+		// pairErr names the pair an error of a run of several is about.
+		pairErr := func(pair mergePair, err error) error {
+			if many {
+				return fmt.Errorf("%s: %w", pair.label, err)
+			}
+			return err
 		}
 		reports := make([]*mergeReport, 0, len(xrefs))
 		for i, pair := range xrefs {
 			keep, drop := doc.GetRecord(pair[0]), doc.GetRecord(pair[1])
+			// Who is presumed living is read before drop loses its events.
+			hidden := hiddenRecords(doc, presumedLiving(doc, opts.cfg))
+			var discarded []merge.Substructure
+			if linksOnly {
+				// This edits doc's drop, which the merge below removes.
+				discarded = keepFamilyLinks(drop)
+				decoder.SyncEntities(doc)
+			}
 			merged, libReport, err := kind.merge(doc, keep.XRef, drop.XRef, merge.RecordMergeOptions{FoldEvents: fold})
 			if err != nil {
-				if many {
-					return fmt.Errorf("%s: %w", pairs[i].label, err)
-				}
-				return err
+				return pairErr(pairs[i], err)
 			}
-			hidden := hiddenRecords(doc, presumedLiving(doc, opts.cfg))
 			// The lines under a collapsed link are its record's, which the
 			// library's report does not name: any hidden one hides them all.
 			hiddenLink := slices.ContainsFunc(libReport.Collapsed, func(ref gedcom.Reference) bool { return hidden[doc.GetRecord(ref.XRef)] })
-			report := newMergeReport(doc, kind, keep, libReport, opts.redact && (hidden[keep] || hidden[drop]), opts.redact && hiddenLink)
+			redact := opts.redact && (hidden[keep] || hidden[drop])
+			report := newMergeReport(doc, kind, keep, libReport, redact, opts.redact && hiddenLink)
+			if linksOnly {
+				parts := make([]mergedPart, 0, len(discarded))
+				for _, s := range discarded {
+					parts = append(parts, newMergedPart(s, redact))
+				}
+				report.Discarded = &parts
+			}
 			if kind.recordType == gedcom.RecordTypeIndividual {
 				candidates := familyCandidates(merged, keep.XRef)
 				report.Candidates = &candidates
@@ -588,12 +644,75 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 	if kind.foldEvents {
 		cmd.Flags().Bool("fold-events", false, "fold an event of drop into keep's record of the same event, instead of adding it beside it")
 	}
+	if kind.linksOnly {
+		cmd.Flags().Bool("links-only", false, "take only drop's family links (FAMC, FAMS); discard and report its other substructures")
+	}
 	return cmd
+}
+
+// familyLinkTags are the level-1 tags --links-only carries from drop.
+var familyLinkTags = map[string]bool{"FAMC": true, "FAMS": true}
+
+// checkFamilyLinks returns an error naming every pair, of xrefs as
+// checkPairs returned them, whose drop has no family link once the pairs
+// before it are merged with --links-only: gedcom-go merges no record left
+// without lines. A keep has links once a drop with links is merged into it.
+// With labeled, each error names its pair.
+func checkFamilyLinks(doc *gedcom.Document, pairs []mergePair, xrefs [][2]string, labeled bool) error {
+	gained := map[string]bool{}
+	var errs []string
+	for i, pair := range xrefs {
+		keep, drop := pair[0], pair[1]
+		if !gained[drop] && !slices.ContainsFunc(doc.GetRecord(drop).Tags, func(tag *gedcom.Tag) bool { return tag.Level == 1 && familyLinkTags[tag.Tag] }) {
+			msg := drop + " has no family links (FAMC, FAMS) for --links-only to take"
+			if labeled {
+				msg = pairs[i].label + ": " + msg
+			}
+			errs = append(errs, msg)
+			continue
+		}
+		gained[keep] = true
+	}
+	if len(errs) == 0 {
+		return nil
+	}
+	return errors.New(strings.Join(errs, "\n"))
+}
+
+// keepFamilyLinks removes every level-1 substructure of record but its family
+// links, and returns the removed ones, with the lines under them, in the
+// record's order.
+func keepFamilyLinks(record *gedcom.Record) []merge.Substructure {
+	var removed []merge.Substructure
+	tags := map[string]bool{} // the level-1 tags removed
+	// Each level-1 line starts a substructure, which the lines under it
+	// belong to: discarding is whether the current one is removed.
+	discarding := false
+	for _, tag := range record.Tags {
+		if tag.Level == 1 {
+			discarding = !familyLinkTags[tag.Tag]
+			if discarding {
+				removed = append(removed, merge.Substructure{Tags: []*gedcom.Tag{tag}})
+				tags[tag.Tag] = true
+			}
+			continue
+		}
+		if discarding {
+			last := &removed[len(removed)-1]
+			last.Tags = append(last.Tags, tag)
+		}
+	}
+	for tag := range tags {
+		record.RemoveChildren(nil, tag)
+	}
+	return removed
 }
 
 // newMergeReport is the library's report as the merge commands print it.
 // keep is the kept record as it was before the merge, in doc: the merge
-// functions never modify doc, they merge a copy. With redact, the
+// functions never modify doc, they merge a copy. (--links-only removes
+// lines of drop's from doc before the merge; keep's are never touched.)
+// With redact, the
 // substructures' lines are hidden; with redactLinks, those of the dropped
 // lines under a collapsed link (merge-media's, below level 1).
 func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r *merge.RecordMergeReport, redact, redactLinks bool) *mergeReport {
@@ -734,6 +853,11 @@ func writeMergeText(w io.Writer, r *mergeReport, prefix string) error {
 	}
 	for _, p := range r.Deduplicated {
 		lines = append(lines, "deduplicated\t"+p.Tag+"\t"+strings.Join(p.Lines, " | "))
+	}
+	if r.Discarded != nil {
+		for _, p := range *r.Discarded {
+			lines = append(lines, "discarded\t"+p.Tag+"\t"+strings.Join(p.Lines, " | "))
+		}
 	}
 	for _, ref := range r.Repointed {
 		lines = append(lines, "repointed\t"+ref.XRef+"\t"+ref.Path)
