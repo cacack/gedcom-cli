@@ -42,6 +42,11 @@ func Run(args []string, stdout, stderr io.Writer) int {
 // runWithStdin is Run reading stdin from stdin, or from os.Stdin when it is
 // nil.
 func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	stdout, flushStdout := terminalSafe(stdout)
+	defer flushStdout()
+	stderr, flushStderr := terminalSafe(stderr)
+	defer flushStderr()
+
 	root := newRootCmd()
 	root.SetArgs(args)
 	if stdin != nil {
