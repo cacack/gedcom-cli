@@ -18,7 +18,7 @@ type hoistReport struct {
 	Output  string `json:"output"`
 	Written bool   `json:"written"`
 	Path    string `json:"path"`
-	// Records is the xrefs --records or --records-from named; empty when
+	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
 	Records []string `json:"records"`
 	// Moved is the number of lines at Path moved to their record; Dropped
@@ -40,7 +40,7 @@ type hoistChange struct {
 
 func newHoistCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "hoist <file> <path> -o <out>",
+		Use:   "hoist <file> <path> [<xref|->...] -o <out>",
 		Short: "Move every line at one tag path up to its record, with the lines under it, writing a new file",
 		Long: `Move every line at a tag path, with every line under it, up to the record
 it is in, and write the result to --output. The input file is never changed.
@@ -60,8 +60,8 @@ A moved structure equal to one already at the record, with the same tag,
 value and lines under it, line for line, is dropped rather than repeated, as
 gedcom-go's Record.MoveToParent compares them. The report counts it.
 
---records and --records-from limit the edit to the records named, as for
-'gedcom remove'. An xref the file does not define, or that names a record of
+Xrefs after the path limit the edit to the records they name, and "-" reads
+more from stdin, as for 'gedcom remove'. An xref the file does not define, or that names a record of
 another type than the path's, is an error and nothing is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
@@ -81,9 +81,9 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom validate family.ged
   gedcom hoist family.ged INDI.SEX.SOUR -o out.ged
-  gedcom hoist family.ged INDI.SEX.SOUR --records @I1@,@I2@ -o out.ged
+  gedcom hoist family.ged INDI.SEX.SOUR @I1@ @I2@ -o out.ged
   gedcom hoist --format json family.ged INDI.SEX.SOUR -o out.ged | jq .changed`,
-		Args: exactArgs(2),
+		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
@@ -104,7 +104,7 @@ and the report to stderr.`,
 			if len(path) < 3 {
 				return usageError{fmt.Errorf("invalid path %q: a line at it is at its record already; want two tags or more below the record, such as INDI.SEX.SOUR", args[1])}
 			}
-			xrefs, err := readRemoveRecords(cmd)
+			xrefs, err := recordArgs(cmd, args[2:])
 			if err != nil {
 				return err
 			}
@@ -132,8 +132,6 @@ and the report to stderr.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().StringSlice("records", nil, "only the records with these xrefs; comma-separated or repeated")
-	cmd.Flags().String("records-from", "", "only the records whose xrefs this file lists, one per line")
 	return cmd
 }
 

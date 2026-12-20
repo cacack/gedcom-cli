@@ -22,7 +22,7 @@ type foldPublReport struct {
 	Input   string `json:"input"`
 	Output  string `json:"output"`
 	Written bool   `json:"written"`
-	// Records is the xrefs --records or --records-from named; empty when
+	// Records is the xrefs the command line named; empty when
 	// every source record was searched.
 	Records []string `json:"records"`
 	// Folded are the PUBL lines changed, in file order; when Written is
@@ -68,7 +68,7 @@ type foldPublEdit struct {
 
 func newFoldPublCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "fold-publ <file> [--records <xrefs> | --records-from <file>] -o <out>",
+		Use:   "fold-publ <file> [<xref|->...] -o <out>",
 		Short: "Fold a source's PUBL DATE and PLAC into the PUBL text, writing a new file",
 		Long: `Fold the DATE and PLAC lines under each source record's PUBL into the
 PUBL's value, and write the result to --output. The input file is never
@@ -88,12 +88,11 @@ and CONT lines folded in, and the PUBL is written back split as the file's
 GEDCOM version requires. The DATE and PLAC lines are removed. A PUBL with
 neither, and a source with no PUBL, is unchanged.
 
---records limits the edit to the source records named, comma-separated or
-repeated; --records-from reads them from a file, one xref per line, skipping
-blank lines and lines starting with #; a file that lists none is an error. An
-xref may be given without its @ delimiters. An xref the file does not define,
-or that names a record other than a source, is an error and nothing is
-written.
+Xrefs after the file limit the edit to the source records they name; "-"
+reads more from stdin, separated by spaces or newlines, as for 'gedcom
+extract'. An xref may be given without its @ delimiters. An xref the file
+does not define, or that names a record other than a source, is an error and
+nothing is written.
 
 A DATE or PLAC refused, with its record and input line, stops the write with
 exit code 1:
@@ -126,9 +125,9 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom validate family.ged
   gedcom fold-publ family.ged -o out.ged
-  gedcom fold-publ family.ged --records @S1@,@S2@ -o out.ged
+  gedcom fold-publ family.ged @S1@ @S2@ -o out.ged
   gedcom fold-publ --format json family.ged -o out.ged | jq .folded`,
-		Args: exactArgs(1),
+		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
@@ -142,7 +141,7 @@ and the report to stderr.`,
 			if err != nil {
 				return err
 			}
-			xrefs, err := readRemoveRecords(cmd)
+			xrefs, err := recordArgs(cmd, args[1:])
 			if err != nil {
 				return err
 			}
@@ -170,8 +169,6 @@ and the report to stderr.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().StringSlice("records", nil, "only the source records with these xrefs; comma-separated or repeated")
-	cmd.Flags().String("records-from", "", "only the source records whose xrefs this file lists, one per line")
 	return cmd
 }
 

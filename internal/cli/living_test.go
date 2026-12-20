@@ -123,7 +123,7 @@ func TestRedactLiving(t *testing.T) {
 		{"list plac json", []string{"list", "--format", "json", living, "plac"}, ExitOK, []string{`"place": "Oldtown, Example County"`, `"count": 2`}},
 		// Only Ann's and Bob's lines, and the family of theirs, are counted.
 		{"list tags", []string{"list", living, "tags"}, ExitOK, []string{"2\tINDI.NAME\n", "1\tFAM.MARR.PLAC\n"}},
-		{"list values", []string{"list", "--format", "json", "--tag", "INDI.BIRT.PLAC", living, "values"}, ExitOK, []string{`"value": "Oldtown, Example County"`, `"count": 1`}},
+		{"list values", []string{"list", "--format", "json", living, "values", "INDI.BIRT.PLAC"}, ExitOK, []string{`"value": "Oldtown, Example County"`, `"count": 1`}},
 		// Cleo's (@I3@) birthplace is hidden; Ann's shows.
 		{"list with", []string{"list", "--with", "INDI.BIRT.PLAC", "--with", "INDI.RESI.ADDR", living, "indi"}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue\t\t\n", "\tOldtown, Example County\t"}},
 		{"list with json", []string{"list", "--format", "json", "--with", "INDI.BIRT.PLAC", living, "indi"}, ExitOK, []string{`"INDI.BIRT.PLAC": []`, `"Oldtown, Example County"`}},
@@ -187,10 +187,10 @@ func TestRedactLiving(t *testing.T) {
 		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
 		// remove reports counts; a finding the edit adds about Cleo is hidden.
 		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
-		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitFound, []string{"MISSING_NAME\tLiving"}},
+		{"remove findings", []string{"remove", living, "INDI.NAME", "@I3@", "-o", out}, ExitFound, []string{"MISSING_NAME\tLiving"}},
 		// hoist reports xrefs and counts; a finding the edit adds about Cleo is hidden.
 		{"hoist", []string{"hoist", living, "INDI.BIRT._NONE", "-o", out}, ExitOK, []string{"0 lines INDI.BIRT._NONE moved"}},
-		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "--records", "@I3@", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
+		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "@I3@", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
 		// Cleo's (@I3@) CHAN dates and note are hidden; Ann's (@I1@) are not.

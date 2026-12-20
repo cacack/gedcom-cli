@@ -48,7 +48,6 @@ func TestFoldPublChangesOnlyThePubl(t *testing.T) {
 		}
 		return got
 	}
-	records := writeTemp(t, "records.txt", "# sources\nS2\n\n@S4@\n")
 	tests := []struct {
 		name string
 		args []string
@@ -60,9 +59,8 @@ func TestFoldPublChangesOnlyThePubl(t *testing.T) {
 				"  folded\t@S1@\tExample Publishing, Inc\tSpringfield, Example County, Ohio, USA: Example Publishing, Inc, 2010\n" +
 				"  folded\t@S2@\tExample Press\tExample Press, 1901\n" +
 				"  folded\t@S3@\tExample Directory Company\tShelbyville, Example County, Ohio, USA: Example Directory Company\n"},
-		{"named records", []string{"--records", "@S1@,S3"}, fold(publS1, publS1Done, publS3, publS3Done), "2 PUBL folded\n"},
-		{"records from a file", []string{"--records-from", records}, fold(publS2, publS2Done), "1 PUBL folded\n"},
-		{"neither DATE nor PLAC, and no PUBL", []string{"--records", "@S4@,@S5@"}, input, "0 PUBL folded\n"},
+		{"named records", []string{"@S1@", "S3"}, fold(publS1, publS1Done, publS3, publS3Done), "2 PUBL folded\n"},
+		{"neither DATE nor PLAC, and no PUBL", []string{"@S4@", "@S5@"}, input, "0 PUBL folded\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -124,7 +122,7 @@ func TestFoldPublRefused(t *testing.T) {
 
 func TestFoldPublJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "fold-publ", "--format", "json", foldPublGED, "--records", "S2", "-o", out)
+	code, stdout, stderr := run(t, "fold-publ", "--format", "json", foldPublGED, "S2", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -166,9 +164,8 @@ func TestFoldPublErrors(t *testing.T) {
 		code int
 		want string
 	}{
-		{"not a source", []string{"fold-publ", foldPublGED, "--records", "@I1@", "-o", out}, ExitError, "@I1@ is a record of type INDI, not SOUR"},
-		{"unknown record", []string{"fold-publ", foldPublGED, "--records", "@S9@", "-o", out}, ExitError, "@S9@"},
-		{"both record flags", []string{"fold-publ", foldPublGED, "--records", "@S1@", "--records-from", "x.txt", "-o", out}, ExitUsage, "not both"},
+		{"not a source", []string{"fold-publ", foldPublGED, "@I1@", "-o", out}, ExitError, "@I1@ is a record of type INDI, not SOUR"},
+		{"unknown record", []string{"fold-publ", foldPublGED, "@S9@", "-o", out}, ExitError, "@S9@"},
 		{"no output", []string{"fold-publ", foldPublGED}, ExitUsage, "-o"},
 	}
 	for _, tt := range tests {
@@ -187,7 +184,7 @@ func TestFoldPublErrors(t *testing.T) {
 // TestFoldPublStdout checks that -o - puts the GEDCOM on stdout and the
 // report on stderr.
 func TestFoldPublStdout(t *testing.T) {
-	code, stdout, stderr := run(t, "fold-publ", foldPublGED, "--records", "@S2@", "-o", "-")
+	code, stdout, stderr := run(t, "fold-publ", foldPublGED, "@S2@", "-o", "-")
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}

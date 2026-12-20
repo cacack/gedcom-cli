@@ -258,13 +258,13 @@ gedcom list family.ged plac
 type and the tags down to the line, such as `INDI.BIRT.DATE`) with its number
 of lines, most used first. The counts cover every line but the header, the
 trailer and the records' level-0 lines. `--vendor` keeps only the paths with
-an extension tag (starting with `_`) in them. `list <file> values --tag
+an extension tag (starting with `_`) in them. `list <file> values
 <path>` lists the distinct values at one path with their counts, as `plac`
 does for places:
 
 ```sh
 gedcom list --vendor family.ged tags
-gedcom list --tag INDI.EVEN.TYPE family.ged values
+gedcom list family.ged values INDI.EVEN.TYPE
 ```
 
 ```text
@@ -938,13 +938,14 @@ Removes every line at one tag path, with every line under it: the bulk edit
 for bookkeeping a record no longer needs, such as an importer's ids and
 upload metadata on a media record once its file is matched. The path is one
 `list <file> tags` prints, and only lines at exactly that path are removed:
-`OBJE._OID` leaves an `_OID` under an `INDI` as it is. `--records` (xrefs,
-comma-separated or repeated) or `--records-from` (a file of xrefs, one per
-line) limits it to the records named:
+`OBJE._OID` leaves an `_OID` under an `INDI` as it is. Xrefs after the path
+limit it to the records they name, and `-` reads more from stdin, as for
+[`extract`](#extract); a line starting with `#` is skipped, so a list of
+xrefs can carry notes:
 
 ```sh
 gedcom list --vendor family.ged tags
-gedcom remove family.ged OBJE._OID --records @O1@,@O2@ -o out.ged
+gedcom remove family.ged OBJE._OID @O1@ @O2@ -o out.ged
 ```
 
 ```text
@@ -968,8 +969,8 @@ substructures each up by as many levels: `INDI.SEX.SOUR` becomes
 `INDI.SOUR`. A deeper path still goes to the record, not to the line's
 parent: `INDI.BIRT.SOUR.PAGE` puts `PAGE` at level 1 of the `INDI`. A moved
 structure equal to one already at the record, with the
-same lines under it, is dropped rather than repeated. `--records` or
-`--records-from` limits it to the records named, as `remove` does:
+same lines under it, is dropped rather than repeated. Xrefs after the path
+limit it to the records they name, as for `remove`:
 
 ```sh
 gedcom hoist family.ged INDI.SEX.SOUR -o out.ged
@@ -1026,8 +1027,8 @@ under a source's `PUBL` into the `PUBL` text, where GEDCOM 5.5.1 and 7.0 can
 hold them; `validate` reports them as not permitted under `PUBL`. The value
 is written in citation order, `<place>: <publisher>, <date>`, leaving out a
 part that is missing, and the `DATE` and `PLAC` lines are removed.
-`--records` or `--records-from` limits it to the source records named, as
-`remove` does:
+Xrefs after the file limit it to the source records they name, as for
+`remove`:
 
 ```sh
 gedcom fold-publ family.ged -o out.ged
@@ -1053,8 +1054,8 @@ merged files and vendor exports can hold several, which `validate` reports
 as `CARDINALITY_EXCEEDED`; only the latest says when the record last
 changed. The latest is decided by `DATE`, then `TIME`, in every record type.
 A removed `CHAN`'s `NOTE` and `SNOTE` lines are reported, a pointer by its
-xref, since they may say what the kept one does not. `--records` or `--records-from` limits it to the records
-named, as `remove` does:
+xref, since they may say what the kept one does not. Xrefs after the file limit it to the
+records they name, as for `remove`:
 
 ```sh
 gedcom keep-latest-chan family.ged -o out.ged

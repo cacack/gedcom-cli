@@ -61,7 +61,7 @@ func TestHoistChangesOnlyThePath(t *testing.T) {
 		{"every person", []string{"INDI.SEX.SOUR"}, hoisted(true, true, true),
 			"3 lines INDI.SEX.SOUR moved to the record, 1 dropped as repeats, 3 records changed\n" +
 				"  @I1@\t2 moved\t0 dropped\n  @I2@\t1 moved\t0 dropped\n  @I3@\t0 moved\t1 dropped\n"},
-		{"named records", []string{"INDI.SEX.SOUR", "--records", "@I1@,I3"}, hoisted(true, false, true),
+		{"named records", []string{"INDI.SEX.SOUR", "@I1@", "I3"}, hoisted(true, false, true),
 			"2 lines INDI.SEX.SOUR moved to the record, 1 dropped as repeats, 2 records changed\n" +
 				"  @I1@\t2 moved\t0 dropped\n  @I3@\t0 moved\t1 dropped\n"},
 		{"no line at the path", []string{"INDI.SEX._NONE"}, input,
@@ -110,7 +110,7 @@ func TestHoistAddedFindings(t *testing.T) {
 
 func TestHoistJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "hoist", "--format", "json", hoistGED, "INDI.SEX.SOUR", "--records", "I1,I3", "-o", out)
+	code, stdout, stderr := run(t, "hoist", "--format", "json", hoistGED, "INDI.SEX.SOUR", "I1", "I3", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -134,7 +134,7 @@ func TestHoistJSON(t *testing.T) {
 // TestHoistStdout checks that -o - puts the GEDCOM on stdout and the report
 // on stderr.
 func TestHoistStdout(t *testing.T) {
-	code, stdout, stderr := run(t, "hoist", hoistGED, "INDI.SEX.SOUR", "--records", "@I3@", "-o", "-")
+	code, stdout, stderr := run(t, "hoist", hoistGED, "INDI.SEX.SOUR", "@I3@", "-o", "-")
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -154,25 +154,24 @@ func TestHoistRecordErrors(t *testing.T) {
 		{"@S1@", "@S1@ is a record of type SOUR, not INDI"},
 	} {
 		out := filepath.Join(t.TempDir(), "out.ged")
-		code, stdout, stderr := run(t, "hoist", hoistGED, "INDI.SEX.SOUR", "--records", tt.records, "-o", out)
+		code, stdout, stderr := run(t, append([]string{"hoist", hoistGED, "INDI.SEX.SOUR", "-o", out, "--"}, strings.Split(tt.records, ",")...)...)
 		if code != ExitError || stdout != "" || !strings.Contains(stderr, tt.want) {
-			t.Errorf("--records %s: exit = %d, stdout = %q, stderr = %q", tt.records, code, stdout, stderr)
+			t.Errorf("records %s: exit = %d, stdout = %q, stderr = %q", tt.records, code, stdout, stderr)
 		}
 		if _, err := os.Stat(out); !os.IsNotExist(err) {
-			t.Errorf("--records %s: a file was written (stat: %v)", tt.records, err)
+			t.Errorf("records %s: a file was written (stat: %v)", tt.records, err)
 		}
 	}
 }
 
 func TestHoistUsageErrors(t *testing.T) {
 	for _, args := range [][]string{
-		{},                                 // no path
-		{"INDI.SEX"},                       // a line at the record already
-		{"INDI.SEX."},                      // empty tag in the path
-		{"INDI.SEX.sour"},                  // not a tag
-		{"INDI.NOTE.CONT"},                 // a continuation line
-		{"INDI.SEX.SOUR", "INDI"},          // two paths
-		{"INDI.SEX.SOUR", "--records", ""}, // no xref
+		{},                    // no path
+		{"INDI.SEX"},          // a line at the record already
+		{"INDI.SEX."},         // empty tag in the path
+		{"INDI.SEX.sour"},     // not a tag
+		{"INDI.NOTE.CONT"},    // a continuation line
+		{"INDI.SEX.SOUR", ""}, // an empty xref
 	} {
 		code, written, _ := runHoist(t, args...)
 		if code != ExitUsage || written != "" {

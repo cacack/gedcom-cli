@@ -53,7 +53,7 @@ type repeatedFound struct {
 
 func newRepeatedEventsCmd() *cobra.Command {
 	return newRepeatedCmd(repeatedCommand{
-		use:   "repeated-events <file> [<xref>...] [--fold -o <out>]",
+		use:   "repeated-events <file> [<xref|->...] [--fold -o <out>]",
 		short: "Report events a record holds twice, and fold them into one, writing a new file",
 		long: `Report the substructures of one individual or family record that record the
 same event: a birth written twice, say, as a merge made without --fold-events
@@ -154,7 +154,11 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 				return err
 			}
 			doc := res.Document
-			xrefs, err := repeatedTargets(doc, args[1:], c.types, c.want)
+			given, err := recordArgs(cmd, args[1:])
+			if err != nil {
+				return err
+			}
+			xrefs, err := repeatedTargets(doc, given, c.types, c.want)
 			if err != nil {
 				return err
 			}

@@ -18,7 +18,7 @@ surname slashes) only separates words. So "John /Smith/ Jr." and
 
 func newRepeatedNamesCmd() *cobra.Command {
 	return newRepeatedCmd(repeatedCommand{
-		use:   "repeated-names <file> [<xref>...] [--fold -o <out>]",
+		use:   "repeated-names <file> [<xref|->...] [--fold -o <out>]",
 		short: "Report names a person holds twice, and fold them into one, writing a new file",
 		long: `Report the level-1 NAME structures of one individual that are the same name:
 a name written twice, often with different citations under each copy, as a

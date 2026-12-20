@@ -27,7 +27,7 @@ var recordTypes = []string{"indi", "fam", "sour", "repo", "obje", "subm", "note"
 const withSeparator = " | "
 
 // listOptions are list's flags beyond --format: limit for every type, vendor
-// for tags, path, the --tag of values split at its dots, repeated for names,
+// for tags, path, the tag path of values split at its dots, repeated for names,
 // livingReason for indi, and with, the --with paths of the record types, as
 // given.
 type listOptions struct {
@@ -197,7 +197,7 @@ func (r valueRow) fields() []string { return []string{strconv.Itoa(r.Count), r.V
 
 func newListCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "list <file> <type>",
+		Use:   "list <file> <type> [<path>]",
 		Short: "List the records of one type (indi, fam, sour, repo, obje, subm, note, snote), the people's names (names), the places (plac), the tag paths (tags) or one tag's values (values), one per line",
 		Long: `List the records of one type, one per line, in file order; or, for names,
 each NAME line of each individual, in file order; or, for plac, tags and
@@ -219,7 +219,7 @@ JSON keys, are:
          same_as
   plac   count, place (JSON adds latitude and longitude)
   tags   count, path
-  values count, value (of the tag path --tag names)
+  values count, value (of the tag path given after it)
 
 These cover every level-0 record type but SUBN (the GEDCOM 5.5 submission
 record) and extension records (tags starting with _); 'gedcom get' prints
@@ -278,7 +278,7 @@ the trailer and each record's level-0 line; a line gedcom-go cannot read is
 not counted either. --vendor lists only the paths with an extension tag (one
 starting with _) in them, such as INDI._MILT and INDI._MILT.DATE.
 
-For values, --tag names one path as tags prints it, below the record level
+For values, <path> names one path as tags prints it, below the record level
 (INDI.SEX, not INDI), and each distinct value of a line at that path is
 listed once, exactly as written, with how many lines have it. Tag names
 compare exactly, case included. A value is its line's own: the CONT and CONC
@@ -311,12 +311,17 @@ date.`,
   gedcom list --repeated family.ged names
   gedcom list family.ged plac
   gedcom list --vendor family.ged tags
-  gedcom list --tag INDI.EVEN.TYPE family.ged values
+  gedcom list family.ged values INDI.EVEN.TYPE
   gedcom list --with OBJE.FILE.FORM._SIZE --with OBJE._OID family.ged obje
   gedcom list --format json family.ged indi | jq '.[] | select(.name | test("/Example/"))'
   gedcom list --format json family.ged indi | jq '.[] | select(.living | not)'
   gedcom list --living-reason --format json family.ged indi | jq '.[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
-		Args: exactArgs(2),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 3 {
+				return nil // the tag path of values; any other type refuses it below
+			}
+			return exactArgs(2)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
@@ -352,19 +357,19 @@ date.`,
 			if opts.livingReason && kind != "indi" {
 				return usageError{fmt.Errorf("--living-reason applies only to indi, not %s", kind)}
 			}
-			tag, err := cmd.Flags().GetString("tag")
-			if err != nil {
-				return err
+			tag := ""
+			if len(args) == 3 {
+				tag = args[2]
 			}
 			switch {
 			case kind == "values" && tag == "":
-				return usageError{fmt.Errorf("values needs --tag, a tag path such as INDI.SEX")}
-			case kind != "values" && tag != "":
-				return usageError{fmt.Errorf("--tag applies only to values, not %s", kind)}
+				return usageError{fmt.Errorf("values needs a tag path after it, such as INDI.SEX")}
+			case kind != "values" && len(args) == 3:
+				return usageError{fmt.Errorf("a tag path is given only for values, not %s", kind)}
 			case tag != "":
 				opts.path = strings.Split(tag, ".")
 				if len(opts.path) < 2 || slices.Contains(opts.path, "") {
-					return usageError{fmt.Errorf("invalid --tag %q: want a record type and the tags below it, joined by dots, such as INDI.SEX", tag)}
+					return usageError{fmt.Errorf("invalid tag path %q: want a record type and the tags below it, joined by dots, such as INDI.SEX", tag)}
 				}
 			}
 			if opts.with, err = cmd.Flags().GetStringArray("with"); err != nil {
@@ -399,7 +404,6 @@ date.`,
 	cmd.Flags().Bool("vendor", false, "for tags, list only the paths with an extension tag (starting with _)")
 	cmd.Flags().Bool("repeated", false, "for names, list only the names equal to an earlier name of the same person")
 	cmd.Flags().Bool("living-reason", false, "for indi, add the rule and the event that decided living: living_reason, living_event, living_date, living_event_of")
-	cmd.Flags().String("tag", "", "for values, the tag path whose values to list, such as INDI.SEX")
 	cmd.Flags().StringArray("with", nil, "for a record type, add a column with each record's values at this tag path, such as OBJE._OID; repeatable")
 	return cmd
 }
