@@ -1,5 +1,52 @@
 # Changelog
 
+## [1.0.0](https://github.com/cacack/gedcom-cli/compare/v0.14.0...v1.0.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* JSON keys renamed: edit-name before/after to lines_before/lines_after; fold-publ and rewrite-dates old/new to before/after; file to media_file in the media commands, list obje and media check's references and crops; input to file in combine's inputs, conflicts and header_conflicts.
+* exit codes change: media add, media set and media title refusals and merge people --links-only without family links exit 1 (were 3); a self-merge, a drop named twice and keep == drop in a --batch row exit 3 (were 2); an empty merge or fold-event --batch exits 0 (was 2); get exits 3 on an xref defined twice (was 0); fold-event exits 3 for a record or position the file does not have (was 2). A <table.tsv> line starting with # is now a comment, not data, and an add-event or move-value table with no rows and no header writes the file as read. The media add, media set and media title JSON reports gain "refused", and merge people --links-only's gains "refused".
+* JSON keys are renamed or retyped across most commands (see the glossary in CONTRIBUTING.md); "" and 0 sentinels become null; chart fan's JSON no longer lists empty segments; list names' see column is empty in text, not 0, for a name that repeats none; rewrite-dates and media check print their reasons as tokens (not-a-date, phrase, continued; no-media-record, no-file, not-an-image).
+* --format json output of ancestors, descendants, list, get, refs, relatives, duplicates, the chart commands, repeated-events, repeated-names, the media write commands and the merge commands is an object instead of an array; convert's validation_issues is replaced by counts and findings; combine's file keys are input; combine --prefix and --dropped no longer split on commas.
+* `merge-people`, `merge-families`, `merge-sources`, `merge-repositories` and `merge-media` are now `merge people`, `merge families`, `merge sources`, `merge repositories` and `merge media`; `remove` is `strip`; `name` is `edit-name`; `chart pedigree --all` is `--continuations`. No aliases are kept. `chart pedigree` and `chart fan` `--generations N` no longer count the person: pass one less for the same chart. `--redact-living` on put, put-header, delete, the media commands or places apply now exits 2.
+* **get:** get --format json no longer writes gedcom-go's structs. Each element is {type, xref, value, line, children}, children being {tag, xref, value, pointer, line, children}; keys such as Type, XRef, Names, Husband and SourceCitations are gone.
+* these JSON keys are renamed (old -> new):
+    - add-event, remove, retag, rewrite-dates, move-value, places apply:
+      recordsChanged -> records_changed
+    - convert: sourceVersion -> source_version, targetVersion -> target_version,
+      dataLoss -> data_loss, validationIssues -> validation_issues
+    - info: sourceSystem -> source_system, recordTypes -> record_types
+    - media check: uncheckedCrops -> unchecked_crops
+    - move-value: mapsRemoved -> maps_removed
+    - places apply: placesRewritten -> places_rewritten, mapsAdded -> maps_added,
+      mapsUpdated -> maps_updated, mapsNotPermitted -> maps_not_permitted
+    - validate: relatedXref -> related_xref, minSeverity -> min_severity
+
+### docs
+
+* settle what the 1.0 compatibility promise covers ([ddf98d1](https://github.com/cacack/gedcom-cli/commit/ddf98d1d8f92bdacc5ba664933825d80a2f5bcb0))
+* write down the v1.0 compatibility promise and shell completion ([9995650](https://github.com/cacack/gedcom-cli/commit/9995650f254a161449a3403a94d1d177573cdc86))
+
+
+### Features
+
+* **ancestors:** report citations, rated citations and parent link with --evidence ([276e7f1](https://github.com/cacack/gedcom-cli/commit/276e7f1e3ced69b548ba0d96c3685a5c55857fa2))
+* **get:** write records as a CLI-owned tree of lines in JSON ([e0b5177](https://github.com/cacack/gedcom-cli/commit/e0b517763c912a9574269e896fe85dd17d3097b8))
+* give before/after, file and input one meaning each ([78c8bd7](https://github.com/cacack/gedcom-cli/commit/78c8bd7dd40d8199cca77bc592a2d4849a6a0eca))
+* give each JSON key one name and one type across commands ([2a4dc46](https://github.com/cacack/gedcom-cli/commit/2a4dc46866291b2fe645de4621ecb836d404aa41))
+* help a newcomer find the right command and recover from mistakes ([9dcf203](https://github.com/cacack/gedcom-cli/commit/9dcf20323104a69309db462a7e3db2106312533a))
+* make every JSON report an object with a shared write report ([6a60551](https://github.com/cacack/gedcom-cli/commit/6a60551eaba4dfd74a05296134634f38ac35d152))
+* make exit codes and table input consistent across commands ([332e35d](https://github.com/cacack/gedcom-cli/commit/332e35dc011926fdf33ef7dc22e81e02827e6d11))
+* read the GEDCOM file from stdin with - ([e6cda37](https://github.com/cacack/gedcom-cli/commit/e6cda371aecd56d23c261efbb230d41c1e6e4e9c))
+* settle command and flag names before 1.0 ([1d2e402](https://github.com/cacack/gedcom-cli/commit/1d2e4020fdfdaef5f37bf6b461dd94754ac931d6))
+* write every command's JSON keys in snake_case ([c88b65d](https://github.com/cacack/gedcom-cli/commit/c88b65dcb00cf2dcd42130c9434b89d5adceda2b))
+
+
+### Bug Fixes
+
+* refuse a combine --dropped report that uses the old pointer keys ([f9b0b7a](https://github.com/cacack/gedcom-cli/commit/f9b0b7a8b1871acf16312cdcc6c01062a3964e0c))
+
 ## [0.14.0](https://github.com/cacack/gedcom-cli/compare/v0.13.1...v0.14.0) (2026-12-20)
 
 
