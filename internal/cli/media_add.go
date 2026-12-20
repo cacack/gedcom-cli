@@ -43,7 +43,7 @@ type mediaRow struct {
 type mediaAdded struct {
 	From   string `json:"from"`
 	Object string `json:"object"`
-	File   string `json:"file"`
+	File   string `json:"media_file"`
 	Action string `json:"action"`
 	// Source and Citation are set for a citation, and "" (null in JSON)
 	// otherwise: the cited source and the citation's path, each tag with

@@ -28,8 +28,8 @@ type rewriteDatesReport struct {
 type rewrittenDate struct {
 	XRef string `json:"xref"`
 	Line int    `json:"line"`
-	Old  string `json:"old"`
-	New  string `json:"new"`
+	Old  string `json:"before"`
+	New  string `json:"after"`
 }
 
 // skippedDate is a DATE line left as written, and why.
@@ -111,7 +111,7 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom rewrite-dates family.ged -o out.ged
   gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.skipped[] | [.xref, .line, .value] | @tsv'
-  gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.dates[] | [.old, .new] | @tsv' | sort -u`,
+  gedcom rewrite-dates --format json family.ged -o out.ged | jq -r '.dates[] | [.before, .after] | @tsv' | sort -u`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

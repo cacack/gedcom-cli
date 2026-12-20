@@ -54,7 +54,7 @@ var listCases = []struct {
 		kind: "obje",
 		text: "@O1@\tPortrait of Cora Sample\tphotos/cora.jpg\tjpg\n",
 		json: []map[string]any{
-			{"xref": "@O1@", "title": "Portrait of Cora Sample", "file": "photos/cora.jpg", "format": "jpg"},
+			{"xref": "@O1@", "title": "Portrait of Cora Sample", "media_file": "photos/cora.jpg", "format": "jpg"},
 		},
 	},
 	{
@@ -230,7 +230,7 @@ func TestListSparseRecords(t *testing.T) {
 	wantJSON := map[string]map[string]any{
 		"fam":  {"xref": "@F1@", "husband": nil, "wife": nil, "marriage": nil, "child_count": float64(0)},
 		"sour": {"xref": "@S1@", "title": "Line one\nline two", "author": nil},
-		"obje": {"xref": "@O1@", "title": nil, "file": nil, "format": nil},
+		"obje": {"xref": "@O1@", "title": nil, "media_file": nil, "format": nil},
 	}
 	for kind, want := range wantJSON {
 		code, stdout, stderr := run(t, "list", "--format", "json", path, kind)
@@ -564,9 +564,9 @@ func TestListWith(t *testing.T) {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	wantJSON := []map[string]any{
-		{"xref": "@O1@", "title": "Ada, 1920", "file": "ada.jpg", "format": "image/jpeg",
+		{"xref": "@O1@", "title": "Ada, 1920", "media_file": "ada.jpg", "format": "image/jpeg",
 			"with": map[string]any{"OBJE._OID": []any{"0001"}, "OBJE.NOTE": []any{}}},
-		{"xref": "@O2@", "title": nil, "file": "ben.jpg", "format": nil,
+		{"xref": "@O2@", "title": nil, "media_file": "ben.jpg", "format": nil,
 			"with": map[string]any{"OBJE._OID": []any{}, "OBJE.NOTE": []any{"First\nsecond line", "Other"}}},
 	}
 	if !reflect.DeepEqual(got, wantJSON) {

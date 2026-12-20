@@ -21,7 +21,7 @@ type mediaTitleRow struct {
 // mediaTitleResult is what media title did for one row.
 type mediaTitleResult struct {
 	Object string `json:"object"`
-	File   string `json:"file"`
+	File   string `json:"media_file"`
 	Title  string `json:"title"`
 	Action string `json:"action"`
 }

@@ -24,8 +24,8 @@ type nameReport struct {
 	// position in the output.
 	Position    int            `json:"position"`
 	NewPosition int            `json:"new_position"`
-	Before      []string       `json:"before"`
-	After       []string       `json:"after"`
+	Before      []string       `json:"lines_before"`
+	After       []string       `json:"lines_after"`
 	Counts      severityCounts `json:"counts"`
 	Findings    []finding      `json:"findings"`
 }
@@ -77,7 +77,7 @@ IMMIGRANT, MAIDEN, MARRIED, PROFESSIONAL or OTHER; 5.5.1 takes any text),
 writes nothing and exits 1, with those findings reported.
 
 The report gives the name's lines before and after the edit, joined with
-" | " (JSON "before" and "after", with the name's position as given and its
+" | " (JSON "lines_before" and "lines_after", with the name's position as given and its
 new_position after --move-to). An xref that is not an individual, or a position the person has no
 name at, is an error and nothing is written. With --redact-living, the lines
 of a presumed-living person read Living; the file written is not redacted.
@@ -88,7 +88,7 @@ and the report to stderr.`,
 		Example: `  gedcom edit-name family.ged @I1@ 2 --move-to 1 -o fixed.ged
   gedcom edit-name family.ged @I1@ 2 --type married -o fixed.ged
   gedcom edit-name family.ged I1 1 --value "Anna Maria /Example/" --clear-nick -o fixed.ged
-  gedcom edit-name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .after`,
+  gedcom edit-name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .lines_after`,
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

@@ -50,7 +50,7 @@ type combineReport struct {
 // combineInput is one input file: its declared encoding, and each of its xrefs
 // that was renamed in the output.
 type combineInput struct {
-	Input    string            `json:"input"`
+	Input    string            `json:"file"`
 	Encoding optString         `json:"encoding"`
 	Remapped map[string]string `json:"remapped"`
 }
@@ -59,7 +59,7 @@ type combineInput struct {
 // was dropped. Kept is "" (null in JSON) when the first file's header has no
 // such value.
 type combineHeaderConflict struct {
-	Input   string    `json:"input"`
+	Input   string    `json:"file"`
 	Field   string    `json:"field"`
 	Kept    optString `json:"kept_value"`
 	Dropped optString `json:"dropped_value"`
@@ -68,7 +68,7 @@ type combineHeaderConflict struct {
 // combineConflict is a record zip could not join: the input's record with
 // that xref differs from the one already combined in more than its pointers.
 type combineConflict struct {
-	Input  string `json:"input"`
+	Input  string `json:"file"`
 	XRef   string `json:"xref"`
 	Reason string `json:"reason"`
 }
@@ -127,8 +127,9 @@ extracted. A record nothing cites (a SUBM, REPO or SOUR with no pointer to
 it) is in no extract, and so not in the output.
 
 In JSON, "input" is the first file, the one the others are added to, and
-"inputs" lists every file. The report lists each input's renamed xrefs (JSON
-"remapped", old to new):
+"inputs" lists every file, each by "file"; an entry of "conflicts" or
+"header_conflicts" names its input file as "file" too. The report lists each
+input's renamed xrefs (JSON "remapped", old to new):
 with prefix, every xref of each file after the first; with renumber, the
 colliding ones; with zip, none. With prefix and renumber every record of
 every input is kept.
@@ -145,7 +146,7 @@ decoded as it declares, and the output is always UTF-8 (JSON "encoding"
 gives each input's). The header is the first file's alone, under every
 strategy: each structure of a later file's header (its SOUR, DEST, NOTE,
 vendor tags, ...) is dropped, and listed in JSON "header_conflicts", each
-with input, field, kept_value (null when the first file's header lacks it)
+with file, field, kept_value (null when the first file's header lacks it)
 and dropped_value (in text, a warning on stderr counts the values that
 differed or that the first file's header lacks).
 

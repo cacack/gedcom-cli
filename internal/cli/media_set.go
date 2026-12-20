@@ -28,7 +28,7 @@ type mediaSetRow struct {
 // mediaSetResult is what media set did for one row.
 type mediaSetResult struct {
 	Object string `json:"object"`
-	File   string `json:"file"`
+	File   string `json:"media_file"`
 	Action string `json:"action"`
 }
 

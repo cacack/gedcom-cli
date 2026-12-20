@@ -39,8 +39,8 @@ type foldPublChange struct {
 	XRef string `json:"xref"`
 	// Line is the PUBL's input line.
 	Line optInt    `json:"line"`
-	Old  optString `json:"old"`
-	New  string    `json:"new"`
+	Old  optString `json:"before"`
+	New  string    `json:"after"`
 }
 
 // foldPublRefusal is a DATE or PLAC under a PUBL that cannot be folded.

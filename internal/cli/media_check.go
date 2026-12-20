@@ -32,7 +32,7 @@ const (
 type mediaRef struct {
 	XRef   string    `json:"xref"`
 	Line   optInt    `json:"line"`
-	File   optString `json:"file"`
+	File   optString `json:"media_file"`
 	Status string    `json:"status"`
 }
 
@@ -333,7 +333,7 @@ const (
 type cropRef struct {
 	From  string     `json:"from"`
 	Media optString  `json:"media"`
-	File  optString  `json:"file"`
+	File  optString  `json:"media_file"`
 	Crop  cropRegion `json:"crop"`
 	// Image is set on a crop that was checked.
 	Image *imageSize `json:"image"`

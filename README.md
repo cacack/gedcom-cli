@@ -795,7 +795,7 @@ gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o
 A citation's report line carries the citation's path, with every position, as
 a fifth column; a record link's line has four. Scripts that read both kinds
 can use `--format json`, where it is the `citation` field (`null` for a record
-link), beside `from` (the record linked from), `object`, `file` and `action`.
+link), beside `from` (the record linked from), `object`, `media_file` and `action`.
 
 ### media set
 
@@ -1009,7 +1009,7 @@ Which name is right is yours to say; the command infers nothing. The output
 is validated before it is written: an edit that adds a finding the input did
 not have, such as a `TYPE` GEDCOM 7.0 does not define, writes nothing and
 exits `1`. In `--format json` the name is at `position` and, after
-`--move-to`, at `new_position`, with its lines `before` and `after`.
+`--move-to`, at `new_position`, with its lines `lines_before` and `lines_after`.
 
 ### retag
 
@@ -1156,7 +1156,7 @@ lines under it other than its continuation lines, such as a `MAP`, is
 reported with its record and line, and nothing is written (JSON `reason`
 `repeated` or `substructures`). The output is validated before it is written,
 as `retag` does, and a file with no `PUBL` to fold is written byte-identical.
-In `--format json` each `PUBL` folded gives its value `old` and `new`.
+In `--format json` each `PUBL` folded gives its value `before` and `after`.
 
 ### keep-latest-chan
 
@@ -1253,7 +1253,7 @@ is left as written and listed as skipped, with its xref, line and reason: a
 value that is `not-a-date`, such as a month spelled out, a 5.5.1 date
 `phrase` in parentheses, or a value `continued` on `CONC` or `CONT` lines.
 Making a date of one is an edit for `put`. `--format json` also lists each
-rewritten line with its `old` and `new` value.
+rewritten line with its `before` and `after` value.
 
 A 5.5 or 5.5.1 file has its letter case rewritten and keeps its leading zeros:
 5.5.1 does not advise against them, and writes the year 96 as `096`. Only

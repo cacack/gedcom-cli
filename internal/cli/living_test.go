@@ -207,7 +207,7 @@ func TestRedactLiving(t *testing.T) {
 		// Cleo's (@I3@) folded birth is hidden; Ann's (@I1@) folded death is not.
 		{"fold-event", []string{"fold-event", livingWithRepeats(t), "--batch", writeTemp(t, "folds.tsv", "@I3@\tBIRT\t1\t2\n@I1@\tDEAT\t1\t2\n"), "--note-prefix", "Also ", "-o", out}, ExitOK, []string{"row 1\tfolded\t@I3@\tBIRT\tLiving\tLiving\n", "row 1\tnoted\t@I3@\tBIRT\tLiving\tLiving\n", "row 2\tfolded\t@I1@\tDEAT\t1 DEAT | 2 DATE 09 Oct 1979\t"}},
 		// Cleo's (@I3@) rewritten date is hidden; Ann's (@I1@) is not.
-		{"rewrite-dates", []string{"rewrite-dates", "--format", "json", livingWithRepeats(t), "-o", out}, ExitOK, []string{`"rewritten": 2`, "\"old\": \"Living\",\n      \"new\": \"Living\"", "\"old\": \"09 Oct 1979\",\n      \"new\": \"09 OCT 1979\""}},
+		{"rewrite-dates", []string{"rewrite-dates", "--format", "json", livingWithRepeats(t), "-o", out}, ExitOK, []string{`"rewritten": 2`, "\"before\": \"Living\",\n      \"after\": \"Living\"", "\"before\": \"09 Oct 1979\",\n      \"after\": \"09 OCT 1979\""}},
 		// The decode finding is on Dirk's line, the note is Cleo's and the
 		// validation issue is about Esme's birth date.
 		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  warning\t@I5@ line 46\tINVALID_DATE\tLiving\tvalidate\n", "VERSION_UPGRADE"}},

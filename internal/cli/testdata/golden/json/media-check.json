@@ -5,7 +5,7 @@
     {
       "xref": "@O1@",
       "line": 13,
-      "file": "photos/ada.png",
+      "media_file": "photos/ada.png",
       "status": "ok"
     }
   ],
@@ -13,7 +13,7 @@
     {
       "from": "@I1@",
       "media": "@O1@",
-      "file": "photos/ada.png",
+      "media_file": "photos/ada.png",
       "crop": {
         "left": 10,
         "top": 10,

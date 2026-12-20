@@ -10,12 +10,12 @@
   "family_count": 4,
   "inputs": [
     {
-      "input": "testdata/minimal.ged",
+      "file": "testdata/minimal.ged",
       "encoding": "UTF-8",
       "remapped": {}
     },
     {
-      "input": "testdata/combine.ged",
+      "file": "testdata/combine.ged",
       "encoding": "UTF-8",
       "remapped": {
         "@F1@": "@C_F1@",
@@ -38,25 +38,25 @@
   ],
   "header_conflicts": [
     {
-      "input": "testdata/combine.ged",
+      "file": "testdata/combine.ged",
       "field": "Submitter",
       "kept_value": "@U1@",
       "dropped_value": "@C_U1@"
     },
     {
-      "input": "testdata/combine.ged",
+      "file": "testdata/combine.ged",
       "field": "Tags.SOUR",
       "kept_value": "kept",
       "dropped_value": "dropped (KeepFirstHeader keeps doc1's header alone)"
     },
     {
-      "input": "testdata/combine.ged",
+      "file": "testdata/combine.ged",
       "field": "Tags.GEDC",
       "kept_value": "kept",
       "dropped_value": "dropped (KeepFirstHeader keeps doc1's header alone)"
     },
     {
-      "input": "testdata/combine.ged",
+      "file": "testdata/combine.ged",
       "field": "Tags.CHAR",
       "kept_value": "kept",
       "dropped_value": "dropped (KeepFirstHeader keeps doc1's header alone)"

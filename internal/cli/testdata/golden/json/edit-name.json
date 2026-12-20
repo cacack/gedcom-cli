@@ -7,7 +7,7 @@
   "xref": "@I1@",
   "position": 2,
   "new_position": 1,
-  "before": [
+  "lines_before": [
     "1 NAME Adaline /Sample/ Jr",
     "2 TYPE aka",
     "2 NICK Addie",
@@ -16,7 +16,7 @@
     "2 NSFX Jr",
     "2 SOUR @S1@"
   ],
-  "after": [
+  "lines_after": [
     "1 NAME Adaline /Sample/ Jr",
     "2 NICK Addie",
     "2 GIVN Adaline",

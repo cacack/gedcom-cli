@@ -85,7 +85,7 @@ type repoRow struct {
 type objeRow struct {
 	XRef   string    `json:"xref"`
 	Title  optString `json:"title"`
-	File   optString `json:"file"`
+	File   optString `json:"media_file"`
 	Format optString `json:"format"`
 }
 

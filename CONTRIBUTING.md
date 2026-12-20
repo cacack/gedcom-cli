@@ -110,7 +110,7 @@ such as xrefs or paths), and `or null`.
 | `a_xrefs`, `b_xrefs` | array of string | The xrefs of a `duplicates --groups` group's people in file A and in file B |
 | `action` | string | What a command did with one row: `media add`'s `created`, `linked` or `unchanged`; `media set`'s and `media title`'s `set`, `replaced` or `unchanged` |
 | `added` | array of object | What was added: the records `put` added and `diff` finds only in the new file, each with `xref` and `type`; the lines of a `diff` hunk only the new file has |
-| `after`, `before` | array of string | A structure's lines after and before an edit (`edit-name`) |
+| `after`, `before` | string or null | A value after and before an edit: a DATE `rewrite-dates` rewrote, a PUBL `fold-publ` folded into |
 | `ancestors` | array of object | `ancestors`' rows |
 | `approximated` | array of object | Values `convert` mapped to a near equivalent |
 | `author` | string or null | A source's AUTH (`list sour`) |
@@ -169,7 +169,7 @@ such as xrefs or paths), and `or null`.
 | `family` | string or null | A family's xref: the family a relative comes through (`relatives`), of a followed parent link (`ancestors --evidence`), a descendant is listed under (`descendants --number`), of a `chart tree` conflict |
 | `feature` | string | A feature `convert`'s target version cannot hold |
 | `field` | string | The header field of a `combine` header conflict |
-| `file` | string or null | The file a read command read (`info`, `validate`, `media check`); a FILE value (`media` commands, `list obje`) |
+| `file` | string | A GEDCOM file a command read: the file of `info`, `validate` and `media check`; in `combine`'s lists, the input file an entry is about |
 | `findings` | array of object | Findings, as `validate` reports them: of `validate`, the decoder's for a fragment `put` or `put-header` reads, the validation findings an edit adds or `convert`'s output has |
 | `folded` | array of object | Substructures folded into another |
 | `format` | string or null | The FORM of a media file |
@@ -187,7 +187,7 @@ such as xrefs or paths), and `or null`.
 | `husband`, `wife` | string or null | A family's HUSB and WIFE xrefs |
 | `image` | object or null | The size of a crop's image: `width`, `height`; null for a crop not checked |
 | `individual_count`, `family_count`, `record_count` | number | The number of individuals, families and records in a file: the file read (`info`), the file written (`extract`, `combine`) |
-| `input` | string | The file a write command read; `stdin` for `-`. For `combine`, the first file, the one the others are added to; and each input file in its lists |
+| `input` | string | The file a write command read; `stdin` for `-`. For `combine`, the first file, the one the others are added to; `inputs` lists them all |
 | `inputs` | array of object | `combine`'s input files, in order |
 | `into` | array of string | The lines a substructure was folded into, once every fold into them was done; `[]` for a fold refused |
 | `items` | array of object | `list`'s rows |
@@ -198,6 +198,7 @@ such as xrefs or paths), and `or null`.
 | `line` | number or null | A line number in the input file; null when the line has none |
 | `lines` | array of string | A structure's lines, as text |
 | `lines_added`, `lines_renamed` | number | Lines `retag` added and renamed |
+| `lines_after`, `lines_before` | array of string | A structure's lines after and before an edit (`edit-name`) |
 | `lines_moved`, `lines_dropped` | number | Lines `hoist` moved to their record, and removed as repeats |
 | `lines_removed`, `substructures_removed` | number | Lines `strip` removed at its path, and beneath them |
 | `link_status` | string or null | The STAT of a followed parent link (`ancestors --evidence`) |
@@ -210,6 +211,7 @@ such as xrefs or paths), and `or null`.
 | `maps_not_permitted` | array of number | The input lines of PLACs that could not take a MAP |
 | `matched` | number | The lines a `move-value` row matched |
 | `media` | string or null | A media record's xref |
+| `media_file` | string or null | A FILE value: the path of a media file (`media` commands, `list obje`, `media check`'s references and crops) |
 | `members` | array of object | The substructures of a repeated group, each with its `position` and `lines` |
 | `merges` | array of object | One report per pair a merge command merged, in order |
 | `message` | string | A finding's message |
@@ -218,7 +220,6 @@ such as xrefs or paths), and `or null`.
 | `moved` | array of object | The substructures a merge moved to the kept record |
 | `moves` | array of object | What each `move-value` table row did |
 | `name` | string or null | A person's, repository's or submitter's name |
-| `new`, `old` | string or null | A value before and after an edit: a DATE `rewrite-dates` rewrote, a PUBL `fold-publ` folded into |
 | `new_file`, `old_file` | string | The files `diff` compared |
 | `new_position` | number | A name's position after `edit-name` |
 | `normalized` | array of object | Values `convert` changed in form only |

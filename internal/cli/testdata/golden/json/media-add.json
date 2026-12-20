@@ -8,7 +8,7 @@
     {
       "from": "@F1@",
       "object": "@O1@",
-      "file": "photos/ada.jpg",
+      "media_file": "photos/ada.jpg",
       "action": "linked",
       "source": null,
       "citation": null

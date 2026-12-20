@@ -9,20 +9,20 @@
     {
       "xref": "@S1@",
       "line": 7,
-      "old": "Example Publishing, Inc",
-      "new": "Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010"
+      "before": "Example Publishing, Inc",
+      "after": "Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010"
     },
     {
       "xref": "@S2@",
       "line": 13,
-      "old": "Example Press",
-      "new": "Example Press, 1901"
+      "before": "Example Press",
+      "after": "Example Press, 1901"
     },
     {
       "xref": "@S3@",
       "line": 17,
-      "old": "Example Directory Company",
-      "new": "Shelbyville, Example County, Ohio, USA: Example Directory Company"
+      "before": "Example Directory Company",
+      "after": "Shelbyville, Example County, Ohio, USA: Example Directory Company"
     }
   ],
   "refused": [],
