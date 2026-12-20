@@ -210,7 +210,7 @@ func TestRedactLiving(t *testing.T) {
 		{"fold-event", []string{"fold-event", livingWithRepeats(t), "--batch", writeTemp(t, "folds.tsv", "@I3@\tBIRT\t1\t2\n@I1@\tDEAT\t1\t2\n"), "--note-prefix", "Also ", "-o", out}, ExitOK, []string{"row 1\tfolded\t@I3@\tBIRT\tLiving\tLiving\n", "row 1\tnoted\t@I3@\tBIRT\tLiving\tLiving\n", "row 2\tfolded\t@I1@\tDEAT\t1 DEAT | 2 DATE 09 Oct 1979\t"}},
 		// The fixture has no media, so there is nothing to report.
 		{"media check", []string{"media", "check", "--root", "testdata", living}, ExitOK, nil},
-		{"media add", []string{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
+		{"media add", []string{"media", "add", living, "@I3@", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
 		// The fixture has no OBJE record to set or title, so an empty batch.
 		{"media set", []string{"media", "set", living, "--batch", writeTemp(t, "files.tsv", ""), "-o", out}, ExitOK, nil},
 		{"media title", []string{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", ""), "-o", out}, ExitOK, nil},
@@ -438,7 +438,7 @@ func TestRedactLivingWholeFiles(t *testing.T) {
 		{"fold-publ", livingWithPubl(t)},
 		{"keep-latest-chan", livingWithChans(t)},
 		{"add-event", livingWithSources(t), livingEvents(t)},
-		{"media", "add", living, "--to", "@I3@", "--path", "photos/cleo.jpg"},
+		{"media", "add", living, "@I3@", "photos/cleo.jpg"},
 		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
 		{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},
 		{"places", "apply", living, livingPlaces(t)},

@@ -266,7 +266,7 @@ func readFile(t *testing.T, name string) string {
 func TestMediaAddCreates551(t *testing.T) {
 	file, root := mediaFixture(t, mediaGED, "photos/cara.jpg")
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", file, "--root", root, "--to", "I2", "--path", "photos/cara.jpg", "--title", "Cara, 1920", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "--root", root, "I2", "photos/cara.jpg", "--title", "Cara, 1920", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -285,7 +285,7 @@ func TestMediaAddCreates551(t *testing.T) {
 
 	// Again, on the output: nothing changes.
 	again := filepath.Join(t.TempDir(), "again.ged")
-	code, stdout, stderr = run(t, "media", "add", out, "--root", root, "--to", "I2", "--path", "photos/cara.jpg", "--title", "Cara, 1920", "-o", again)
+	code, stdout, stderr = run(t, "media", "add", out, "--root", root, "I2", "photos/cara.jpg", "--title", "Cara, 1920", "-o", again)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
@@ -300,7 +300,7 @@ func TestMediaAddCreates551(t *testing.T) {
 func TestMediaAddCreates70(t *testing.T) {
 	file, _ := mediaFixture(t, media70GED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, _, stderr := run(t, "media", "add", file, "--to", "@I1@", "--path", `docs\register.pdf`, "--title", "Register", "-o", out)
+	code, _, stderr := run(t, "media", "add", file, "@I1@", `docs\register.pdf`, "--title", "Register", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -317,7 +317,7 @@ func TestMediaAddCreates70(t *testing.T) {
 func TestMediaAddReusesObject(t *testing.T) {
 	file, _ := mediaFixture(t, mediaGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", "--format", "json", file, "--to", "F1", "--path", "photos/ada.jpg", "--form", "png", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", "--format", "json", file, "F1", "photos/ada.jpg", "--form", "png", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -433,7 +433,7 @@ func TestMediaAddBatchFormUnknown(t *testing.T) {
 func TestMediaAddFormUnknown(t *testing.T) {
 	file, root := mediaFixture(t, media70GED, "photos/scan")
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", file, "--root", root, "--to", "@I1@", "--path", "photos/scan", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "--root", root, "@I1@", "photos/scan", "-o", out)
 	if code != ExitError || stdout != "" {
 		t.Fatalf("exit = %d, stdout = %q", code, stdout)
 	}
@@ -479,11 +479,11 @@ func TestMediaAddUsage(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"no output", []string{file, "--to", "I1", "--path", "a.jpg"}, ExitUsage},
-		{"output is input", []string{file, "--to", "I1", "--path", "a.jpg", "-o", file}, ExitUsage},
-		{"no path", []string{file, "--to", "I1", "-o", out}, ExitUsage},
-		{"batch and to", []string{file, "--batch", "x.tsv", "--to", "I1", "-o", out}, ExitUsage},
-		{"no extension", []string{file, "--to", "I1", "--path", "photos/scan", "-o", out}, ExitError},
+		{"no output", []string{file, "I1", "a.jpg"}, ExitUsage},
+		{"output is input", []string{file, "I1", "a.jpg", "-o", file}, ExitUsage},
+		{"no path", []string{file, "I1", "-o", out}, ExitUsage},
+		{"batch and to", []string{file, "--batch", "x.tsv", "I1", "-o", out}, ExitUsage},
+		{"no extension", []string{file, "I1", "photos/scan", "-o", out}, ExitError},
 		{"missing batch", []string{file, "--batch", filepath.Join(t.TempDir(), "nope.tsv"), "-o", out}, ExitError},
 	}
 	for _, tt := range tests {
@@ -547,7 +547,7 @@ func TestMediaAddSkipsDanglingXRef(t *testing.T) {
 	ged := strings.Replace(mediaGED, "1 SEX M\n", "1 SEX M\n1 OBJE @O3@\n", 1)
 	file, _ := mediaFixture(t, ged)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", file, "--to", "F1", "--path", "photos/cara.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "F1", "photos/cara.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -581,7 +581,7 @@ func TestMediaAddSkipsXRefGap(t *testing.T) {
 func TestMediaAddToStdout(t *testing.T) {
 	file, root := mediaFixture(t, mediaGED, "photos/cara.jpg")
 	out := filepath.Join(t.TempDir(), "out.ged")
-	args := []string{"media", "add", file, "--root", root, "--to", "I2", "--path", "photos/cara.jpg", "-o"}
+	args := []string{"media", "add", file, "--root", root, "I2", "photos/cara.jpg", "-o"}
 	if code, _, stderr := run(t, append(args, out)...); code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -611,7 +611,7 @@ func TestMediaAddReplacesExistingOutput(t *testing.T) {
 	if err := os.Link(out, link); err != nil {
 		t.Fatal(err)
 	}
-	code, _, stderr := run(t, "media", "add", file, "--to", "I2", "--path", "photos/cara.jpg", "-o", out)
+	code, _, stderr := run(t, "media", "add", file, "I2", "photos/cara.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -672,7 +672,7 @@ const citeGED = `0 HEAD
 func TestMediaAddCitation(t *testing.T) {
 	file, _ := mediaFixture(t, citeGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", file, "--to", "@I1@", "--source", "@S1@", "--in", "INDI.BIRT:1", "--path", "scans/birth.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "@I1@", "--source", "@S1@", "--in", "INDI.BIRT:1", "scans/birth.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -694,7 +694,7 @@ func TestMediaAddCitation(t *testing.T) {
 
 	// Again, on the output: nothing changes.
 	again := filepath.Join(t.TempDir(), "again.ged")
-	code, stdout, stderr = run(t, "media", "add", out, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:1", "--path", "scans/birth.jpg", "-o", again)
+	code, stdout, stderr = run(t, "media", "add", out, "I1", "--source", "S1", "--in", "INDI.BIRT:1", "scans/birth.jpg", "-o", again)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
@@ -709,7 +709,7 @@ func TestMediaAddCitation(t *testing.T) {
 func TestMediaAddCitationRecordLevel(t *testing.T) {
 	file, _ := mediaFixture(t, citeGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", "--format", "json", file, "--to", "I1", "--source", "S1", "--in", "INDI", "--path", "scans/entry3.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", "--format", "json", file, "I1", "--source", "S1", "--in", "INDI", "scans/entry3.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -735,7 +735,7 @@ func TestMediaAddCitationPage(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 
 	// Two citations of @S1@ under the second BIRT: refused, both named.
-	code, stdout, stderr := run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--path", "scans/entry4.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "scans/entry4.jpg", "-o", out)
 	if code != ExitError || stdout != "" {
 		t.Fatalf("exit = %d, stdout = %q", code, stdout)
 	}
@@ -749,7 +749,7 @@ func TestMediaAddCitationPage(t *testing.T) {
 	}
 
 	// With the PAGE, only that one.
-	code, stdout, stderr = run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 4", "--path", "scans/entry4.jpg", "-o", out)
+	code, stdout, stderr = run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 4", "scans/entry4.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -764,7 +764,7 @@ func TestMediaAddCitationPage(t *testing.T) {
 func TestMediaAddCitationAlreadyLinked(t *testing.T) {
 	file, _ := mediaFixture(t, citeGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "add", file, "--to", "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 3", "--path", "scans/entry3.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "add", file, "I1", "--source", "S1", "--in", "INDI.BIRT:2", "--page", "Entry 3", "scans/entry3.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -792,7 +792,7 @@ func TestMediaAddCitationNotFound(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			args := append([]string{"media", "add", file, "--to", "I1", "--path", "scans/x.jpg", "-o", out}, tt.args...)
+			args := append([]string{"media", "add", file, "I1", "scans/x.jpg", "-o", out}, tt.args...)
 			code, stdout, stderr := run(t, args...)
 			if code != ExitError || stdout != "" {
 				t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
@@ -871,13 +871,13 @@ func TestMediaAddCitationUsage(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"source without in", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1"}},
-		{"in without source", []string{"--to", "I1", "--path", "a.jpg", "--in", "INDI"}},
-		{"page without source", []string{"--to", "I1", "--path", "a.jpg", "--page", "p. 1"}},
-		{"bad position", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.BIRT:0"}},
-		{"empty tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI..SOUR"}},
-		{"not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "INDI.bi rt"}},
-		{"record type not a tag", []string{"--to", "I1", "--path", "a.jpg", "--source", "S1", "--in", "indi"}},
+		{"source without in", []string{"I1", "a.jpg", "--source", "S1"}},
+		{"in without source", []string{"I1", "a.jpg", "--in", "INDI"}},
+		{"page without source", []string{"I1", "a.jpg", "--page", "p. 1"}},
+		{"bad position", []string{"I1", "a.jpg", "--source", "S1", "--in", "INDI.BIRT:0"}},
+		{"empty tag", []string{"I1", "a.jpg", "--source", "S1", "--in", "INDI..SOUR"}},
+		{"not a tag", []string{"I1", "a.jpg", "--source", "S1", "--in", "INDI.bi rt"}},
+		{"record type not a tag", []string{"I1", "a.jpg", "--source", "S1", "--in", "indi"}},
 		{"batch and source", []string{"--batch", "x.tsv", "--source", "S1", "--in", "INDI"}},
 	}
 	for _, tt := range tests {

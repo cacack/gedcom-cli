@@ -19,7 +19,7 @@ const (
 // mediaSetRow is one requested edit: the FILE, and optionally FORM, of an
 // OBJE record.
 type mediaSetRow struct {
-	line   int // in --batch, 0 for --obje/--path
+	line   int // in --batch, 0 for <xref> <path>
 	object string
 	path   string
 	form   string
@@ -34,7 +34,7 @@ type mediaSetResult struct {
 
 func newMediaSetCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "set <file> (--obje <xref> --path <path> | --batch <tsv>) -o <out>",
+		Use:   "set <file> (<xref> <path> | --batch <tsv>) -o <out>",
 		Short: "Set the FILE of an existing OBJE record, writing a new file",
 		Long: `Set the FILE, and optionally the FORM, of an OBJE record that already exists,
 and write the result to --output, or to stdout with -o - (the report then goes
@@ -51,7 +51,7 @@ refused: say which file is meant by editing it with get and put.
 With --root, the path must be relative, stay inside --root and name a file
 there. The path is written as given, with \ turned into /.
 
---batch reads rows from a tab-separated file instead of --obje and --path:
+--batch reads rows from a tab-separated file instead of <xref> and <path>:
 xref, path and an optional FORM. Blank lines and lines starting with # are
 skipped. Two records may be given the same path, but one record only one row.
 Every row is applied or none is: any row that names an unknown or non-OBJE
@@ -66,17 +66,23 @@ path reported is the one FILE holds: a FILE that already named the path, such
 as photos\ada.jpg for photos/ada.jpg, keeps how it spells it.
 
 Records not involved are written exactly as they were read.`,
-		Example: `  gedcom media set family.ged --obje @O1@ --path photos/ada.jpg -o out.ged
+		Example: `  gedcom media set family.ged @O1@ photos/ada.jpg -o out.ged
   gedcom media set family.ged --root media --batch files.tsv -o out.ged`,
-		Args: exactArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
+				if len(args) != 1 {
+					return usageError{errors.New("--batch takes the paths from its file: give <file> alone, without <xref> or <path>")}
+				}
+				return nil
+			}
+			return exactArgs(3)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
 				return err
 			}
 			flags := cmd.Flags()
-			object, _ := flags.GetString("obje")
-			mediaPath, _ := flags.GetString("path")
 			form, _ := flags.GetString("form")
 			batch, _ := flags.GetString("batch")
 			root, _ := flags.GetString("root")
@@ -88,16 +94,16 @@ Records not involved are written exactly as they were read.`,
 			}
 			var rows []mediaSetRow
 			switch {
-			case batch != "" && (object != "" || mediaPath != "" || form != ""):
-				return usageError{errors.New("--batch cannot be combined with --obje, --path or --form")}
+			case batch != "" && form != "":
+				return usageError{errors.New("--batch cannot be combined with --form; give the FORM as the third column")}
 			case batch != "":
 				if rows, err = readMediaSetBatch(batch); err != nil {
 					return err
 				}
-			case object == "" || mediaPath == "":
-				return usageError{errors.New("give --obje and --path, or --batch")}
+			case args[1] == "" || args[2] == "":
+				return usageError{errors.New("give an xref and a path, or --batch")}
 			default:
-				rows = []mediaSetRow{{object: object, path: mediaPath, form: form}}
+				rows = []mediaSetRow{{object: args[1], path: args[2], form: form}}
 			}
 
 			res, err := decodeForWrite(args[0])
@@ -128,8 +134,6 @@ Records not involved are written exactly as they were read.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().String("obje", "", "xref of the OBJE record whose FILE to set")
-	cmd.Flags().String("path", "", "the media file's path, as FILE will hold it")
 	cmd.Flags().String("form", "", "FORM to set as well; default: leave it as it is")
 	cmd.Flags().String("batch", "", "tab-separated file of rows: xref, path, optional FORM")
 	cmd.Flags().String("root", "", "media folder each path must name a file in")

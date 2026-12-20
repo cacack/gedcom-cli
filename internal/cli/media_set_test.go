@@ -43,7 +43,7 @@ const mediaSetGED = `0 HEAD
 func TestMediaSetEmptyFile(t *testing.T) {
 	file, root := mediaFixture(t, mediaSetGED, "photos/ada.jpg")
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "set", file, "--root", root, "--obje", "@O1@", "--path", "photos/ada.jpg", "-o", out)
+	code, stdout, stderr := run(t, "media", "set", file, "--root", root, "@O1@", "photos/ada.jpg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -58,7 +58,7 @@ func TestMediaSetEmptyFile(t *testing.T) {
 
 	// Again, on the output: nothing changes.
 	again := filepath.Join(t.TempDir(), "again.ged")
-	code, stdout, stderr = run(t, "media", "set", "--format", "json", out, "--root", root, "--obje", "O1", "--path", "photos/ada.jpg", "-o", again)
+	code, stdout, stderr = run(t, "media", "set", "--format", "json", out, "--root", root, "O1", "photos/ada.jpg", "-o", again)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("second run: exit = %d, stderr = %q", code, stderr)
 	}
@@ -77,7 +77,7 @@ func TestMediaSetEmptyFile(t *testing.T) {
 func TestMediaSetReplace(t *testing.T) {
 	file, _ := mediaFixture(t, mediaSetGED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "set", file, "--obje", "@O3@", "--path", `scans\cara.png`, "--form", "png", "--replace", "-o", out)
+	code, stdout, stderr := run(t, "media", "set", file, "@O3@", `scans\cara.png`, "--form", "png", "--replace", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -97,13 +97,13 @@ func TestMediaSetRefuses(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"not OBJE", []string{"--obje", "@I1@", "--path", "photos/ada.jpg"}, "@I1@ is a INDI record; want an OBJE record"},
-		{"unknown", []string{"--obje", "@O9@", "--path", "photos/ada.jpg"}, "no such record: @O9@"},
-		{"other path", []string{"--obje", "@O3@", "--path", "photos/ada.jpg"}, "@O3@ already has FILE photos/cara.jpg; pass --replace"},
-		{"several files", []string{"--obje", "@O4@", "--path", "photos/ada.jpg", "--replace"}, "@O4@ has 2 FILE lines; want exactly one"},
-		{"absolute", []string{"--root", root, "--obje", "@O1@", "--path", "/photos/ada.jpg"}, "is outside --root"},
-		{"climbs out", []string{"--root", root, "--obje", "@O1@", "--path", "../ada.jpg"}, "path ../ada.jpg is outside --root"},
-		{"no such file", []string{"--root", root, "--obje", "@O1@", "--path", "photos/none.jpg"}, "no file photos/none.jpg under --root"},
+		{"not OBJE", []string{"@I1@", "photos/ada.jpg"}, "@I1@ is a INDI record; want an OBJE record"},
+		{"unknown", []string{"@O9@", "photos/ada.jpg"}, "no such record: @O9@"},
+		{"other path", []string{"@O3@", "photos/ada.jpg"}, "@O3@ already has FILE photos/cara.jpg; pass --replace"},
+		{"several files", []string{"@O4@", "photos/ada.jpg", "--replace"}, "@O4@ has 2 FILE lines; want exactly one"},
+		{"absolute", []string{"--root", root, "@O1@", "/photos/ada.jpg"}, "is outside --root"},
+		{"climbs out", []string{"--root", root, "@O1@", "../ada.jpg"}, "path ../ada.jpg is outside --root"},
+		{"no such file", []string{"--root", root, "@O1@", "photos/none.jpg"}, "no file photos/none.jpg under --root"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -188,10 +188,10 @@ func TestMediaSetUsage(t *testing.T) {
 		args []string
 		want int
 	}{
-		{"no output", []string{file, "--obje", "O1", "--path", "a.jpg"}, ExitUsage},
-		{"output is input", []string{file, "--obje", "O1", "--path", "a.jpg", "-o", file}, ExitUsage},
-		{"no path", []string{file, "--obje", "O1", "-o", out}, ExitUsage},
-		{"batch and obje", []string{file, "--batch", "x.tsv", "--obje", "O1", "-o", out}, ExitUsage},
+		{"no output", []string{file, "O1", "a.jpg"}, ExitUsage},
+		{"output is input", []string{file, "O1", "a.jpg", "-o", file}, ExitUsage},
+		{"no path", []string{file, "O1", "-o", out}, ExitUsage},
+		{"batch and obje", []string{file, "--batch", "x.tsv", "O1", "-o", out}, ExitUsage},
 		{"missing batch", []string{file, "--batch", filepath.Join(t.TempDir(), "nope.tsv"), "-o", out}, ExitError},
 	}
 	for _, tt := range tests {
@@ -211,7 +211,7 @@ func TestMediaSetFormOnly(t *testing.T) {
 	ged := replaceOnce(t, mediaSetGED, "1 FILE photos/cara.jpg\n", `1 FILE photos\cara.jpg`+"\n")
 	file, _ := mediaFixture(t, ged)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "set", file, "--obje", "@O3@", "--path", "photos/cara.jpg", "--form", "image/jpeg", "-o", out)
+	code, stdout, stderr := run(t, "media", "set", file, "@O3@", "photos/cara.jpg", "--form", "image/jpeg", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -242,7 +242,7 @@ const mediaSet55GED = `0 HEAD
 func TestMediaSetForm55(t *testing.T) {
 	file, _ := mediaFixture(t, mediaSet55GED)
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "media", "set", file, "--obje", "@O1@", "--path", "photos/ada.png", "--form", "png", "-o", out)
+	code, stdout, stderr := run(t, "media", "set", file, "@O1@", "photos/ada.png", "--form", "png", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}

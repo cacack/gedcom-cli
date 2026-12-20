@@ -675,7 +675,7 @@ not at all. A row's `FORM` is its fourth column, else the one its extension
 gives; with `--batch`, `--form` only fills in rows that have neither:
 
 ```sh
-gedcom media add family.ged --to @I1@ --path photos/ada.jpg --title "Ada, 1920" -o out.ged
+gedcom media add family.ged @I1@ photos/ada.jpg --title "Ada, 1920" -o out.ged
 gedcom media add family.ged --root media --batch links.tsv -o out.ged
 ```
 
@@ -695,7 +695,7 @@ listed, and nothing is written. In `--batch`, columns five to seven are the
 source, the `--in` path and an optional `PAGE`:
 
 ```sh
-gedcom media add family.ged --to @I1@ --source @S1@ --in INDI.BIRT --path scans/birth.jpg -o out.ged
+gedcom media add family.ged @I1@ scans/birth.jpg --source @S1@ --in INDI.BIRT -o out.ged
 ```
 
 ```text
@@ -717,7 +717,7 @@ checks each path as `media add` does. A tab-separated file of xref, path and
 an optional `FORM` is applied whole or not at all:
 
 ```sh
-gedcom media set family.ged --root media --obje @O1@ --path photos/ada.jpg -o out.ged
+gedcom media set family.ged --root media @O1@ photos/ada.jpg -o out.ged
 gedcom media set family.ged --root media --batch files.tsv -o out.ged
 ```
 
