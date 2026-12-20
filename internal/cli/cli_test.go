@@ -134,8 +134,6 @@ func TestCommandsDocumented(t *testing.T) {
 	}
 }
 
-// TestJSONKeysSnakeCase holds every json tag in this package to snake_case,
-// the case of every command's JSON keys (CONTRIBUTING.md).
 // unmarshalKey decodes into v the value at key in data, a JSON report: the
 // one list a test of that report reads.
 func unmarshalKey(data []byte, key string, v any) error {
@@ -150,6 +148,8 @@ func unmarshalKey(data []byte, key string, v any) error {
 	return json.Unmarshal(raw, v)
 }
 
+// TestJSONKeysSnakeCase holds every json tag in this package to snake_case,
+// the case of every command's JSON keys (CONTRIBUTING.md).
 func TestJSONKeysSnakeCase(t *testing.T) {
 	tag := regexp.MustCompile(`json:` + `"([^",]*)`) // split so this line has no tag
 	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)

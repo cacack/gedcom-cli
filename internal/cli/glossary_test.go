@@ -24,7 +24,8 @@ const (
 
 // glossaryExceptions are the keys that have more than one type today, each
 // with the issue that gives it one. Their glossary rows describe every type
-// they have; the test checks only that they are there.
+// they have; the test checks that they are there, and fails once one has a
+// single type that fits its row.
 var glossaryExceptions = map[string]string{
 	// #195: one name and one type per key.
 	"a":         "#195", // an individual in duplicates' pairs, xrefs in its groups
@@ -205,7 +206,7 @@ func goldenKeys(t *testing.T, glossary map[string]glossaryEntry) map[string][]ke
 // TestJSONGlossary fails for a key of a golden file or a report struct that
 // the glossary does not have, and for a key with two types across the golden
 // files or a type other than the glossary's. glossaryExceptions are checked
-// for their row only.
+// for their row, and fail once they have one type that fits it.
 func TestJSONGlossary(t *testing.T) {
 	glossary := readGlossary(t)
 	for key, issue := range glossaryExceptions {
@@ -221,9 +222,6 @@ func TestJSONGlossary(t *testing.T) {
 			t.Errorf("key %q (%s) is not in the glossary in %s", key, uses[key][0].file, glossaryFile)
 			continue
 		}
-		if _, ok := glossaryExceptions[key]; ok {
-			continue
-		}
 		// Each type the key has, with the first file it is in.
 		var types, misfits []string
 		for _, use := range uses[key] {
@@ -234,6 +232,12 @@ func TestJSONGlossary(t *testing.T) {
 			if !fitsGlossary(use.typ, entry.typ) {
 				misfits = append(misfits, use.typ+" ("+use.file+")")
 			}
+		}
+		if issue, ok := glossaryExceptions[key]; ok {
+			if len(types) < 2 && len(misfits) == 0 {
+				t.Errorf("exception %q (%s) now has one type that fits the glossary: remove it from glossaryExceptions", key, issue)
+			}
+			continue
 		}
 		if len(types) > 1 {
 			t.Errorf("key %q has %d types across the golden files: %s", key, len(types), strings.Join(types, ", "))

@@ -81,7 +81,8 @@ Absent values follow one rule:
 Some older reports still leave a key out or use `""` or `0` for none, and
 some keys below still have more than one type: their rows say so, and #195
 gives each one type. Until then they are listed in `glossaryExceptions`
-(`glossary_test.go`), which checks only that they have a row.
+(`glossary_test.go`), which checks that they have a row and fails once one
+has a single type that fits it, so the entry is removed.
 
 Types: `string`, `number`, `boolean`, `object` (keys of its own, in this
 table), `array of` a type, `map of` a type (an object whose keys are data,
