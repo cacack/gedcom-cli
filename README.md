@@ -345,6 +345,16 @@ number; each higher number is a row with no dates and a last field `see N` (JSON
 `same_as`). It follows birth links only, so it cannot be given with
 `--all-links`.
 
+`ancestors --evidence` shows where the pedigree is weakest. Each row gains,
+at its end, the number of source citations on the person's record itself
+(level-1 `SOUR`, not those under an event or name; JSON `citations`), how
+many of those carry all of `_SOURCE_QUALITY`, `_INFORMANT_TYPE` and
+`_EVIDENCE_TYPE` (`rated_citations`), and the person's own parent link: the
+first `FAMC` the walk follows, with its `PEDI` and `STAT` as written (`famc`,
+`pedi`, `stat`). It counts only; scoring is left to the reader. It works with
+`--all-links` and `--number ahnentafel`, where a "see N" row repeats none of
+it (counts `0`, link empty), so a sum over the rows counts each person once.
+
 `descendants --number register` or `--number ngsq` makes a numbered
 descendant report. The person given is listed first as 1, then each numbered
 person's children in number order, family by family, each child with a
@@ -368,6 +378,7 @@ gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
+gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'
 ```
 
 ```text

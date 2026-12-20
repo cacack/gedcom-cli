@@ -158,7 +158,7 @@ func TestRelativeRowsSkipsUnresolved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	rows := relativeRows(doc, nil, []gedcom.Relative{{XRef: "@I99@", Generation: 1}, {XRef: "@I2@", Generation: 1}})
+	rows := relativeRows(doc, nil, []gedcom.Relative{{XRef: "@I99@", Generation: 1}, {XRef: "@I2@", Generation: 1}}, nil)
 	if len(rows) != 1 || rows[0].(relativeRow).XRef != "@I2@" {
 		t.Errorf("rows = %+v, want only @I2@", rows)
 	}
@@ -443,5 +443,138 @@ func TestAhnentafelRowsTooDeep(t *testing.T) {
 	code, _, stderr = run(t, "ancestors", "--number", "ahnentafel", "--generations", strconv.Itoa(maxAhnentafelGenerations), deep, "@I0@")
 	if code != ExitOK {
 		t.Errorf("--generations 62: exit = %d, stderr = %q", code, stderr)
+	}
+}
+
+// evidenceFile is a synthetic tree for ancestors --evidence: John has two
+// record-level citations, one rated, and a citation under BIRT that is not
+// counted; Mary's one citation carries the rating tags only beneath another
+// extension, so it is not rated, and she has an adoptive FAMC before her
+// birth FAMC.
+const evidenceFile = "testdata/evidence.ged"
+
+// TestAncestorsEvidence checks --evidence's fields in text, with --all-links
+// and with --number ahnentafel, and that its help states the rule.
+func TestAncestorsEvidence(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"birth links", nil,
+			"1\t@I2@\tJohn /Example/\t1900\t\tfalse\t2\t1\t@F2@\tbirth\tproven\n" +
+				"1\t@I3@\tMary /Sample/\t\t\ttrue\t1\t0\t@F4@\t\t\n" +
+				"2\t@I4@\tAdam /Example/\t\t\tfalse\t0\t0\t\t\t\n" +
+				"2\t@I6@\tRose /Sample/\t\t\ttrue\t0\t0\t\t\t\n"},
+		{"all links", []string{"--all-links"},
+			"1\t@I2@\tJohn /Example/\t1900\t\tfalse\t2\t1\t@F2@\tbirth\tproven\n" +
+				"1\t@I3@\tMary /Sample/\t\t\ttrue\t1\t0\t@F3@\tadopted\tchallenged\n" +
+				"2\t@I4@\tAdam /Example/\t\t\tfalse\t0\t0\t\t\t\n" +
+				"2\t@I5@\tSam /Step/\t\t\ttrue\t0\t0\t\t\t\n" +
+				"2\t@I6@\tRose /Sample/\t\t\ttrue\t0\t0\t\t\t\n"},
+		{"ahnentafel", []string{"--number", "ahnentafel"},
+			"1\t0\t@I1@\tAnn /Example/\t\t\ttrue\t\t0\t0\t@F1@\t\t\n" +
+				"2\t1\t@I2@\tJohn /Example/\t1900\t\tfalse\t\t2\t1\t@F2@\tbirth\tproven\n" +
+				"3\t1\t@I3@\tMary /Sample/\t\t\ttrue\t\t1\t0\t@F4@\t\t\n" +
+				"4\t2\t@I4@\tAdam /Example/\t\t\tfalse\t\t0\t0\t\t\t\n" +
+				"7\t2\t@I6@\tRose /Sample/\t\t\ttrue\t\t0\t0\t\t\t\n"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append(append([]string{"ancestors", "--evidence", "--reference-year", referenceYear}, tt.args...), evidenceFile, "@I1@")
+			code, stdout, stderr := run(t, args...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			if stdout != tt.want {
+				t.Errorf("stdout =\n%s\nwant\n%s", stdout, tt.want)
+			}
+		})
+	}
+
+	_, help, _ := run(t, "ancestors", "--help")
+	if !strings.Contains(help, evidenceRule) {
+		t.Errorf("help does not state the evidence rule:\n%s", help)
+	}
+}
+
+// TestAncestorsEvidenceCollapse checks that with --number ahnentafel a
+// "see N" row for pedigree collapse repeats none of --evidence's fields, so a
+// sum over the JSON rows counts each person's citations once.
+func TestAncestorsEvidenceCollapse(t *testing.T) {
+	// lineage with Hal, reached twice, given a citation and a parent family.
+	data := strings.Replace(readFile(t, lineage), "1 NAME Hal /Example/\n", "1 NAME Hal /Example/\n1 SOUR @S1@\n1 FAMC @F5@\n", 1)
+	data = strings.Replace(data, "0 TRLR\n", "0 @I10@ INDI\n1 NAME Ivo /Example/\n1 FAMS @F5@\n0 @F5@ FAM\n1 HUSB @I10@\n1 CHIL @I8@\n0 @S1@ SOUR\n1 TITL Register\n0 TRLR\n", 1)
+	path := writeTemp(t, "collapse.ged", data)
+	code, stdout, stderr := run(t, "ancestors", "--evidence", "--number", "ahnentafel", "--format", "json", "--reference-year", referenceYear, path, "@I1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got []map[string]any
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	rows := map[float64]map[string]any{}
+	citations := 0.0
+	for _, r := range got {
+		rows[r["ahnentafel"].(float64)] = r
+		citations += r["citations"].(float64)
+	}
+	if r := rows[8]; r["xref"] != "@I8@" || r["citations"] != float64(1) || r["famc"] != "@F5@" {
+		t.Errorf("Hal's full row = %v, want 1 citation and famc @F5@", r)
+	}
+	want := map[string]any{"citations": float64(0), "rated_citations": float64(0), "famc": "", "pedi": "", "stat": ""}
+	r := rows[14]
+	if r["xref"] != "@I8@" || r["same_as"] != float64(8) {
+		t.Fatalf("row 14 = %v, want Hal's see 8 row", r)
+	}
+	for k, v := range want {
+		if r[k] != v {
+			t.Errorf("see 8 row %s = %v, want %v", k, r[k], v)
+		}
+	}
+	if citations != 1 {
+		t.Errorf("citations sum to %v over the rows, want 1", citations)
+	}
+}
+
+// TestAncestorsEvidenceJSON checks --evidence's JSON keys, with and without
+// --number ahnentafel, and that without it the keys are absent.
+func TestAncestorsEvidenceJSON(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want map[string]any
+	}{
+		{"walk", []string{"--evidence"},
+			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false,
+				"citations": float64(2), "rated_citations": float64(1), "famc": "@F2@", "pedi": "birth", "stat": "proven"}},
+		{"ahnentafel", []string{"--evidence", "--number", "ahnentafel"},
+			map[string]any{"ahnentafel": float64(2), "generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false, "same_as": nil,
+				"citations": float64(2), "rated_citations": float64(1), "famc": "@F2@", "pedi": "birth", "stat": "proven"}},
+		{"no evidence", nil,
+			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append(append([]string{"ancestors", "--format", "json", "--reference-year", referenceYear}, tt.args...), evidenceFile, "@I1@")
+			code, stdout, stderr := run(t, args...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			var got []map[string]any
+			if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+				t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+			}
+			var john map[string]any
+			for _, r := range got {
+				if r["xref"] == "@I2@" {
+					john = r
+				}
+			}
+			if !reflect.DeepEqual(john, tt.want) {
+				t.Errorf("John's row = %v\nwant %v", john, tt.want)
+			}
+		})
 	}
 }

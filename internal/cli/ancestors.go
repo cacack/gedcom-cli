@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/cacack/gedcom-go/v3/gedcom"
@@ -14,10 +15,88 @@ import (
 type relativeRow struct {
 	Generation int `json:"generation"`
 	indiRow
+	*evidence
 }
 
 func (r relativeRow) fields() []string {
-	return append([]string{strconv.Itoa(r.Generation)}, r.indiRow.fields()...)
+	return append(append([]string{strconv.Itoa(r.Generation)}, r.indiRow.fields()...), r.evidence.fields()...)
+}
+
+// evidence is what ancestors --evidence adds to a row, by the rules of
+// evidenceRule. A nil *evidence adds no fields and, embedded in a row, no JSON
+// keys.
+type evidence struct {
+	Citations      int    `json:"citations"`
+	RatedCitations int    `json:"rated_citations"`
+	FAMC           string `json:"famc"`
+	PEDI           string `json:"pedi"`
+	STAT           string `json:"stat"`
+}
+
+func (e *evidence) fields() []string {
+	if e == nil {
+		return nil
+	}
+	return []string{strconv.Itoa(e.Citations), strconv.Itoa(e.RatedCitations), e.FAMC, e.PEDI, e.STAT}
+}
+
+// ratingTags are the extension subtags a citation must all carry for
+// ancestors --evidence to count it as rated.
+var ratingTags = []string{"_SOURCE_QUALITY", "_INFORMANT_TYPE", "_EVIDENCE_TYPE"}
+
+// evidenceRule is the paragraph of ancestors' help on --evidence.
+const evidenceRule = `--evidence adds five fields at the end of each row, after --number
+ahnentafel's see N field (JSON keys in parentheses): the number of source
+citations on the person's record itself, its level-1 SOUR lines, not those
+under an event or name (citations); how many of those carry all of
+_SOURCE_QUALITY, _INFORMANT_TYPE and _EVIDENCE_TYPE directly beneath the
+SOUR (rated_citations); and the person's own parent link: the first FAMC, in
+file order, that the walk follows, a birth link unless --all-links is given,
+with its PEDI and STAT as written (famc, pedi, stat), all empty when there
+is none. It only counts; it does not score. With --number ahnentafel, a
+"see N" row repeats none of it, as it repeats no dates: its counts are 0 and
+its link empty, so a sum over the rows counts each person once.`
+
+// evidenceOf is i's row of evidence, by the rules of evidenceRule. allLinks
+// is --all-links.
+func evidenceOf(doc *gedcom.Document, i *gedcom.Individual, allLinks bool) *evidence {
+	e := &evidence{Citations: len(i.SourceCitations)}
+	for _, c := range i.SourceCitations {
+		if hasRatingTags(c) {
+			e.RatedCitations++
+		}
+	}
+	if link := followedFAMC(doc, i, allLinks); link != nil {
+		e.FAMC, e.PEDI, e.STAT = link.FamilyXRef, link.Pedigree, link.Status
+	}
+	return e
+}
+
+// hasRatingTags reports whether c carries every one of ratingTags as a
+// direct subtag (level 1, relative to the SOUR line).
+func hasRatingTags(c *gedcom.SourceCitation) bool {
+	for _, want := range ratingTags {
+		if !slices.ContainsFunc(c.Tags, func(t *gedcom.Tag) bool { return t != nil && t.Level == 1 && t.Tag == want }) {
+			return false
+		}
+	}
+	return true
+}
+
+// followedFAMC is i's first FAMC that gedcom-go's ParentLinks follows,
+// passing IsBirthPedigree unless allLinks; nil when there is none.
+func followedFAMC(doc *gedcom.Document, i *gedcom.Individual, allLinks bool) *gedcom.FamilyLink {
+	for _, p := range i.ParentLinks(doc) {
+		if !allLinks && !gedcom.IsBirthPedigree(p.Pedigree) {
+			continue
+		}
+		for k := range i.ChildInFamilies {
+			if link := &i.ChildInFamilies[k]; link.FamilyXRef == p.Family.XRef && link.Pedigree == p.Pedigree {
+				return link
+			}
+		}
+	}
+	return nil
 }
 
 // linkRule is the rule ancestors, descendants and relatives share, and say in
@@ -68,9 +147,11 @@ func newAncestorsCmd() *cobra.Command {
 		"the husband before the wife, and several parent families in file order.\n\n"+birthLinkRule,
 		(*gedcom.Document).BirthAncestorsWithGenerations,
 		(*gedcom.Document).AncestorsWithGenerations)
-	cmd.Long += "\n\n" + ahnentafelRule
-	cmd.Example += "\n  gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@"
+	cmd.Long += "\n\n" + ahnentafelRule + "\n\n" + evidenceRule
+	cmd.Example += "\n  gedcom ancestors --number ahnentafel --generations 4 family.ged @I1@" +
+		"\n  gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'"
 	cmd.Flags().String("number", "", "number the rows: ahnentafel lists the person as 1, the father of n as 2n and the mother 2n+1")
+	cmd.Flags().Bool("evidence", false, "add each person's citation count, rated citation count and followed FAMC with its PEDI and STAT")
 	list := cmd.RunE
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		number, err := cmd.Flags().GetString("number")
@@ -91,7 +172,7 @@ func newAncestorsCmd() *cobra.Command {
 		if err != nil {
 			return err
 		}
-		rows, err := ahnentafelRows(w.doc, w.living, w.person, w.generations)
+		rows, err := ahnentafelRows(w.doc, w.living, w.person, w.generations, w.evidenceOf)
 		if err != nil {
 			return err
 		}
@@ -109,25 +190,29 @@ type ahnentafelRow struct {
 	SameAs *int `json:"same_as"`
 }
 
+// fields puts --evidence's fields after the "see N" field, so that it stays
+// the last field of ancestors --number ahnentafel's own.
 func (r ahnentafelRow) fields() []string {
 	see := ""
 	if r.SameAs != nil {
 		see = "see " + strconv.Itoa(*r.SameAs)
 	}
-	return append(append([]string{strconv.Itoa(r.Ahnentafel)}, r.relativeRow.fields()...), see)
+	fields := append([]string{strconv.Itoa(r.Ahnentafel), strconv.Itoa(r.Generation)}, r.indiRow.fields()...)
+	return append(append(fields, see), r.evidence.fields()...)
 }
 
 // ahnentafelRows are person and their ancestors to generations (0 is all) in
 // Ahnentafel order, by the rules of ahnentafelRule. The walk is breadth-first
 // in number order, so an ancestor is first reached at their lowest number.
-func ahnentafelRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, person *gedcom.Individual, generations int) ([]row, error) {
+// evidenceOf gives each row's --evidence fields.
+func ahnentafelRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, person *gedcom.Individual, generations int, evidenceOf func(*gedcom.Individual) *evidence) ([]row, error) {
 	type numbered struct {
 		no         int
 		generation int
 		who        *gedcom.Individual
 	}
 	first := map[*gedcom.Individual]int{person: 1}
-	rows := []row{ahnentafelRow{Ahnentafel: 1, relativeRow: relativeRow{indiRow: indiRowOf(person, living[person])}}}
+	rows := []row{ahnentafelRow{Ahnentafel: 1, relativeRow: relativeRow{indiRow: indiRowOf(person, living[person]), evidence: evidenceOf(person)}}}
 	queue := []numbered{{1, 0, person}}
 	for len(queue) > 0 {
 		n := queue[0]
@@ -144,9 +229,12 @@ func ahnentafelRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, pe
 				continue
 			}
 			p := numbered{2*n.no + k, n.generation + 1, parent}
-			r := ahnentafelRow{Ahnentafel: p.no, relativeRow: relativeRow{Generation: p.generation, indiRow: indiRowOf(parent, living[parent])}}
+			r := ahnentafelRow{Ahnentafel: p.no, relativeRow: relativeRow{Generation: p.generation, indiRow: indiRowOf(parent, living[parent]), evidence: evidenceOf(parent)}}
 			if no, ok := first[parent]; ok {
 				r.Birth, r.Death, r.SameAs = "", "", &no
+				if r.evidence != nil {
+					r.evidence = &evidence{}
+				}
 				rows = append(rows, r)
 				continue
 			}
@@ -193,10 +281,10 @@ marriage) is listed once, at the generation of the shortest path.
 				return err
 			}
 			walk := birth
-			if allLinks, _ := cmd.Flags().GetBool("all-links"); allLinks {
+			if w.allLinks {
 				walk = all
 			}
-			return w.write(cmd, relativeRows(w.doc, w.living, walk(w.doc, w.person.XRef, w.generations)))
+			return w.write(cmd, relativeRows(w.doc, w.living, walk(w.doc, w.person.XRef, w.generations), w.evidenceOf))
 		},
 	}
 	cmd.Flags().Int("generations", 0, "list generations 1 to N only; 0 means all")
@@ -205,14 +293,25 @@ marriage) is listed once, at the generation of the shortest path.
 }
 
 // walkInput is what ancestors and descendants read from their flags and
-// arguments: the output format, --generations, the document, who is presumed
-// living, and the person to walk from.
+// arguments: the output format, --generations, --all-links, ancestors'
+// --evidence (false for descendants, which has no such flag), the document,
+// who is presumed living, and the person to walk from.
 type walkInput struct {
 	format      string
 	generations int
+	allLinks    bool
+	evidence    bool
 	doc         *gedcom.Document
 	living      map[*gedcom.Individual]bool
 	person      *gedcom.Individual
+}
+
+// evidenceOf is i's --evidence fields, nil without --evidence.
+func (w walkInput) evidenceOf(i *gedcom.Individual) *evidence {
+	if !w.evidence {
+		return nil
+	}
+	return evidenceOf(w.doc, i, w.allLinks)
 }
 
 func readWalk(cmd *cobra.Command, args []string) (walkInput, error) {
@@ -240,7 +339,9 @@ func readWalk(cmd *cobra.Command, args []string) (walkInput, error) {
 	if person == nil {
 		return walkInput{}, fmt.Errorf("%s is not an individual", xref)
 	}
-	return walkInput{format, generations, doc, living, person}, nil
+	allLinks, _ := cmd.Flags().GetBool("all-links")
+	evidence, _ := cmd.Flags().GetBool("evidence")
+	return walkInput{format, generations, allLinks, evidence, doc, living, person}, nil
 }
 
 // write writes rows to stdout in w's format.
@@ -255,15 +356,20 @@ func (w walkInput) write(cmd *cobra.Command, rows []row) error {
 // nil, so that no relatives is [] in JSON. gedcom-go skips xrefs that are not
 // individuals, but only an unexported comment promises it, so a relative that
 // does not resolve is skipped here too rather than dereferenced. living is the
-// set of individuals presumed living.
-func relativeRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, relatives []gedcom.Relative) []row {
+// set of individuals presumed living. evidenceOf gives each row's --evidence
+// fields; nil gives none.
+func relativeRows(doc *gedcom.Document, living map[*gedcom.Individual]bool, relatives []gedcom.Relative, evidenceOf func(*gedcom.Individual) *evidence) []row {
 	rows := make([]row, 0, len(relatives))
 	for _, r := range relatives {
 		i := doc.GetIndividual(r.XRef)
 		if i == nil {
 			continue
 		}
-		rows = append(rows, relativeRow{Generation: r.Generation, indiRow: indiRowOf(i, living[i])})
+		var e *evidence
+		if evidenceOf != nil {
+			e = evidenceOf(i)
+		}
+		rows = append(rows, relativeRow{Generation: r.Generation, indiRow: indiRowOf(i, living[i]), evidence: e})
 	}
 	return rows
 }
