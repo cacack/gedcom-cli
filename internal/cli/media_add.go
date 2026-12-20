@@ -112,7 +112,8 @@ code is 3 and nothing is written.
 A row naming a citation the record does not hold exactly once is refused,
 with exit code 1 and nothing written: the report lists each refused row as
 xref, "refused" and why (JSON "refused", each with row, the --batch line or
-null, xref and reason "no-citation" or "several-citations").
+null, xref and reason "no-citation" or "several-citations"). A row that
+exits 3 comes first: refused rows are reported once no row does.
 
 Text output is one tab-separated line per row: xref, object, action, path,
 and for a citation its path with every position (INDI.BIRT:1.SOUR:1).

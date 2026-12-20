@@ -777,7 +777,8 @@ and every other line is written as read. A target that matches no citation,
 or more than one, is refused with the record's citations of that source
 listed: nothing is written and the command exits `1`, with a `refused` line
 for the row (in JSON, `refused`, each with `row`, `xref` and a `reason` of
-`no-citation` or `several-citations`). In `--batch`, columns five to seven
+`no-citation` or `several-citations`); a row that exits `3` comes first, and
+refused rows are reported once no row does. In `--batch`, columns five to seven
 are the source, the `--in` path and an optional `PAGE`:
 
 ```sh

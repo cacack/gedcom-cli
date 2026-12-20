@@ -56,7 +56,8 @@ where a new title would go beside the FILEs and title them all, it is refused.
 
 A row refused stops the write, with exit code 1 and nothing written: the
 report lists each refused row as xref, "refused" and why (JSON "refused",
-each with row, the --batch line or null, xref and reason). The reasons:
+each with row, the --batch line or null, xref and reason). A row that exits 3
+comes first: refused rows are reported once no row does. The reasons:
 
   several-files           the record has several FILEs and none is named
   no-file                 the record has no FILE
