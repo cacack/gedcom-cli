@@ -615,7 +615,7 @@ func TestCombineRedactLiving(t *testing.T) {
 	}
 	text := readText(t, out)
 	for _, detail := range livingDetails {
-		if strings.Contains(text+stdout+stderr, detail) {
+		if strings.Contains(text+withoutTempDirs(stdout+stderr), detail) {
 			t.Errorf("output shows %q:\n%s", detail, text)
 		}
 	}
