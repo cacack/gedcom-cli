@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -166,6 +167,9 @@ func TestExtractStdoutJSON(t *testing.T) {
 
 // An output file replaced keeps its permissions; a new one is not left 0600.
 func TestExtractOutputMode(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no permission bits to keep: every file reads 0666 or 0444")
+	}
 	dir := t.TempDir()
 	kept := filepath.Join(dir, "kept.ged")
 	if err := os.WriteFile(kept, nil, 0o600); err != nil {
