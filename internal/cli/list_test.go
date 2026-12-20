@@ -479,7 +479,7 @@ func TestListTagsSkippedLevel(t *testing.T) {
 	if want := "1\tINDI.BIRT\n1\tINDI.BIRT.DATE\n"; code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("tags: exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
 	}
-	code, stdout, stderr = run(t, "list", "--tag", "INDI.BIRT.DATE", path, "values")
+	code, stdout, stderr = run(t, "list", path, "values", "INDI.BIRT.DATE")
 	if want := "1\t1900\n"; code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("values: exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
 	}
@@ -508,17 +508,17 @@ func TestListTagsLimitAndJSON(t *testing.T) {
 func TestListValues(t *testing.T) {
 	path := writeTagged(t)
 	// Values differing in case are separate; the TYPE with no value is left out.
-	code, stdout, stderr := run(t, "list", "--tag", "INDI.EVEN.TYPE", path, "values")
+	code, stdout, stderr := run(t, "list", path, "values", "INDI.EVEN.TYPE")
 	if want := "2\tCensus\n1\tcensus\n"; code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("exit = %d, stderr = %q, stdout:\n%s\nwant:\n%s", code, stderr, stdout, want)
 	}
 	// A value is its line's own, without the CONT line continuing it.
-	code, stdout, stderr = run(t, "list", "--tag", "INDI.NOTE", path, "values")
+	code, stdout, stderr = run(t, "list", path, "values", "INDI.NOTE")
 	if want := "1\tFirst line\n"; code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("note: exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
 	}
 	// Another record type's NAME is not INDI.NAME.
-	code, stdout, stderr = run(t, "list", "--format", "json", "--limit", "1", "--tag", "INDI.NAME", path, "values")
+	code, stdout, stderr = run(t, "list", "--format", "json", "--limit", "1", path, "values", "INDI.NAME")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("json: exit = %d, stderr = %q", code, stderr)
 	}
@@ -530,7 +530,7 @@ func TestListValues(t *testing.T) {
 		t.Errorf("json: got %v, want %v", got, want)
 	}
 	// A path that matches nothing is an empty list.
-	code, stdout, stderr = run(t, "list", "--format", "json", "--tag", "FAM.MARR", path, "values")
+	code, stdout, stderr = run(t, "list", "--format", "json", path, "values", "FAM.MARR")
 	if code != ExitOK || stdout != "[]\n" || stderr != "" {
 		t.Errorf("none: exit = %d, stdout = %q, stderr = %q; want []", code, stdout, stderr)
 	}
@@ -862,9 +862,9 @@ func TestListExitCodes(t *testing.T) {
 		{"missing file", []string{"list", "testdata/does-not-exist.ged", "indi"}, ExitError},
 		{"missing file for plac", []string{"list", "testdata/does-not-exist.ged", "plac"}, ExitError},
 		{"values without --tag", []string{"list", records, "values"}, ExitUsage},
-		{"--tag naming a record", []string{"list", "--tag", "INDI", records, "values"}, ExitUsage},
-		{"--tag with an empty tag", []string{"list", "--tag", "INDI..DATE", records, "values"}, ExitUsage},
-		{"--tag on another type", []string{"list", "--tag", "INDI.SEX", records, "tags"}, ExitUsage},
+		{"a path naming a record", []string{"list", records, "values", "INDI"}, ExitUsage},
+		{"a path with an empty tag", []string{"list", records, "values", "INDI..DATE"}, ExitUsage},
+		{"a path on another type", []string{"list", records, "tags", "INDI.SEX"}, ExitUsage},
 		{"--vendor on another type", []string{"list", "--vendor", records, "plac"}, ExitUsage},
 		{"--repeated on another type", []string{"list", "--repeated", records, "indi"}, ExitUsage},
 		{"--living-reason on another type", []string{"list", "--living-reason", records, "fam"}, ExitUsage},

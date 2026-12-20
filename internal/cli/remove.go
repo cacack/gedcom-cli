@@ -19,7 +19,7 @@ type removeReport struct {
 	Output  string `json:"output"`
 	Written bool   `json:"written"`
 	Path    string `json:"path"`
-	// Records is the xrefs --records or --records-from named; empty when
+	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
 	Records []string `json:"records"`
 	// Removed is the number of lines at Path removed; Substructures is the
@@ -33,7 +33,7 @@ type removeReport struct {
 
 func newRemoveCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "remove <file> <path> -o <out>",
+		Use:   "remove <file> <path> [<xref|->...] -o <out>",
 		Short: "Remove every line at one tag path, with the lines under it, writing a new file",
 		Long: `Remove every line at a tag path, with every line under it, and write the
 result to --output. The input file is never changed. It is the bulk edit for
@@ -47,12 +47,11 @@ INDI, nor one under the media record's FILE (OBJE.FILE._OID). The path names
 lines below the record level; a record, the header and continuation lines
 (CONC, CONT) cannot be removed this way ('gedcom delete' removes records).
 
---records limits the edit to the records named, comma-separated or repeated;
---records-from reads them from a file, one xref per line, skipping blank lines
-and lines starting with #; a file that lists none is an error. An xref may be
-given without its @ delimiters. An xref the file does not define, or that
-names a record of another type than the path's, is an error and nothing is
-written.
+Xrefs after the path limit the edit to the records they name; "-" reads more
+from stdin, separated by spaces or newlines, as for 'gedcom extract'. An xref
+may be given without its @ delimiters. An xref the file does not define, or
+that names a record of another type than the path's, is an error and nothing
+is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. The command decides nothing: a removal
@@ -71,9 +70,9 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom list --vendor family.ged tags
   gedcom remove family.ged OBJE._OID -o out.ged
-  gedcom remove family.ged OBJE._OID --records @O1@,@O2@ -o out.ged
-  gedcom remove --format json family.ged OBJE._UPD --records-from matched.txt -o out.ged | jq .removed`,
-		Args: exactArgs(2),
+  gedcom remove family.ged OBJE._OID @O1@ @O2@ -o out.ged
+  gedcom remove --format json family.ged OBJE._UPD - -o out.ged < matched.txt | jq .removed`,
+		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
@@ -91,7 +90,7 @@ and the report to stderr.`,
 			if err != nil {
 				return err
 			}
-			xrefs, err := readRemoveRecords(cmd)
+			xrefs, err := recordArgs(cmd, args[2:])
 			if err != nil {
 				return err
 			}
@@ -119,48 +118,20 @@ and the report to stderr.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().StringSlice("records", nil, "only the records with these xrefs; comma-separated or repeated")
-	cmd.Flags().String("records-from", "", "only the records whose xrefs this file lists, one per line")
 	return cmd
 }
 
-// readRemoveRecords reads --records or --records-from: nil when neither is
-// given, which names every record.
-func readRemoveRecords(cmd *cobra.Command) ([]string, error) {
-	flags := cmd.Flags()
-	xrefs, err := flags.GetStringSlice("records")
-	if err != nil {
-		return nil, err
+// recordArgs is the xrefs a bulk edit is limited to: the arguments after its
+// own, with "-" replaced by the xrefs on stdin, or nil when there are none,
+// which names every record.
+func recordArgs(cmd *cobra.Command, args []string) ([]string, error) {
+	if len(args) == 0 {
+		return nil, nil
 	}
-	from, err := flags.GetString("records-from")
-	if err != nil {
-		return nil, err
+	if slices.Contains(args, "") {
+		return nil, usageError{fmt.Errorf("an xref is empty")}
 	}
-	switch {
-	case flags.Changed("records") && flags.Changed("records-from"):
-		return nil, usageError{fmt.Errorf("give --records or --records-from, not both")}
-	case flags.Changed("records"):
-		if len(xrefs) == 0 || slices.Contains(xrefs, "") {
-			return nil, usageError{fmt.Errorf("--records holds an empty xref")}
-		}
-		return xrefs, nil
-	case from == "" && flags.Changed("records-from"):
-		return nil, usageError{fmt.Errorf("--records-from needs a file")}
-	case from != "":
-		rows, err := readBatch(from, 1, 1, "one xref")
-		if err != nil {
-			return nil, err
-		}
-		if len(rows) == 0 {
-			return nil, usageError{fmt.Errorf("%s lists no xrefs", from)}
-		}
-		xrefs = []string{}
-		for _, row := range rows {
-			xrefs = append(xrefs, row.fields[0])
-		}
-		return xrefs, nil
-	}
-	return nil, nil
+	return readXRefs(cmd.InOrStdin(), args)
 }
 
 // remove takes each line at path, with the lines under it, out of the

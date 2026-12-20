@@ -46,7 +46,6 @@ func TestKeepLatestChanChangesOnlyTheRepeats(t *testing.T) {
 		}
 		return got
 	}
-	records := writeTemp(t, "records.txt", "# families\nF1\n\n")
 	tests := []struct {
 		name string
 		args []string
@@ -63,9 +62,8 @@ func TestKeepLatestChanChangesOnlyTheRepeats(t *testing.T) {
 				"  removed\t@F1@\tline 31\t5 MAY 2009\n" +
 				"  skipped\t@S1@\tlines 35, 37\tCHAN lines tie for the latest\n" +
 				"  skipped\t@R1@\tline 41\tCHAN not readable\n"},
-		{"named records", []string{"--records", "@I1@,R1"}, without(chanI1Old), "1 CHAN removed from 1 record, 1 record skipped\n"},
-		{"records from a file", []string{"--records-from", records}, without(chanF1Old), "2 CHAN removed from 1 record\n"},
-		{"one CHAN", []string{"--records", "@I2@"}, input, "0 CHAN removed from 0 records\n"},
+		{"named records", []string{"@I1@", "R1"}, without(chanI1Old), "1 CHAN removed from 1 record, 1 record skipped\n"},
+		{"one CHAN", []string{"@I2@"}, input, "0 CHAN removed from 0 records\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,7 +140,7 @@ func TestKeepLatestChanSkipped(t *testing.T) {
 
 func TestKeepLatestChanJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "keep-latest-chan", "--format", "json", keepLatestChanGED, "--records", "I1,@S1@", "-o", out)
+	code, stdout, stderr := run(t, "keep-latest-chan", "--format", "json", keepLatestChanGED, "I1", "@S1@", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -205,8 +203,7 @@ func TestKeepLatestChanErrors(t *testing.T) {
 		code int
 		want string
 	}{
-		{"unknown record", []string{"keep-latest-chan", keepLatestChanGED, "--records", "@I9@", "-o", out}, ExitError, "@I9@"},
-		{"both record flags", []string{"keep-latest-chan", keepLatestChanGED, "--records", "@I1@", "--records-from", "x.txt", "-o", out}, ExitUsage, "not both"},
+		{"unknown record", []string{"keep-latest-chan", keepLatestChanGED, "@I9@", "-o", out}, ExitError, "@I9@"},
 		{"no output", []string{"keep-latest-chan", keepLatestChanGED}, ExitUsage, "-o"},
 	}
 	for _, tt := range tests {
@@ -225,7 +222,7 @@ func TestKeepLatestChanErrors(t *testing.T) {
 // TestKeepLatestChanStdout checks that -o - puts the GEDCOM on stdout and
 // the report on stderr.
 func TestKeepLatestChanStdout(t *testing.T) {
-	code, stdout, stderr := run(t, "keep-latest-chan", keepLatestChanGED, "--records", "@I1@", "-o", "-")
+	code, stdout, stderr := run(t, "keep-latest-chan", keepLatestChanGED, "@I1@", "-o", "-")
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}

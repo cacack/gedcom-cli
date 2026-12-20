@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -41,7 +42,6 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 		}
 		return got
 	}
-	records := writeTemp(t, "records.txt", "# matched\n@O1@\n\nO2\n")
 	tests := []struct {
 		name string
 		args []string
@@ -50,12 +50,10 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 	}{
 		{"every media record", []string{"OBJE._OID"}, cut(o1, o2, o3),
 			"4 lines OBJE._OID removed, 3 lines under them, 3 records changed\n"},
-		{"named records", []string{"OBJE._OID", "--records", "@O1@,@O2@"}, cut(o1, o2),
+		{"named records", []string{"OBJE._OID", "@O1@", "@O2@"}, cut(o1, o2),
 			"3 lines OBJE._OID removed, 1 line under them, 2 records changed\n"},
-		{"repeated --records without delimiters", []string{"OBJE._OID", "--records", "O3", "--records", "O3"}, cut(o3),
+		{"repeated --records without delimiters", []string{"OBJE._OID", "O3", "O3"}, cut(o3),
 			"1 line OBJE._OID removed, 2 lines under them, 1 record changed\n"},
-		{"records from a file", []string{"OBJE._OID", "--records-from", records}, cut(o1, o2),
-			"3 lines OBJE._OID removed, 1 line under them, 2 records changed\n"},
 		{"deeper path", []string{"OBJE._OID._UPD"},
 			cut("2 _UPD 2020-01-01\n", "2 _UPD 2021-02-02\n3 _BY uploader\n"),
 			"2 lines OBJE._OID._UPD removed, 1 line under them, 2 records changed\n"},
@@ -63,7 +61,7 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 			"1 line INDI._OID removed, 0 lines under them, 1 record changed\n"},
 		{"no line at the path", []string{"OBJE._NONE"}, input,
 			"0 lines OBJE._NONE removed, 0 lines under them, 0 records changed\n"},
-		{"no line in the named records", []string{"OBJE._OID._UPD", "--records", "@O2@"}, input,
+		{"no line in the named records", []string{"OBJE._OID._UPD", "@O2@"}, input,
 			"0 lines OBJE._OID._UPD removed, 0 lines under them, 0 records changed\n"},
 	}
 	for _, tt := range tests {
@@ -86,7 +84,7 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 // the write: a 7.0 media record requires a FILE.
 func TestRemoveAddedFindings(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "remove", "--format", "json", removeGED, "OBJE.FILE", "--records", "@O2@", "-o", out)
+	code, stdout, stderr := run(t, "remove", "--format", "json", removeGED, "OBJE.FILE", "@O2@", "-o", out)
 	if code != ExitFound || !strings.Contains(stderr, "the edit adds 1 finding") {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -109,7 +107,7 @@ func TestRemoveAddedFindings(t *testing.T) {
 
 func TestRemoveJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "remove", "--format", "json", removeGED, "OBJE._OID", "--records", "O1", "-o", out)
+	code, stdout, stderr := run(t, "remove", "--format", "json", removeGED, "OBJE._OID", "O1", "-o", out)
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -151,31 +149,24 @@ func TestRemoveRecordErrors(t *testing.T) {
 		{"@I1@", "@I1@ is a record of type INDI, not OBJE"},
 	} {
 		out := filepath.Join(t.TempDir(), "out.ged")
-		code, stdout, stderr := run(t, "remove", removeGED, "OBJE._OID", "--records", tt.records, "-o", out)
+		code, stdout, stderr := run(t, append([]string{"remove", removeGED, "OBJE._OID", "-o", out, "--"}, strings.Split(tt.records, ",")...)...)
 		if code != ExitError || stdout != "" || !strings.Contains(stderr, tt.want) {
-			t.Errorf("--records %s: exit = %d, stdout = %q, stderr = %q", tt.records, code, stdout, stderr)
+			t.Errorf("records %s: exit = %d, stdout = %q, stderr = %q", tt.records, code, stdout, stderr)
 		}
 		if _, err := os.Stat(out); !os.IsNotExist(err) {
-			t.Errorf("--records %s: a file was written (stat: %v)", tt.records, err)
+			t.Errorf("records %s: a file was written (stat: %v)", tt.records, err)
 		}
 	}
 }
 
 func TestRemoveUsageErrors(t *testing.T) {
-	records := writeTemp(t, "records.txt", "@O1@\n")
-	none := writeTemp(t, "none.txt", "# nothing matched\n\n")
 	for _, args := range [][]string{
-		{},                                       // no path
-		{"_OID"},                                 // no record type
-		{"OBJE."},                                // empty tag in the path
-		{"OBJE.oid"},                             // not a tag
-		{"OBJE.NOTE.CONT"},                       // a continuation line
-		{"OBJE._OID", "OBJE._ID"},                // two paths
-		{"OBJE._OID", "--records", "@O1@,,@O2@"}, // an empty xref
-		{"OBJE._OID", "--records", ""},           // no xref
-		{"OBJE._OID", "--records-from", ""},      // no file
-		{"OBJE._OID", "--records-from", none},    // no xrefs
-		{"OBJE._OID", "--records", "@O1@", "--records-from", records}, // both
+		{},                                // no path
+		{"_OID"},                          // no record type
+		{"OBJE."},                         // empty tag in the path
+		{"OBJE.oid"},                      // not a tag
+		{"OBJE.NOTE.CONT"},                // a continuation line
+		{"OBJE._OID", "@O1@", "", "@O2@"}, // an empty xref
 	} {
 		code, written, _ := runRemove(t, args...)
 		if code != ExitUsage || written != "" {
@@ -188,8 +179,27 @@ func TestRemoveUsageErrors(t *testing.T) {
 	if code, _, _ := run(t, "remove", removeGED, "OBJE._OID", "-o", removeGED); code != ExitUsage {
 		t.Errorf("-o naming the input: exit = %d, want %d", code, ExitUsage)
 	}
-	bad := writeTemp(t, "bad.txt", "@O1@\t@O2@\n")
-	if code, _, stderr := run(t, "remove", removeGED, "OBJE._OID", "--records-from", bad, "-o", filepath.Join(t.TempDir(), "out.ged")); code != ExitError || !strings.Contains(stderr, "line 1: want one xref") {
-		t.Errorf("malformed --records-from: exit = %d, stderr = %q", code, stderr)
+}
+
+// TestRemoveRecordsFromStdin checks that "-" reads the records to edit from
+// stdin, with those given beside it, and that the file can be read only once.
+func TestRemoveRecordsFromStdin(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.ged")
+	code, stdout, stderr := runStdin(t, "@O1@\nO2\n", "remove", "--format", "json", removeGED, "OBJE._OID", "-", "-o", out)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var report removeReport
+	if err := json.Unmarshal([]byte(stdout), &report); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if want := []string{"@O1@", "@O2@"}; !slices.Equal(report.Records, want) {
+		t.Errorf("records = %v, want %v", report.Records, want)
+	}
+	if code, _, _ := runStdin(t, "@O1@\n", "remove", removeGED, "OBJE._OID", "-", "-", "-o", out); code != ExitUsage {
+		t.Errorf(`"-" twice: exit = %d, want %d`, code, ExitUsage)
+	}
+	if code, _, stderr := runStdin(t, "\n", "remove", removeGED, "OBJE._OID", "-", "-o", out); code != ExitError || !strings.Contains(stderr, "no xrefs on stdin") {
+		t.Errorf("nothing on stdin: exit = %d, stderr = %q", code, stderr)
 	}
 }

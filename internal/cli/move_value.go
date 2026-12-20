@@ -196,7 +196,7 @@ redacted.
 -o is required and may not name file or table.tsv. An existing output file
 is replaced only once the whole result is written. With -o - the GEDCOM goes
 to stdout and the report to stderr.`,
-		Example: `  gedcom list --format json --tag INDI.BIRT.ADDR family.ged values
+		Example: `  gedcom list --format json family.ged values INDI.BIRT.ADDR
   printf 'path\tvalue\taction\tprefix\nINDI.BIRT.ADDR\tExample General Hospital\tprepend PLAC\t\n*.PLAC\tat home\tto NOTE\tPlace given as: \n' > moves.tsv
   gedcom move-value family.ged moves.tsv -o out.ged
   gedcom move-value --format json family.ged moves.tsv -o out.ged | jq .unmatched`,

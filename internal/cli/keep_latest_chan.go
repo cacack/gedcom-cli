@@ -16,7 +16,7 @@ import (
 type keepLatestChanReport struct {
 	Input  string `json:"input"`
 	Output string `json:"output"`
-	// Records is the xrefs --records or --records-from named; empty when
+	// Records is the xrefs the command line named; empty when
 	// every record was searched.
 	Records []string `json:"records"`
 	// Changed is each record whose repeated CHAN lines were reduced to one,
@@ -68,7 +68,7 @@ type chanStamp struct {
 
 func newKeepLatestChanCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "keep-latest-chan <file> [--records <xrefs> | --records-from <file>] -o <out>",
+		Use:   "keep-latest-chan <file> [<xref|->...] -o <out>",
 		Short: "Keep each record's latest CHAN and remove the repeated ones, writing a new file",
 		Long: `Keep the latest of a record's CHAN lines and remove the others, with the
 lines under them, and write the result to --output. The input file is never
@@ -90,9 +90,8 @@ lines cannot be read, or when no one CHAN is later than every other:
 
 A record with one CHAN, or none, is unchanged.
 
---records limits the edit to the records named, comma-separated or repeated;
---records-from reads them from a file, one xref per line, skipping blank
-lines and lines starting with #; a file that lists none is an error. An xref
+Xrefs after the file limit the edit to the records they name; "-" reads more
+from stdin, separated by spaces or newlines, as for 'gedcom extract'. An xref
 may be given without its @ delimiters. An xref the file does not define is an
 error and nothing is written.
 
@@ -122,9 +121,9 @@ only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom validate family.ged | grep CHAN
   gedcom keep-latest-chan family.ged -o out.ged
-  gedcom keep-latest-chan family.ged --records @I1@,@F2@ -o out.ged
+  gedcom keep-latest-chan family.ged @I1@ @F2@ -o out.ged
   gedcom keep-latest-chan --format json family.ged -o out.ged | jq .skipped`,
-		Args: exactArgs(1),
+		Args: minArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {
@@ -138,7 +137,7 @@ and the report to stderr.`,
 			if err != nil {
 				return err
 			}
-			xrefs, err := readRemoveRecords(cmd)
+			xrefs, err := recordArgs(cmd, args[1:])
 			if err != nil {
 				return err
 			}
@@ -162,8 +161,6 @@ and the report to stderr.`,
 		},
 	}
 	addOutputFlag(cmd)
-	cmd.Flags().StringSlice("records", nil, "only the records with these xrefs; comma-separated or repeated")
-	cmd.Flags().String("records-from", "", "only the records whose xrefs this file lists, one per line")
 	return cmd
 }
 
