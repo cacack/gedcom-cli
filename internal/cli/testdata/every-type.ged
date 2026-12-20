@@ -1,0 +1,43 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SOUR gedcom-cli-test
+2 NAME Example Program
+1 SUBM @U1@
+0 @U1@ SUBM
+1 NAME Test Submitter
+0 @I1@ INDI
+1 NAME Wren /Example/
+2 GIVN Wren
+2 SURN Example
+1 SEX F
+1 BIRT
+2 DATE 4 APR 1910
+2 PLAC Exampleton
+2 SOUR @S1@
+3 PAGE p. 12
+1 FAMS @F1@
+1 NOTE @N1@
+1 SNOTE @N2@
+1 _FLAG invented
+0 @I2@ INDI
+1 NAME Ash /Example/
+1 FAMS @F1@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I1@
+1 MARR
+2 DATE 1 MAY 1930
+0 @S1@ SOUR
+1 TITL Example Parish Register
+1 REPO @R1@
+0 @R1@ REPO
+1 NAME Example Archive
+0 @O1@ OBJE
+1 FILE photos/wren.jpg
+2 FORM image/jpeg
+0 @N1@ NOTE A note record
+1 CONT on two lines
+0 @N2@ SNOTE A shared note
+1 CONT with a second line
+0 TRLR

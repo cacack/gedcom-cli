@@ -2,10 +2,15 @@ package cli
 
 import (
 	"encoding/json"
+	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"unicode"
 )
 
 const records = "testdata/records.ged"
@@ -82,7 +87,7 @@ func TestGetJSON(t *testing.T) {
 	tests := []struct {
 		name  string
 		xrefs []string
-		want  []string // the XRef of each element, in order
+		want  []string // the xref of each element, in order
 	}{
 		{"one record is still an array", []string{"@I1@"}, []string{"@I1@"}},
 		{"argument order", []string{"F1", "@I2@", "@S1@"}, []string{"@F1@", "@I2@", "@S1@"}},
@@ -102,57 +107,25 @@ func TestGetJSON(t *testing.T) {
 				t.Fatalf("got %d elements, want %d:\n%s", len(got), len(tt.want), stdout)
 			}
 			for i, xref := range tt.want {
-				if got[i]["XRef"] != xref {
-					t.Errorf("element %d XRef = %v, want %s", i, got[i]["XRef"], xref)
+				if got[i]["xref"] != xref {
+					t.Errorf("element %d xref = %v, want %s", i, got[i]["xref"], xref)
 				}
 			}
 		})
 	}
 }
 
-// TestGetJSONTypedEntity checks that the elements are the library's typed
-// entities (Names, Husband) rather than raw records (Entity), each with its
-// record Type added first.
-func TestGetJSONTypedEntity(t *testing.T) {
-	code, stdout, stderr := run(t, "get", "--format", "json", records, "@I1@", "@F1@")
-	if code != ExitOK {
-		t.Fatalf("exit = %d, stderr = %q", code, stderr)
-	}
-	var got []map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
-		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
-	}
-	if len(got) != 2 {
-		t.Fatalf("got %d elements, want 2", len(got))
-	}
-	var names []struct{ Given, Surname string }
-	if err := json.Unmarshal(got[0]["Names"], &names); err != nil || len(names) != 1 {
-		t.Fatalf("individual has no Names: %v\n%s", err, stdout)
-	}
-	if names[0].Given != "Cora" || names[0].Surname != "Sample" {
-		t.Errorf("name = %+v", names[0])
-	}
-	if string(got[1]["Husband"]) != `"@I2@"` {
-		t.Errorf("family Husband = %s, want \"@I2@\"", got[1]["Husband"])
-	}
-	for i, element := range got {
-		if _, ok := element["Entity"]; ok {
-			t.Errorf("element %d is a raw record, want its typed entity", i)
-		}
-	}
-	if !strings.Contains(stdout, "{\n    \"Type\": \"INDI\",\n    \"XRef\": \"@I1@\",") {
-		t.Errorf("individual does not start with its Type:\n%s", stdout)
-	}
-}
-
-// TestGetJSONType checks that every record type carries its tag as Type.
+// TestGetJSONType checks that every record type carries its tag as type.
 func TestGetJSONType(t *testing.T) {
 	xrefs := []string{"@U1@", "@I1@", "@F1@", "@S1@", "@R1@", "@O1@"}
 	code, stdout, stderr := run(t, append([]string{"get", "--format", "json", records}, xrefs...)...)
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
-	var got []struct{ Type, XRef string }
+	var got []struct {
+		Type string `json:"type"`
+		XRef string `json:"xref"`
+	}
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
@@ -162,13 +135,13 @@ func TestGetJSONType(t *testing.T) {
 	}
 	for i, element := range got {
 		if element.Type != want[i] || element.XRef != xrefs[i] {
-			t.Errorf("element %d = %+v, want Type %s, XRef %s", i, element, want[i], xrefs[i])
+			t.Errorf("element %d = %+v, want type %s, xref %s", i, element, want[i], xrefs[i])
 		}
 	}
 }
 
 // TestGetJSONUntypedRecord covers a record the library has no typed entity
-// for: the record itself is emitted.
+// for: its lines are emitted as any other record's.
 func TestGetJSONUntypedRecord(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "custom.ged")
 	const data = "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n0 @X1@ _CUST\n1 _VAL invented\n0 TRLR\n"
@@ -183,61 +156,8 @@ func TestGetJSONUntypedRecord(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
 	}
-	if len(got) != 1 || got[0]["XRef"] != "@X1@" || got[0]["Type"] != "_CUST" {
+	if len(got) != 1 || got[0]["xref"] != "@X1@" || got[0]["type"] != "_CUST" || !strings.Contains(stdout, `"value": "invented"`) {
 		t.Errorf("unexpected output:\n%s", stdout)
-	}
-}
-
-// TestGetJSONCitationDataExtension checks that an extension tag under a
-// citation's DATA is in that citation's object, on an event and on the
-// record, including when it is the only line under DATA.
-func TestGetJSONCitationDataExtension(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "citation.ged")
-	const data = `0 HEAD
-1 GEDC
-2 VERS 5.5.1
-1 CHAR UTF-8
-0 @I1@ INDI
-1 NAME Ann /Example/
-1 DEAT
-2 SOUR @S1@
-3 DATA
-4 _WWW https://example.com/image/1
-1 SOUR @S1@
-2 DATA
-3 _WWW https://example.com/image/2
-4 DATE 2 JAN 1900
-0 @S1@ SOUR
-1 TITL Example Gazette
-0 TRLR
-`
-	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	code, stdout, stderr := run(t, "get", "--format", "json", path, "@I1@")
-	if code != ExitOK {
-		t.Fatalf("exit = %d, stderr = %q", code, stderr)
-	}
-	var got []struct {
-		SourceCitations []json.RawMessage
-		Events          []struct{ SourceCitations []json.RawMessage }
-	}
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || len(got) != 1 {
-		t.Fatalf("stdout is not a one-element JSON array: %v\n%s", err, stdout)
-	}
-	if len(got[0].Events) != 1 || len(got[0].Events[0].SourceCitations) != 1 || len(got[0].SourceCitations) != 1 {
-		t.Fatalf("want one event citation and one record citation:\n%s", stdout)
-	}
-	for _, c := range []struct {
-		where, want string
-		citation    json.RawMessage
-	}{
-		{"event", "https://example.com/image/1", got[0].Events[0].SourceCitations[0]},
-		{"record", "https://example.com/image/2", got[0].SourceCitations[0]},
-	} {
-		if !strings.Contains(string(c.citation), c.want) {
-			t.Errorf("%s citation lacks %s:\n%s", c.where, c.want, c.citation)
-		}
 	}
 }
 
@@ -277,16 +197,20 @@ func TestGetHeaderText(t *testing.T) {
 	}
 }
 
-// TestGetHeaderJSON checks that the header is the library's Header, with Type
-// HEAD, in argument order among records.
+// TestGetHeaderJSON checks that the header has type HEAD, its line number and
+// its lines, in argument order among records.
 func TestGetHeaderJSON(t *testing.T) {
 	code, stdout, stderr := run(t, "get", "--format", "json", records, "@I1@", "HEAD")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []struct {
-		Type, XRef, SourceSystem, Submitter string
-		Tags                                []struct{ Tag string }
+		Type     string `json:"type"`
+		XRef     string `json:"xref"`
+		Line     int    `json:"line"`
+		Children []struct {
+			Tag string `json:"tag"`
+		} `json:"children"`
 	}
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
@@ -295,11 +219,8 @@ func TestGetHeaderJSON(t *testing.T) {
 		t.Fatalf("unexpected output:\n%s", stdout)
 	}
 	header := got[1]
-	if header.Type != "HEAD" || header.SourceSystem != "gedcom-cli-test" || header.Submitter != "@U1@" || len(header.Tags) != 6 {
+	if header.Type != "HEAD" || header.XRef != "" || header.Line != 1 || len(header.Children) != 4 {
 		t.Errorf("header = %+v", header)
-	}
-	if !strings.Contains(stdout, "{\n    \"Type\": \"HEAD\",\n    \"Version\": \"5.5.1\",") {
-		t.Errorf("header does not start with its Type:\n%s", stdout)
 	}
 }
 
@@ -458,5 +379,217 @@ func TestGetStdinErrors(t *testing.T) {
 				t.Errorf("exit = %d, stdout = %q, stderr = %q; want exit %d, stderr with %q", code, stdout, stderr, tt.want, tt.wantErr)
 			}
 		})
+	}
+}
+
+// everyType holds one record of every type get's JSON is pinned on. A NOTE
+// record is not valid GEDCOM 7.0, but the file is decoded all the same.
+const everyType = "testdata/every-type.ged"
+
+// everyTypeArgs names every record in everyType, in file order.
+var everyTypeArgs = []string{"HEAD", "@U1@", "@I1@", "@I2@", "@F1@", "@S1@", "@R1@", "@O1@", "@N1@", "@N2@"}
+
+var updateGolden = flag.Bool("update", false, "rewrite the golden files from the current output")
+
+// TestGetJSONGolden pins get's JSON for one record of every type, so a
+// gedcom-go upgrade that changes it fails. Run with -update to rewrite it.
+func TestGetJSONGolden(t *testing.T) {
+	const golden = "testdata/every-type.json"
+	code, stdout, stderr := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if *updateGolden {
+		if err := os.WriteFile(golden, []byte(stdout), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if want := readFile(t, golden); stdout != want {
+		t.Errorf("stdout =\n%s\nwant %s:\n%s", stdout, golden, want)
+	}
+}
+
+// TestGetJSONKeysLowercase checks that no key in get's JSON, at any depth,
+// starts with a capital letter.
+func TestGetJSONKeysLowercase(t *testing.T) {
+	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
+	var got any
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	var walk func(v any)
+	walk = func(v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for key, child := range v {
+				if key == "" || unicode.IsUpper(rune(key[0])) {
+					t.Errorf("key %q starts with a capital letter", key)
+				}
+				walk(child)
+			}
+		case []any:
+			for _, child := range v {
+				walk(child)
+			}
+		}
+	}
+	walk(got)
+}
+
+// TestGetJSONRecoversLines checks that every line of every record, with its
+// tag, value or pointer and line number, can be rebuilt from get's JSON.
+func TestGetJSONRecoversLines(t *testing.T) {
+	_, stdout, _ := run(t, append([]string{"get", "--format", "json", everyType}, everyTypeArgs...)...)
+	var got []recordJSON
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
+	}
+	fileLines := strings.Split(strings.TrimSuffix(readFile(t, everyType), "0 TRLR\n"), "\n")
+	fileLines = fileLines[:len(fileLines)-1]
+	seen := 0
+	check := func(line int, rebuilt string) {
+		seen++
+		if line < 1 || line > len(fileLines) || fileLines[line-1] != rebuilt {
+			t.Errorf("line %d rebuilt as %q", line, rebuilt)
+		}
+	}
+	join := func(fields ...string) string {
+		return strings.Join(slices.DeleteFunc(fields, func(f string) bool { return f == "" }), " ")
+	}
+	var walk func(level int, lines []*lineJSON)
+	walk = func(level int, lines []*lineJSON) {
+		for _, l := range lines {
+			check(l.Line, join(strconv.Itoa(level), l.XRef, l.Tag, l.Value, l.Pointer))
+			walk(level+1, l.Children)
+		}
+	}
+	for _, record := range got {
+		check(record.Line, join("0", record.XRef, record.Type, record.Value))
+		walk(1, record.Children)
+	}
+	if seen != len(fileLines) {
+		t.Errorf("rebuilt %d lines, want the file's %d", seen, len(fileLines))
+	}
+}
+
+// TestGetTextAllTypes checks that the text output of every record in everyType
+// is the file's own lines, as it was before get's JSON had a shape of its own.
+func TestGetTextAllTypes(t *testing.T) {
+	code, stdout, stderr := run(t, append([]string{"get", everyType}, everyTypeArgs...)...)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if want := strings.TrimSuffix(readFile(t, everyType), "0 TRLR\n"); stdout != want {
+		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
+	}
+}
+
+// TestGetJSONOwnTypes checks that writeRecordsJSON hands writeJSON only types
+// this package declares: no gedcom-go struct, and no interface one could hide
+// in, at any depth of recordJSON.
+func TestGetJSONOwnTypes(t *testing.T) {
+	own := reflect.TypeOf(recordJSON{}).PkgPath()
+	seen := map[reflect.Type]bool{}
+	var walk func(typ reflect.Type)
+	walk = func(typ reflect.Type) {
+		if seen[typ] {
+			return
+		}
+		seen[typ] = true
+		if typ.PkgPath() != "" && typ.PkgPath() != own {
+			t.Errorf("%s reaches writeJSON from get", typ)
+		}
+		switch typ.Kind() {
+		case reflect.Interface, reflect.Map:
+			t.Errorf("%s could hold a library type", typ)
+		case reflect.Pointer, reflect.Slice, reflect.Array:
+			walk(typ.Elem())
+		case reflect.Struct:
+			for i := range typ.NumField() {
+				walk(typ.Field(i).Type)
+			}
+		}
+	}
+	walk(reflect.TypeOf([]*recordJSON{}))
+}
+
+// TestGetJSONRedactedLines checks that a record --redact-living replaced is
+// written as the lines the text output prints for it, with no line numbers.
+func TestGetJSONRedactedLines(t *testing.T) {
+	code, stdout, stderr := run(t, "get", "--redact-living", "--format", "json", living, "@I3@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	if !strings.Contains(stdout, `"value": "Living"`) || strings.Contains(stdout, `"line"`) {
+		t.Errorf("unexpected output:\n%s", stdout)
+	}
+	// A redacted note is only its level-0 line, with a value the file lacks.
+	_, stdout, _ = run(t, "get", "--redact-living", "--format", "json", living, "@N1@")
+	if !strings.Contains(stdout, `"value": "Living"`) || strings.Contains(stdout, `"line"`) {
+		t.Errorf("unexpected output:\n%s", stdout)
+	}
+}
+
+// TestGetJSONRedactedNoPrivateText runs get --format json --redact-living over
+// every record type redactDocument replaces (INDI, FAM, NOTE and 7.0 SNOTE)
+// and checks that none of the living person's text reaches the JSON. It holds
+// the invariant newRecordJSON relies on: a redacted record has no tags.
+func TestGetJSONRedactedNoPrivateText(t *testing.T) {
+	private := []string{"Priya", "Hidden", "12 MAR 1985", "Secretville", "Quietharbor", "7 JUL 2010", "Private note text", "Private inline text"}
+	tests := map[string]struct {
+		data  string
+		xrefs []string
+	}{
+		"5.5.1": {"0 HEAD\n1 GEDC\n2 VERS 5.5.1\n" +
+			"0 @I1@ INDI\n1 NAME Priya /Hidden/\n1 SEX F\n1 BIRT\n2 DATE 12 MAR 1985\n2 PLAC Secretville\n1 NOTE @N1@\n1 NOTE Private inline text\n1 FAMS @F1@\n" +
+			"0 @F1@ FAM\n1 WIFE @I1@\n1 MARR\n2 DATE 7 JUL 2010\n2 PLAC Quietharbor\n" +
+			"0 @N1@ NOTE Private note text\n0 TRLR\n", []string{"@I1@", "@F1@", "@N1@"}},
+		"7.0": {"0 HEAD\n1 GEDC\n2 VERS 7.0\n" +
+			"0 @I1@ INDI\n1 NAME Priya /Hidden/\n1 SEX F\n1 BIRT\n2 DATE 12 MAR 1985\n2 PLAC Secretville\n1 SNOTE @N1@\n1 NOTE Private inline text\n1 FAMS @F1@\n" +
+			"0 @F1@ FAM\n1 WIFE @I1@\n1 MARR\n2 DATE 7 JUL 2010\n2 PLAC Quietharbor\n" +
+			"0 @N1@ SNOTE Private note text\n0 TRLR\n", []string{"@I1@", "@F1@", "@N1@"}},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			path := writeTemp(t, "living.ged", tt.data)
+			// Without --redact-living, the private text is there to hide.
+			_, plain, _ := run(t, append([]string{"get", "--format", "json", "--reference-year", referenceYear, path}, tt.xrefs...)...)
+			for _, s := range private {
+				if !strings.Contains(plain, s) {
+					t.Fatalf("unredacted JSON lacks %q, so the check below proves nothing:\n%s", s, plain)
+				}
+			}
+			code, stdout, stderr := run(t, append([]string{"get", "--format", "json", "--redact-living", "--reference-year", referenceYear, path}, tt.xrefs...)...)
+			if code != ExitOK || stderr != "" {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			for _, s := range private {
+				if strings.Contains(stdout, s) {
+					t.Errorf("redacted JSON holds %q:\n%s", s, stdout)
+				}
+			}
+		})
+	}
+}
+
+// TestGetJSONLevelZeroOnly checks that a record that is only its level-0 line
+// keeps that line's number.
+func TestGetJSONLevelZeroOnly(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bare.ged")
+	const data = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @X1@ _CUST\n0 @N1@ SNOTE Just text\n0 TRLR\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	code, stdout, stderr := run(t, "get", "--format", "json", path, "@X1@", "@N1@")
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var got []recordJSON
+	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
+		t.Fatalf("stdout is not a JSON array: %v\n%s", err, stdout)
+	}
+	want := []recordJSON{{Type: "_CUST", XRef: "@X1@", Line: 4}, {Type: "SNOTE", XRef: "@N1@", Value: "Just text", Line: 5}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

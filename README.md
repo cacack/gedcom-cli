@@ -127,10 +127,44 @@ gedcom list --format json family.ged fam | jq -r '.[].xref' | gedcom get family.
 
 `-` reads more xrefs from stdin, as for [`extract`](#extract), printed where
 `-` stands among the arguments; the file is read once however many there are.
-With `--format json` each record is gedcom-go's own shape for it, plus a
-`Type` key holding its level-0 tag (`INDI`, `FAM`, `SUBM`, and `HEAD` for the
-header). `put` takes records back; [`put-header`](#put-header) takes the
-header back.
+`put` takes records back; [`put-header`](#put-header) takes the header back.
+
+With `--format json` each record is a tree of its lines, one array element per
+argument (abridged):
+
+```json
+[
+  {
+    "type": "INDI",
+    "xref": "@I1@",
+    "line": 9,
+    "children": [
+      {
+        "tag": "NAME",
+        "value": "Wren /Example/",
+        "line": 10,
+        "children": [
+          { "tag": "GIVN", "value": "Wren", "line": 11 }
+        ]
+      },
+      { "tag": "FAMS", "pointer": "@F1@", "line": 19 }
+    ]
+  }
+]
+```
+
+| Key | Holds |
+| --- | --- |
+| `type` | The record's level-0 tag (`INDI`, `FAM`, `SNOTE`, `_CUSTOM`), or `HEAD` for the header |
+| `xref` | The record's xref; on a line beneath it, only a malformed one the decoder recovered |
+| `tag` | A line's tag |
+| `value` | The line's value as the file writes it (`@@` escapes kept), or the level-0 value of a `NOTE` or `SNOTE` |
+| `pointer` | The xref a line points at, in place of `value` |
+| `line` | The line's number in the file; absent on a line `--redact-living` wrote |
+| `children` | The lines beneath it, `CONT` and `CONC` included |
+
+A key with nothing to hold is left out. The tree is generic: every record type
+has the same keys, and every line the text output prints is in it.
 
 ### refs
 
