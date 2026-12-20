@@ -231,7 +231,7 @@ func TestRedactLiving(t *testing.T) {
 		// The decode finding is on Dirk's line, the note is Cleo's and the
 		// validation issue is about Esme's birth date.
 		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  Living\n", "VERSION_UPGRADE"}},
-		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"path": "Note @N1@"`, "\"validationIssues\": [\n    \"Living\"\n  ]"}},
+		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"path": "Note @N1@"`, "\"validation_issues\": [\n    \"Living\"\n  ]"}},
 	}
 	covered := map[string]bool{}
 	for _, tt := range tests {

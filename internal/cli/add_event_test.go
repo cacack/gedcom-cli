@@ -199,7 +199,7 @@ func TestAddEventJSON(t *testing.T) {
 		Written        bool `json:"written"`
 		Added          int  `json:"added"`
 		Citations      int  `json:"citations"`
-		RecordsChanged int  `json:"recordsChanged"`
+		RecordsChanged int  `json:"records_changed"`
 		Events         []struct {
 			XRef      string `json:"xref"`
 			Tag       string `json:"tag"`

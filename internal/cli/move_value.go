@@ -75,8 +75,8 @@ type moveValueReport struct {
 	// Moved is the number of lines whose value moved; MapsRemoved the MAP
 	// structures removed from a PLAC a value was prepended to.
 	Moved          int            `json:"moved"`
-	MapsRemoved    int            `json:"mapsRemoved"`
-	RecordsChanged int            `json:"recordsChanged"`
+	MapsRemoved    int            `json:"maps_removed"`
+	RecordsChanged int            `json:"records_changed"`
 	Rows           []moveRowStats `json:"rows"`
 	// Unmatched is the table line of each row that matched no line.
 	Unmatched []int `json:"unmatched"`
@@ -96,8 +96,8 @@ type moveRowStats struct {
 	Prefix         string `json:"prefix,omitempty"`
 	Matched        int    `json:"matched"`
 	Moved          int    `json:"moved"`
-	MapsRemoved    int    `json:"mapsRemoved"`
-	RecordsChanged int    `json:"recordsChanged"`
+	MapsRemoved    int    `json:"maps_removed"`
+	RecordsChanged int    `json:"records_changed"`
 }
 
 // moveRefusal is a matched line the action of row cannot be applied to.

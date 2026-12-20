@@ -36,7 +36,7 @@ type addEventReport struct {
 	// them.
 	Added          int          `json:"added"`
 	Citations      int          `json:"citations"`
-	RecordsChanged int          `json:"recordsChanged"`
+	RecordsChanged int          `json:"records_changed"`
 	Events         []tableEvent `json:"events"`
 	// Refused is each event not added because its record has an event of
 	// that tag already.

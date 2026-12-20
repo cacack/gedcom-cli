@@ -26,7 +26,7 @@ type removeReport struct {
 	// number of lines under them that went with them.
 	Removed        int            `json:"removed"`
 	Substructures  int            `json:"substructures"`
-	RecordsChanged int            `json:"recordsChanged"`
+	RecordsChanged int            `json:"records_changed"`
 	Counts         severityCounts `json:"counts"`
 	Findings       []finding      `json:"findings"`
 }

@@ -146,7 +146,7 @@ func TestConvertReportsDataLossJSON(t *testing.T) {
 	}
 	for _, want := range []string{"NO tags", "EXID tags", "SCHMA schema definitions"} {
 		if !features[want] {
-			t.Errorf("dataLoss missing %q: %+v", want, got.DataLoss)
+			t.Errorf("data_loss missing %q: %+v", want, got.DataLoss)
 		}
 	}
 	if len(got.Dropped) != 3 || got.Dropped[0].Path != "Individual @I1@ > NO" {

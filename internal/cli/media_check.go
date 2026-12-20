@@ -45,7 +45,7 @@ type mediaCheckReport struct {
 	// Crops are the crops that lie outside their image.
 	Crops []cropRef `json:"crops"`
 	// UncheckedCrops are the crops whose image could not be read.
-	UncheckedCrops []cropRef `json:"uncheckedCrops"`
+	UncheckedCrops []cropRef `json:"unchecked_crops"`
 }
 
 func newMediaCheckCmd() *cobra.Command {
@@ -87,7 +87,7 @@ A crop is a line with status "crop": the linking record, the OBJE record,
 the file, the crop and the image's size. A crop not checked is a line with
 status "crop-unchecked": the linking record, the OBJE record, the file, the
 crop and the reason. --format json lists them under "crops" and
-"uncheckedCrops".
+"unchecked_crops".
 
 Exit 1 when any reference is missing or any crop lies outside its image.`,
 		Example: `  gedcom media check --root media family.ged

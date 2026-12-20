@@ -24,7 +24,7 @@ type retagReport struct {
 	// number of lines put under them.
 	Renamed        int `json:"renamed"`
 	Added          int `json:"added"`
-	RecordsChanged int `json:"recordsChanged"`
+	RecordsChanged int `json:"records_changed"`
 	// Occupied is each structure at Path that already has a line --add would
 	// add, which stopped the write.
 	Occupied []retagOccupied `json:"occupied"`

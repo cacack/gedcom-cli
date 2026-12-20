@@ -1154,7 +1154,7 @@ and encoding of the rest of a working set:
 ```sh
 gedcom convert legacy.ged --to 5.5.1 -o legacy-utf8.ged
 gedcom convert --fail-on-loss legacy.ged --to 7.0 -o legacy-v7.ged
-gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .dataLoss
+gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .data_loss
 ```
 
 ```text

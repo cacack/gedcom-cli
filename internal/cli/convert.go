@@ -23,16 +23,16 @@ type convertReport struct {
 	Input            string           `json:"input"`
 	Output           string           `json:"output"`
 	Written          bool             `json:"written"`
-	SourceVersion    string           `json:"sourceVersion"`
-	TargetVersion    string           `json:"targetVersion"`
+	SourceVersion    string           `json:"source_version"`
+	TargetVersion    string           `json:"target_version"`
 	Decode           []finding        `json:"decode"`
-	DataLoss         []dataLossItem   `json:"dataLoss"`
+	DataLoss         []dataLossItem   `json:"data_loss"`
 	Dropped          []conversionNote `json:"dropped"`
 	Approximated     []conversionNote `json:"approximated"`
 	Normalized       []conversionNote `json:"normalized"`
 	Preserved        []conversionNote `json:"preserved"`
 	Transformations  []transformation `json:"transformations"`
-	ValidationIssues []string         `json:"validationIssues"`
+	ValidationIssues []string         `json:"validation_issues"`
 }
 
 type dataLossItem struct {
@@ -94,7 +94,7 @@ their xref for 7.0 is kept, as an xref is not redacted. The file written is
 not redacted.`,
 		Example: `  gedcom convert legacy.ged --to 5.5.1 -o legacy-utf8.ged
   gedcom convert --fail-on-loss legacy.ged --to 7.0 -o legacy-v7.ged
-  gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .dataLoss`,
+  gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .data_loss`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
