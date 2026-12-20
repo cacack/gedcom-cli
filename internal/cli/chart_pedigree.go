@@ -16,10 +16,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// minPedigreeGenerations and maxPedigreeGenerations bound --generations: a
-// chart's first box cannot also be its last column, and the last column
-// holds 2^(N-1) boxes.
-const minPedigreeGenerations, maxPedigreeGenerations = 2, 10
+// minPedigreeGenerations and maxPedigreeGenerations bound --generations,
+// the generations beyond the person: a chart's first box cannot also be its
+// last column, and the last of its N+1 columns holds 2^N boxes.
+const minPedigreeGenerations, maxPedigreeGenerations = 1, 9
 
 // pedigreeChart is one numbered chart of chart pedigree: its boxes in
 // Ahnentafel order, and the box of an earlier chart it continues.
@@ -61,8 +61,8 @@ func newChartPedigreeCmd() *cobra.Command {
 		Short: "Draw a box pedigree chart of a person's ancestors as SVG",
 		Long: fmt.Sprintf(`Draw a box pedigree chart of a person's ancestors as SVG, on stdout or to -o:
 the person at the left, their parents to the right, grandparents beyond, one
-column per generation for --generations N (default 4; %d to %d). The xref
-may be given without its @ delimiters. The CLI lays the chart out itself; no
+column per generation. --generations N draws %s (default 3;
+%d to %d). The xref may be given without its @ delimiters. The CLI lays the chart out itself; no
 Graphviz is needed. To make a PDF, convert the SVG with rsvg-convert, or open
 it in a browser and print it:
 
@@ -76,13 +76,13 @@ couple is on the father's box, or the mother's when the father's is not
 drawn in full. The fill is by SEX: blue for M, pink for F, gray otherwise.
 
 An ancestor in the last column with birth parents in the file is marked
-"continued on chart N". --all writes those charts too: chart 1 for the person
-given, then one chart for each such ancestor, which starts from them and
-reads "from chart N, no. M". Charts are numbered in the order they are
-reached: chart 1's continuations top to bottom, then theirs. With --all, -o
-is required and names an existing directory, which gets pedigree-1.svg,
-pedigree-2.svg and so on, or else a file prefix: -o smith writes smith-1.svg,
-smith-2.svg. An -o ending in / always names a directory.
+"continued on chart N". --continuations writes those charts too: chart 1 for
+the person given, then one chart for each such ancestor, which starts from
+them and reads "from chart N, no. M". Charts are numbered in the order they
+are reached: chart 1's continuations top to bottom, then theirs. With
+--continuations, -o is required and names an existing directory, which gets
+pedigree-1.svg, pedigree-2.svg and so on, or else a file prefix: -o smith
+writes smith-1.svg, smith-2.svg. An -o ending in / always names a directory.
 Each file written is listed on stdout.
 
 An ancestor reached more than once (pedigree collapse, such as a cousin
@@ -100,17 +100,17 @@ order is drawn.
 each with chart, from (null or chart and no) and boxes; each box has no,
 xref, name, birth, birth_place, death, death_place, marriage,
 marriage_place, living, continued_on (null or a chart) and see (null or
-chart and no). Without --all only chart 1 is written, to stdout or -o.
+chart and no). Without --continuations only chart 1 is written, to stdout or -o.
 
 With --redact-living a presumed-living person's box reads Living, with no
 dates or places.
 
-%s`, minPedigreeGenerations, maxPedigreeGenerations, birthPedigree, nonBirthLink, linkRule),
+%s`, generationsBeyond, minPedigreeGenerations, maxPedigreeGenerations, birthPedigree, nonBirthLink, linkRule),
 		Example: `  gedcom chart pedigree family.ged @I1@ -o chart.svg
   gedcom chart pedigree family.ged I1 | rsvg-convert -f pdf -o chart.pdf
-  gedcom chart pedigree --generations 5 --all family.ged I1 -o charts/
+  gedcom chart pedigree --generations 4 --continuations family.ged I1 -o charts/
   gedcom --redact-living chart pedigree family.ged I1 -o chart.svg
-  gedcom chart pedigree --format json --all family.ged I1 | jq '.[].from'`,
+  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.[].from'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -124,7 +124,7 @@ dates or places.
 			if generations < minPedigreeGenerations || generations > maxPedigreeGenerations {
 				return usageError{fmt.Errorf("invalid --generations %d: want %d to %d", generations, minPedigreeGenerations, maxPedigreeGenerations)}
 			}
-			all, err := cmd.Flags().GetBool("all")
+			continuations, err := cmd.Flags().GetBool("continuations")
 			if err != nil {
 				return err
 			}
@@ -132,9 +132,9 @@ dates or places.
 			if err != nil {
 				return err
 			}
-			files := all && format != formatJSON
+			files := continuations && format != formatJSON
 			if files && (out == "" || out == stdio) {
-				return usageError{errors.New("--all writes one file per chart: -o must name a directory or a file prefix")}
+				return usageError{errors.New("--continuations writes one file per chart: -o must name a directory or a file prefix")}
 			}
 			doc, living, err := openDocument(cmd, args[0])
 			if err != nil {
@@ -148,15 +148,16 @@ dates or places.
 			if !ok {
 				return fmt.Errorf("%s is not an individual", found[0].XRef)
 			}
-			charts := pedigreeCharts(doc, person, generations, living)
-			if !all {
+			columns := generations + 1 // the person's own column, then theirs
+			charts := pedigreeCharts(doc, person, columns, living)
+			if !continuations {
 				charts = charts[:1]
 			}
 			switch {
 			case format == formatJSON:
 				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, charts) })
 			case !files:
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], generations) })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writePedigreeSVG(w, charts[0], columns) })
 			}
 			paths, err := pedigreePaths(out, len(charts))
 			if err != nil {
@@ -169,7 +170,7 @@ dates or places.
 			}
 			for n, path := range paths {
 				chart := charts[n]
-				if err := writeFileAtomic(path, func(w io.Writer) error { return writePedigreeSVG(w, chart, generations) }); err != nil {
+				if err := writeFileAtomic(path, func(w io.Writer) error { return writePedigreeSVG(w, chart, columns) }); err != nil {
 					return err
 				}
 				fmt.Fprintln(cmd.OutOrStdout(), path)
@@ -177,16 +178,16 @@ dates or places.
 			return nil
 		},
 	}
-	cmd.Flags().Int("generations", 4, "the number of generations, the person's included, on each chart")
-	cmd.Flags().Bool("all", false, "write the continuation charts too; -o names a directory or a file prefix")
+	cmd.Flags().Int("generations", 3, fmt.Sprintf("draw %s on each chart (%d to %d)", generationsBeyond, minPedigreeGenerations, maxPedigreeGenerations))
+	cmd.Flags().Bool("continuations", false, "write the continuation charts too; -o names a directory or a file prefix")
 	addChartOutputFlag(cmd)
 	return cmd
 }
 
-// pedigreeCharts is person's ancestry as numbered charts of generations
-// columns each, by the rules chart pedigree's help states. The first is
+// pedigreeCharts is person's ancestry as numbered charts of columns
+// columns each, the person's included, by the rules chart pedigree's help states. The first is
 // person's own; the rest are its continuations, in the order reached.
-func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations int, living map[*gedcom.Individual]bool) []*pedigreeChart {
+func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, columns int, living map[*gedcom.Individual]bool) []*pedigreeChart {
 	type pending struct {
 		chart *pedigreeChart
 		root  *pedigreeBox
@@ -196,7 +197,7 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, generations
 	seen := map[*gedcom.Individual]pedigreeRef{person: {Chart: 1, No: 1}}
 	queue := []pending{{&pedigreeChart{Chart: 1}, first, person}}
 	var charts []*pedigreeChart
-	last := 1 << (generations - 1) // the first number in the last column
+	last := 1 << (columns - 1) // the first number in the last column
 	for len(queue) > 0 {
 		p := queue[0]
 		queue = queue[1:]
@@ -278,7 +279,7 @@ func birthParents(doc *gedcom.Document, i *gedcom.Individual) (father, mother *g
 	return nil, nil, nil
 }
 
-// pedigreePaths are the files --all writes n charts to: pedigree-N.svg in
+// pedigreePaths are the files --continuations writes n charts to: pedigree-N.svg in
 // out when it is a directory, else out, less any .svg, then -N.svg. An out
 // ending in a path separator names a directory, which must exist.
 func pedigreePaths(out string, n int) ([]string, error) {
@@ -341,11 +342,11 @@ func (b *pedigreeBox) lines() (name string, facts []string, note string) {
 	return name, facts, note
 }
 
-// writePedigreeSVG draws c, a chart of generations columns, as an SVG
+// writePedigreeSVG draws c, a chart of columns columns, as an SVG
 // document. Box n is in column k when 2^k <= n < 2^(k+1), each column's boxes
 // spread evenly over the height of the last's.
-func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
-	widths := make([]float64, generations)
+func writePedigreeSVG(w io.Writer, c *pedigreeChart, columns int) error {
+	widths := make([]float64, columns)
 	for k := range widths {
 		widths[k] = pedMinWidth
 	}
@@ -360,13 +361,13 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
 		k := column(b.No)
 		widths[k] = max(widths[k], width+2*pedPad)
 	}
-	xs := make([]float64, generations)
+	xs := make([]float64, columns)
 	x := pedMargin
 	for k, width := range widths {
 		xs[k] = x
 		x += width + pedColGap
 	}
-	height := float64(int(1)<<(generations-1)) * pedSlot
+	height := float64(int(1)<<(columns-1)) * pedSlot
 	totalW, totalH := x-pedColGap+pedMargin, pedMargin+pedTitle+height+pedMargin
 	top := func(no int) float64 {
 		k := column(no)
@@ -392,7 +393,7 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, generations int) error {
 	}
 	for _, b := range c.Boxes {
 		k := column(b.No)
-		if k+1 >= generations {
+		if k+1 >= columns {
 			continue
 		}
 		fromX, fromY := xs[k]+widths[k], top(b.No)+pedBoxHeight/2

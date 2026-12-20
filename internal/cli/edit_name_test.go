@@ -30,7 +30,7 @@ const (
 func runName(t *testing.T, in string, args ...string) (code int, written, stdout string) {
 	t.Helper()
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, append(append([]string{"name", in}, args...), "-o", out)...)
+	code, stdout, stderr := run(t, append(append([]string{"edit-name", in}, args...), "-o", out)...)
 	if (code == ExitOK) != (stderr == "") {
 		t.Errorf("exit %d with stderr %q", code, stderr)
 	}
@@ -203,7 +203,7 @@ func TestNameValueContinued(t *testing.T) {
 
 func TestNameJSON(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
-	code, stdout, stderr := run(t, "name", "--format", "json", names, "@I1@", "2", "--move-to", "1", "--clear-type", "-o", out)
+	code, stdout, stderr := run(t, "edit-name", "--format", "json", names, "@I1@", "2", "--move-to", "1", "--clear-type", "-o", out)
 	if code != ExitOK {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -258,7 +258,7 @@ func TestNameInputUntouched(t *testing.T) {
 	if code != ExitOK || got == before {
 		t.Fatalf("exit = %d; want a changed output", code)
 	}
-	if code, _, _ := run(t, "name", in, "@I1@", "1", "--type", "aka", "-o", in); code != ExitUsage {
+	if code, _, _ := run(t, "edit-name", in, "@I1@", "1", "--type", "aka", "-o", in); code != ExitUsage {
 		t.Errorf("-o naming the input: exit = %d, want %d", code, ExitUsage)
 	}
 	if after := readFixture(t, in); after != before {
@@ -267,7 +267,7 @@ func TestNameInputUntouched(t *testing.T) {
 }
 
 func TestNameHelp(t *testing.T) {
-	_, stdout, _ := run(t, "name", "--help")
+	_, stdout, _ := run(t, "edit-name", "--help")
 	for _, want := range []string{"counted from 1, in file", "--move-to", "--type", "--clear-type", "--value", "--nick", "--clear-nick", "grammar check"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("help lacks %q", want)
@@ -289,7 +289,7 @@ func TestNameValidates(t *testing.T) {
 		} {
 			t.Run(filepath.Base(in)+" "+strings.Join(args[2:], " "), func(t *testing.T) {
 				out := filepath.Join(t.TempDir(), "out.ged")
-				if code, _, stderr := run(t, append(append([]string{"name", in}, args...), "-o", out)...); code != ExitOK {
+				if code, _, stderr := run(t, append(append([]string{"edit-name", in}, args...), "-o", out)...); code != ExitOK {
 					t.Fatalf("exit = %d, stderr = %q", code, stderr)
 				}
 				had := map[string]bool{}

@@ -58,9 +58,6 @@ A failure before the report exists (an unreadable file, header.ged not
 starting with "0 HEAD" or holding records or TRLR, a changed GEDC.VERS or
 CHAR) prints no report, only the error on stderr.
 
-With --redact-living the file is written unredacted, and the header is never
-redacted, as in 'gedcom get'.
-
 -o is required and may not name file or header.ged. An existing output file is
 replaced only once the whole result is written. With -o - the GEDCOM goes to
 stdout and the report to stderr.`,

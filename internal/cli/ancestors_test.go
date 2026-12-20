@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -574,6 +575,45 @@ func TestAncestorsEvidenceJSON(t *testing.T) {
 			}
 			if !reflect.DeepEqual(john, tt.want) {
 				t.Errorf("John's row = %v\nwant %v", john, tt.want)
+			}
+		})
+	}
+}
+
+// TestGenerationsBeyondThePerson holds every --generations to one count, the
+// generations beyond the person, said in the same words in each help.
+func TestGenerationsBeyondThePerson(t *testing.T) {
+	generation := regexp.MustCompile(`"generation": (\d+)`)
+	box := regexp.MustCompile(`"no": (\d+)`)
+	for _, args := range [][]string{
+		{"ancestors", chartPedigree, "@I1@"},
+		{"descendants", lineage, "@I8@"},
+		{"chart", "descendants", chartDescendants, "@I1@"},
+		{"chart", "fan", chartPedigree, "@I1@"},
+		{"chart", "pedigree", chartPedigree, "@I1@"},
+	} {
+		name := strings.Join(args[:len(args)-2], " ")
+		t.Run(name, func(t *testing.T) {
+			code, stdout, stderr := run(t, append([]string{"--format", "json", "--generations", "2"}, args...)...)
+			if code != ExitOK {
+				t.Fatalf("exit = %d, stderr = %q", code, stderr)
+			}
+			// A pedigree chart numbers its boxes, 4 to 7 two generations on.
+			re, want := generation, 2
+			if name == "chart pedigree" {
+				re, want = box, 7
+			}
+			last := 0
+			for _, m := range re.FindAllStringSubmatch(stdout, -1) {
+				n, _ := strconv.Atoi(m[1])
+				last = max(last, n)
+			}
+			if last != want {
+				t.Errorf("--generations 2: the last is %d, want %d:\n%s", last, want, stdout)
+			}
+			_, help, _ := run(t, append(args[:len(args)-2:len(args)-2], "--help")...)
+			if n := strings.Count(help, generationsBeyond); n != 2 {
+				t.Errorf("help says %q %d times, want twice: in its text and in --generations'", generationsBeyond, n)
 			}
 		})
 	}

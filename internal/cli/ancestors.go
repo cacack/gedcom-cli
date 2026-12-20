@@ -256,8 +256,9 @@ func newWalkCmd(name, first, second, link, rules string, birth, all walkFunc) *c
 		Use:   name + " <file> <xref>",
 		Short: fmt.Sprintf("List a person's %s by generation: %s, %s and on", name, first, second),
 		Long: fmt.Sprintf(`List a person's %[1]s, one per line, by generation: 1 is %[2]s,
-2 is %[3]s, and so on. The person given is not listed. The xref may be
-given without its @ delimiters.
+2 is %[3]s, and so on. The person given is not listed. --generations N
+lists %[6]s (default 0, all). The xref may be given without its
+@ delimiters.
 
 Text output is tab-separated with no header. The fields, which are also the
 JSON keys, are generation, xref, name, birth, death and living: the fields of
@@ -269,7 +270,7 @@ Rows are ordered by generation, then in gedcom-go's order within it:
 A person reached by more than one path (pedigree collapse, such as a cousin
 marriage) is listed once, at the generation of the shortest path.
 
-%[5]s`, name, first, second, rules, linkRule),
+%[5]s`, name, first, second, rules, linkRule, generationsBeyond),
 		Example: fmt.Sprintf(`  gedcom %[1]s family.ged @I1@
   gedcom %[1]s --generations 3 family.ged I1
   gedcom %[1]s --all-links family.ged @I1@
@@ -287,10 +288,14 @@ marriage) is listed once, at the generation of the shortest path.
 			return w.write(cmd, relativeRows(w.doc, w.living, walk(w.doc, w.person.XRef, w.generations), w.evidenceOf))
 		},
 	}
-	cmd.Flags().Int("generations", 0, "list generations 1 to N only; 0 means all")
+	cmd.Flags().Int("generations", 0, "list "+generationsBeyond+"; 0 means all")
 	cmd.Flags().Bool("all-links", false, "follow adoptive, foster, step and other non-birth "+link+" links too")
 	return cmd
 }
+
+// generationsBeyond is what --generations N counts, in the words of every
+// command's help that has it: the person given is generation 0.
+const generationsBeyond = "N generations beyond the person"
 
 // walkInput is what ancestors and descendants read from their flags and
 // arguments: the output format, --generations, --all-links, ancestors'

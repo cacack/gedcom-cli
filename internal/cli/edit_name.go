@@ -40,9 +40,9 @@ type nameEdit struct {
 	moveTo int
 }
 
-func newNameCmd() *cobra.Command {
+func newEditNameCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "name <file> <xref> <n> -o <out>",
+		Use:   "edit-name <file> <xref> <n> -o <out>",
 		Short: "Edit one of a person's names: reorder it, set its TYPE, value or NICK",
 		Long: `Edit the n-th NAME structure of the individual <xref> and write the result to
 --output. The input file is never changed. Names are counted from 1, in file
@@ -86,10 +86,10 @@ of a presumed-living person read Living; the file written is not redacted.
 -o is required and may not name file. An existing output file is replaced
 only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
-		Example: `  gedcom name family.ged @I1@ 2 --move-to 1 -o fixed.ged
-  gedcom name family.ged @I1@ 2 --type married -o fixed.ged
-  gedcom name family.ged I1 1 --value "Anna Maria /Example/" --clear-nick -o fixed.ged
-  gedcom name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .after`,
+		Example: `  gedcom edit-name family.ged @I1@ 2 --move-to 1 -o fixed.ged
+  gedcom edit-name family.ged @I1@ 2 --type married -o fixed.ged
+  gedcom edit-name family.ged I1 1 --value "Anna Maria /Example/" --clear-nick -o fixed.ged
+  gedcom edit-name --format json family.ged @I1@ 3 --nick Nan -o fixed.ged | jq .after`,
 		Args: exactArgs(3),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

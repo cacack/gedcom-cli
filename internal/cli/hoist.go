@@ -61,7 +61,7 @@ value and lines under it, line for line, is dropped rather than repeated, as
 gedcom-go's Record.MoveToParent compares them. The report counts it.
 
 Xrefs after the path limit the edit to the records they name, and "-" reads
-more from stdin, as for 'gedcom remove'. An xref the file does not define, or that names a record of
+more from stdin, as for 'gedcom strip'. An xref the file does not define, or that names a record of
 another type than the path's, is an error and nothing is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,

@@ -80,7 +80,7 @@ type mergeRef struct {
 }
 
 // familyCandidate is a set of families the kept person is a spouse in with
-// the same partner: candidates for merge-families, not merged.
+// the same partner: candidates for merge families, not merged.
 type familyCandidate struct {
 	Partner  string   `json:"partner"`
 	Families []string `json:"families"`
@@ -99,18 +99,48 @@ type mergeReport struct {
 	Stamped bool `json:"stamped"`
 	// StampedFrom is the value of the SOUR the stamp replaced.
 	StampedFrom string `json:"stamped_from,omitempty"`
-	// Candidates is set by merge-people only.
+	// Candidates is set by merge people only.
 	Candidates *[]familyCandidate `json:"candidates,omitempty"`
-	// Dropped is set by merge-sources, merge-repositories and merge-media
+	// Dropped is set by merge sources, merge repositories and merge media
 	// only.
 	Dropped *[]mergedConflict `json:"dropped,omitempty"`
-	// Discarded is set by merge-people --links-only only.
+	// Discarded is set by merge people --links-only only.
 	Discarded *[]mergedPart `json:"discarded,omitempty"`
+}
+
+func newMergeGroupCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "merge",
+		Short: "Fold one record into another of its type, writing a new file",
+		Long: `Merge the record <drop> into the record <keep> of the same type, and write
+the result to --output. The input file is never changed. Deciding that two
+records are one is yours: gedcom-go does the merge.
+
+  people        fold one individual into another
+  families      fold one family into another
+  sources       fold one source record into another
+  repositories  fold one repository record into another
+  media         fold one multimedia record into another`,
+		Example: `  gedcom merge people family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge families family.ged @F1@ @F4@ -o merged.ged
+  gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
+  gedcom merge repositories family.ged @R1@ @R2@ -o merged.ged
+  gedcom merge media family.ged @O1@ @O2@ -o merged.ged`,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return usageError{fmt.Errorf("unknown merge command %q; see 'gedcom merge --help'", args[0])}
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+	}
+	cmd.AddCommand(newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd())
+	return cmd
 }
 
 func newMergePeopleCmd() *cobra.Command {
 	return newMergeCmd(mergePeople, &cobra.Command{
-		Use:   "merge-people <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "people <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
 		Short: "Fold one individual into another, writing a new file",
 		Long: `Merge the individual <drop> into the individual <keep>, and write the result
 to --output. The input file is never changed. Deciding that the two are one
@@ -176,29 +206,29 @@ The report lists, one per line and tab-separated:
   collapsed     xref, path    a pointer to drop removed as a repeat
   candidate     partner, families
                               families keep is now a spouse in with the same
-                              partner: candidates for merge-families, not merged
+                              partner: candidates for merge families, not merged
 
 A substructure's lines are joined with " | ". With --redact-living, those of a
 merge involving a presumed-living person read Living; the file written is not
 redacted.
 
 Run 'gedcom validate' on the output to check the result.`,
-		Example: `  gedcom merge-people family.ged @I1@ @I7@ -o merged.ged
-  gedcom merge-people --fold-events family.ged @I1@ @I7@ -o merged.ged
-  gedcom merge-people family.ged @I1@ @I7@ @I9@ -o merged.ged
-  gedcom merge-people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
-  gedcom merge-people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
-  gedcom merge-families merged.ged @F1@ @F4@ -o merged2.ged`,
+		Example: `  gedcom merge people family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge people --fold-events family.ged @I1@ @I7@ -o merged.ged
+  gedcom merge people family.ged @I1@ @I7@ @I9@ -o merged.ged
+  gedcom merge people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
+  gedcom merge people --format json family.ged I1 I7 -o merged.ged | jq '.[].moved[] | select(.conflict)'
+  gedcom merge families merged.ged @F1@ @F4@ -o merged2.ged`,
 	})
 }
 
 func newMergeFamiliesCmd() *cobra.Command {
 	return newMergeCmd(mergeFamilies, &cobra.Command{
-		Use:   "merge-families <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "families <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
 		Short: "Fold one family into another, writing a new file",
 		Long: `Merge the family <drop> into the family <keep>, and write the result to
 --output. The input file is never changed. Deciding that the two are one
-family is yours; merge-people reports candidates.
+family is yours; merge people reports candidates.
 
 gedcom-go does the merge: each of drop's substructures (HUSB, WIFE, CHIL,
 events, citations, notes) is added under keep, unless keep already holds one
@@ -209,23 +239,23 @@ Records not involved are written exactly as they were read.
 
 A line a family may hold only once (RESN and the rest the specification
 allows once) is folded into keep's, or reported as a conflict, by the rule
-merge-people's help gives. With --fold-events, an event of drop (a
+merge people's help gives. With --fold-events, an event of drop (a
 marriage, say) that records the same event as one of keep's is folded into
-it, by the rule merge-people's help gives.
+it, by the rule merge people's help gives.
 
-The report is merge-people's, without candidates: moved, conflict, folded,
+The report is merge people's, without candidates: moved, conflict, folded,
 deduplicated, repointed and collapsed lines. A HUSB or WIFE that differs from
 keep's is moved, and reported as a conflict. Run 'gedcom validate' on the
 output to check the result.`,
-		Example: `  gedcom merge-families family.ged @F1@ @F4@ -o merged.ged
-  gedcom merge-families family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-families --format json family.ged F1 F4 -o merged.ged`,
+		Example: `  gedcom merge families family.ged @F1@ @F4@ -o merged.ged
+  gedcom merge families family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge families --format json family.ged F1 F4 -o merged.ged`,
 	})
 }
 
 func newMergeSourcesCmd() *cobra.Command {
 	return newMergeCmd(mergeSources, &cobra.Command{
-		Use:   "merge-sources <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "sources <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
 		Short: "Fold one source into another, writing a new file",
 		Long: `Merge the source record <drop> into the source record <keep>, and write the
 result to --output. The input file is never changed. Deciding that the two
@@ -260,23 +290,23 @@ The report lists, one per line and tab-separated:
 
 A substructure's lines are joined with " | ". Run 'gedcom validate' on the
 output to check the result.`,
-		Example: `  gedcom merge-sources family.ged @S1@ @S7@ -o merged.ged
-  gedcom merge-sources family.ged @S1@ @S7@ @S9@ -o merged.ged
-  gedcom merge-sources family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
-  gedcom merge-repositories merged.ged @R1@ @R2@ -o merged2.ged`,
+		Example: `  gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
+  gedcom merge sources family.ged @S1@ @S7@ @S9@ -o merged.ged
+  gedcom merge sources family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge sources --format json family.ged S1 S7 -o merged.ged | jq '.[].dropped'
+  gedcom merge repositories merged.ged @R1@ @R2@ -o merged2.ged`,
 	})
 }
 
 func newMergeRepositoriesCmd() *cobra.Command {
 	return newMergeCmd(mergeRepositories, &cobra.Command{
-		Use:   "merge-repositories <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "repositories <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
 		Short: "Fold one repository into another, writing a new file",
 		Long: `Merge the repository record <drop> into the repository record <keep>, and
 write the result to --output. The input file is never changed. Deciding that
 the two are one repository is yours.
 
-gedcom-go does the merge, by merge-sources' rule: a line a repository may
+gedcom-go does the merge, by merge sources' rule: a line a repository may
 hold only once (NAME, ADDR, CHAN, and the others the file's GEDCOM version
 allows once) is carried when keep has none, deduplicated when keep's is the
 same, and otherwise reported as dropped; every other line (PHON, EMAIL, FAX,
@@ -286,28 +316,28 @@ one that would then repeat a line beside it (a source that named both, with
 the same call number) is removed. drop is removed. Records not involved are
 written exactly as they were read.
 
-The report is merge-sources', with one more kind of line:
+The report is merge sources', with one more kind of line:
 
   collapsed     xref, path    a pointer to drop removed as a repeat
 
 Run 'gedcom validate' on the output to check the result.`,
-		Example: `  gedcom merge-repositories family.ged @R1@ @R2@ -o merged.ged
-  gedcom merge-repositories family.ged @R1@ @R2@ @R5@ -o merged.ged
-  gedcom merge-repositories family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-repositories --format json family.ged R1 R2 -o merged.ged`,
+		Example: `  gedcom merge repositories family.ged @R1@ @R2@ -o merged.ged
+  gedcom merge repositories family.ged @R1@ @R2@ @R5@ -o merged.ged
+  gedcom merge repositories family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge repositories --format json family.ged R1 R2 -o merged.ged`,
 	})
 }
 
 func newMergeMediaCmd() *cobra.Command {
 	return newMergeCmd(mergeMedia, &cobra.Command{
-		Use:   "merge-media <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
+		Use:   "media <file> (<keep> <drop>... | --batch <tsv>) -o <out>",
 		Short: "Fold one multimedia record into another, writing a new file",
 		Long: `Merge the multimedia (OBJE) record <drop> into the multimedia record <keep>,
 and write the result to --output. The input file is never changed. Deciding
 that the two are one object is yours: a file combined from two exports often
 holds the same photo twice, under two xrefs.
 
-gedcom-go does the merge, by merge-sources' rule, with two differences:
+gedcom-go does the merge, by merge sources' rule, with two differences:
 
   - a FILE of drop with the same value as one of keep's is folded into it,
     when each line under it that may occur only once (FORM, TITL) is one
@@ -352,10 +382,10 @@ A substructure's lines are joined with " | ". With --redact-living, the
 dropped lines under links read Living when a presumed-living person's link
 was collapsed; the file written is not redacted. Run 'gedcom validate' on
 the output to check the result.`,
-		Example: `  gedcom merge-media family.ged @O1@ @O2@ -o merged.ged
-  gedcom merge-media family.ged @O1@ @O2@ @O5@ -o merged.ged
-  gedcom merge-media family.ged --batch pairs.tsv -o merged.ged
-  gedcom merge-media --format json family.ged O1 O2 -o merged.ged | jq '.[].dropped'`,
+		Example: `  gedcom merge media family.ged @O1@ @O2@ -o merged.ged
+  gedcom merge media family.ged @O1@ @O2@ @O5@ -o merged.ged
+  gedcom merge media family.ged --batch pairs.tsv -o merged.ged
+  gedcom merge media --format json family.ged O1 O2 -o merged.ged | jq '.[].dropped'`,
 	})
 }
 
@@ -714,7 +744,7 @@ func keepFamilyLinks(record *gedcom.Record) []merge.Substructure {
 // lines of drop's from doc before the merge; keep's are never touched.)
 // With redact, the
 // substructures' lines are hidden; with redactLinks, those of the dropped
-// lines under a collapsed link (merge-media's, below level 1).
+// lines under a collapsed link (merge media's, below level 1).
 func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r *merge.RecordMergeReport, redact, redactLinks bool) *mergeReport {
 	held := map[string]bool{}
 	for _, tag := range keep.Tags {

@@ -54,11 +54,12 @@ func newChartDescendantsCmd() *cobra.Command {
 		Use:   "descendants <file> <xref>",
 		Short: "Draw a drop-line chart of a person's descendants as SVG",
 		Long: `Draw a drop-line chart of a person's descendants as SVG, on stdout or to -o:
-the person at the top, each generation of descendants in its own row below,
-for --generations N (default 0, all). The xref may be given without its @
-delimiters. The CLI lays the chart out itself; no Graphviz is needed, and
-the page is as large as the chart needs. To make a PDF, convert the SVG with
-rsvg-convert, or open it in a browser and print it:
+the person at the top, each generation of descendants in its own row below.
+--generations N draws ` + generationsBeyond + ` (default 0, all).
+The xref may be given without its @ delimiters. The CLI lays the chart out
+itself; no Graphviz is needed, and the page is as large as the chart needs.
+To make a PDF, convert the SVG with rsvg-convert, or open it in a browser and
+print it:
 
   gedcom chart descendants family.ged @I1@ -o desc.svg && rsvg-convert -f pdf -o desc.pdf desc.svg
 
@@ -137,7 +138,7 @@ dates.
 			return writeChart(cmd, args[0], func(w io.Writer) error { return writeDescendantSVG(w, root) })
 		},
 	}
-	cmd.Flags().Int("generations", 0, "draw generations 1 to N of descendants only; 0 means all")
+	cmd.Flags().Int("generations", 0, "draw "+generationsBeyond+"; 0 means all")
 	cmd.Flags().Bool("all-links", false, "follow adoptive, foster, step and other non-birth child links too")
 	addChartOutputFlag(cmd)
 	return cmd

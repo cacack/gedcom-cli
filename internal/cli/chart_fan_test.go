@@ -163,7 +163,7 @@ func TestChartFanRenders(t *testing.T) {
 	for _, args := range [][]string{
 		{chartPedigree},
 		{"--arc", "240", chartPedigreeCollapse},
-		{"--arc", "360", "--color", "line", "--generations", "8", chartPedigree},
+		{"--arc", "360", "--color", "line", "--generations", "7", chartPedigree},
 	} {
 		_, svg, _ := run(t, append(append([]string{"chart", "fan"}, args...), "@I1@")...)
 		var pdf, errOut bytes.Buffer
@@ -175,7 +175,7 @@ func TestChartFanRenders(t *testing.T) {
 	}
 }
 
-// TestChartFanFits draws seven generations of long names, one ancestor
+// TestChartFanFits draws the person and six generations of long names, one ancestor
 // missing, at each arc.
 func TestChartFanFits(t *testing.T) {
 	file := fanFile(t, 7, 5, func(n int) string {
@@ -183,7 +183,7 @@ func TestChartFanFits(t *testing.T) {
 	})
 	for _, arc := range fanArcs {
 		t.Run(strconv.Itoa(arc), func(t *testing.T) {
-			_, svg, stderr := run(t, "chart", "fan", "--generations", "7", "--arc", strconv.Itoa(arc), file, "@I1@")
+			_, svg, stderr := run(t, "chart", "fan", "--generations", "6", "--arc", strconv.Itoa(arc), file, "@I1@")
 			segments := fanSegmentsOf(t, svg)
 			if len(segments) != 127 {
 				t.Fatalf("%d segments, want 127; stderr = %q", len(segments), stderr)
@@ -261,7 +261,7 @@ func TestChartFanCollapse(t *testing.T) {
 }
 
 func TestChartFanJSON(t *testing.T) {
-	code, stdout, stderr := run(t, "chart", "fan", "--format", "json", "--generations", "4", chartPedigreeCollapse, "I1")
+	code, stdout, stderr := run(t, "chart", "fan", "--format", "json", "--generations", "3", chartPedigreeCollapse, "I1")
 	if code != ExitOK || stderr != "" {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
@@ -314,8 +314,8 @@ func TestChartFanErrors(t *testing.T) {
 		args []string
 		code int
 	}{
-		{"generations too few", []string{"chart", "fan", "--generations", "1", chartPedigree, "I1"}, ExitUsage},
-		{"generations too many", []string{"chart", "fan", "--generations", "9", chartPedigree, "I1"}, ExitUsage},
+		{"generations too few", []string{"chart", "fan", "--generations", "0", chartPedigree, "I1"}, ExitUsage},
+		{"generations too many", []string{"chart", "fan", "--generations", "8", chartPedigree, "I1"}, ExitUsage},
 		{"arc", []string{"chart", "fan", "--arc", "270", chartPedigree, "I1"}, ExitUsage},
 		{"color", []string{"chart", "fan", "--color", "sex", chartPedigree, "I1"}, ExitUsage},
 		{"one argument", []string{"chart", "fan", chartPedigree}, ExitUsage},

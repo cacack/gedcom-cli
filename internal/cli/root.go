@@ -105,14 +105,19 @@ func newRootCmd() *cobra.Command {
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 		// Cobra runs only the nearest PersistentPreRunE, so a subcommand
-		// with its own would skip this check: none may set one
+		// with its own would skip these checks: none may set one
 		// (TestNoSubcommandPersistentPreRun).
-		PersistentPreRunE: func(cmd *cobra.Command, args []string) error { return stdinOnce(cmd, args) },
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if err := redactLivingUsed(cmd); err != nil {
+				return err
+			}
+			return stdinOnce(cmd, args)
+		},
 	}
 	root.PersistentFlags().String("format", formatText, `output format: "text" or "json"`)
 	addLivingFlags(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	root.AddCommand(newInfoCmd(), newGetCmd(), newRefsCmd(), newListCmd(), newAncestorsCmd(), newDescendantsCmd(), newRelativesCmd(), newChartCmd(), newMediaCmd(), newPlacesCmd(), newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd(), newFoldPublCmd(), newKeepLatestChanCmd(), newValidateCmd(), newDuplicatesCmd(), newExtractCmd(), newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newNameCmd(), newRetagCmd(), newRemoveCmd(), newHoistCmd(), newMoveValueCmd(), newAddEventCmd(), newRewriteDatesCmd(), newConvertCmd(), newDiffCmd(), newCombineCmd())
+	root.AddCommand(newInfoCmd(), newGetCmd(), newRefsCmd(), newListCmd(), newAncestorsCmd(), newDescendantsCmd(), newRelativesCmd(), newChartCmd(), newMediaCmd(), newPlacesCmd(), newMergeGroupCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd(), newFoldPublCmd(), newKeepLatestChanCmd(), newValidateCmd(), newDuplicatesCmd(), newExtractCmd(), newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newEditNameCmd(), newRetagCmd(), newStripCmd(), newHoistCmd(), newMoveValueCmd(), newAddEventCmd(), newRewriteDatesCmd(), newConvertCmd(), newDiffCmd(), newCombineCmd())
 	documentStdin(root)
 	return root
 }
@@ -140,11 +145,11 @@ var stdinArgs = map[string][]string{
 	"media set":          {"<file>"},
 	"media title":        {"<file>"},
 	"places apply":       {"<file>"},
-	"merge-people":       {"<file>"},
-	"merge-families":     {"<file>"},
-	"merge-sources":      {"<file>"},
-	"merge-repositories": {"<file>"},
-	"merge-media":        {"<file>"},
+	"merge people":       {"<file>"},
+	"merge families":     {"<file>"},
+	"merge sources":      {"<file>"},
+	"merge repositories": {"<file>"},
+	"merge media":        {"<file>"},
 	"repeated-events":    {"<file>", "<xref>"},
 	"repeated-names":     {"<file>", "<xref>"},
 	"fold-event":         {"<file>"},
@@ -156,9 +161,9 @@ var stdinArgs = map[string][]string{
 	"put":                {"<file>", "<records.ged>"},
 	"put-header":         {"<file>", "<header.ged>"},
 	"delete":             {"<file>"},
-	"name":               {"<file>"},
+	"edit-name":          {"<file>"},
 	"retag":              {"<file>"},
-	"remove":             {"<file>", "<xref>"},
+	"strip":              {"<file>", "<xref>"},
 	"hoist":              {"<file>", "<xref>"},
 	"move-value":         {"<file>"},
 	"add-event":          {"<file>"},

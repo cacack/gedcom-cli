@@ -60,7 +60,7 @@ same event: a birth written twice, say, as a merge made without --fold-events
 or an import can leave it. Every individual and family is searched, or only
 the records <xref> names.
 
-The rule is the one merge-people --fold-events folds by:
+The rule is the one merge people --fold-events folds by:
 
 ` + sameEventHelp + `
 

@@ -14,9 +14,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// minFanGenerations and maxFanGenerations bound --generations: the last ring
-// of a fan holds 2^(N-1) segments, which past eight are too narrow to read.
-const minFanGenerations, maxFanGenerations = 2, 8
+// minFanGenerations and maxFanGenerations bound --generations, the
+// generations beyond the person: the last ring of a fan holds 2^N segments,
+// which past 128 are too narrow to read.
+const minFanGenerations, maxFanGenerations = 1, 7
 
 // fanArcs are the spans --arc accepts, in degrees.
 var fanArcs = []int{180, 240, 360}
@@ -53,8 +54,8 @@ func newChartFanCmd() *cobra.Command {
 		Short: "Draw a fan chart of a person's ancestors as SVG",
 		Long: fmt.Sprintf(`Draw a fan chart of a person's ancestors as SVG, on stdout or to -o: the
 person at the center, their parents in the ring around them, grandparents in
-the next, one ring per generation for --generations N (default 5; %d to %d).
-The xref may be given without its @ delimiters. The CLI lays the chart out
+the next, one ring per generation. --generations N draws %s
+(default 4; %d to %d). The xref may be given without its @ delimiters. The CLI lays the chart out
 itself; no Graphviz is needed. To make a PDF, convert the SVG with
 rsvg-convert, or open it in a browser and print it:
 
@@ -95,10 +96,10 @@ name are "".
 With --redact-living a presumed-living person's segment reads Living, with
 no dates.
 
-%s`, minFanGenerations, maxFanGenerations, birthPedigree, nonBirthLink, linkRule),
+%s`, generationsBeyond, minFanGenerations, maxFanGenerations, birthPedigree, nonBirthLink, linkRule),
 		Example: `  gedcom chart fan family.ged @I1@ -o fan.svg
   gedcom chart fan family.ged I1 | rsvg-convert -f pdf -o fan.pdf
-  gedcom chart fan --generations 7 --arc 360 --color line family.ged I1 -o fan.svg
+  gedcom chart fan --generations 6 --arc 360 --color line family.ged I1 -o fan.svg
   gedcom --redact-living chart fan family.ged I1 -o fan.svg
   gedcom chart fan --format json family.ged I1 | jq '[.[] | select(.xref == "") | .no]'`,
 		Args: exactArgs(2),
@@ -140,26 +141,27 @@ no dates.
 			if !ok {
 				return fmt.Errorf("%s is not an individual", found[0].XRef)
 			}
-			segments := fanSegments(doc, person, generations, living)
+			rings := generations + 1 // the person's disk, then a ring per generation
+			segments := fanSegments(doc, person, rings, living)
 			if format == formatJSON {
 				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, segments) })
 			}
-			layout := newFanLayout(float64(arc), generations)
+			layout := newFanLayout(float64(arc), rings)
 			return writeChart(cmd, args[0], func(w io.Writer) error { return layout.writeSVG(w, segments, color) })
 		},
 	}
-	cmd.Flags().Int("generations", 5, "the number of generations, the person's included: the rings of the fan")
+	cmd.Flags().Int("generations", 4, fmt.Sprintf("draw %s (%d to %d)", generationsBeyond, minFanGenerations, maxFanGenerations))
 	cmd.Flags().Int("arc", 180, "the fan's span in degrees: 180, 240 or 360")
 	cmd.Flags().String("color", "generation", "fill the segments by generation or by grandparent line: generation or line")
 	addChartOutputFlag(cmd)
 	return cmd
 }
 
-// fanSegments are the 2^generations - 1 segments of person's fan, in number
+// fanSegments are the 2^rings - 1 segments of person's fan, in number
 // order: each ancestor at every number they hold, by the birth links
 // birthParents follows.
-func fanSegments(doc *gedcom.Document, person *gedcom.Individual, generations int, living map[*gedcom.Individual]bool) []*fanSegment {
-	segments := make([]*fanSegment, 1<<generations-1)
+func fanSegments(doc *gedcom.Document, person *gedcom.Individual, rings int, living map[*gedcom.Individual]bool) []*fanSegment {
+	segments := make([]*fanSegment, 1<<rings-1)
 	for k := range segments {
 		no := k + 1
 		s := &fanSegment{No: no, Generation: bits.Len(uint(no)) - 1}
@@ -197,18 +199,18 @@ const (
 	fanCharWidth  = 0.62 // a generous average character width, in ems
 )
 
-// fanLayout places a fan of generations rings over arc degrees. Angles are
+// fanLayout places a fan of rings rings, the person's disk included, over arc degrees. Angles are
 // clockwise from straight up, the fan spanning -arc/2 to arc/2.
 type fanLayout struct {
 	arc           float64
-	generations   int
+	rings         int
 	cx, cy        float64 // the center of the fan
 	width, height float64
 }
 
-func newFanLayout(arc float64, generations int) fanLayout {
-	l := fanLayout{arc: arc, generations: generations}
-	_, r := l.radii(generations - 1)
+func newFanLayout(arc float64, rings int) fanLayout {
+	l := fanLayout{arc: arc, rings: rings}
+	_, r := l.radii(rings - 1)
 	// The fan's bounds: the center, the ends of its arc and each compass
 	// point the arc passes.
 	minX, maxX, minY, maxY := 0.0, 0.0, 0.0, 0.0

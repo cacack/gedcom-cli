@@ -88,6 +88,11 @@ func TestExitCodes(t *testing.T) {
 		{"unknown flag", []string{"info", "--nope", sample}, ExitUsage},
 		{"bad format", []string{"info", "--format", "xml", sample}, ExitUsage},
 		{"unknown command", []string{"nope"}, ExitUsage},
+		// The names before 1.0, kept as no aliases.
+		{"merge-people", []string{"merge-people", sample, "I1", "I2", "-o", "-"}, ExitUsage},
+		{"remove", []string{"remove", sample, "INDI.NOTE", "-o", "-"}, ExitUsage},
+		{"name", []string{"name", sample, "I1", "1", "-o", "-"}, ExitUsage},
+		{"unknown merge", []string{"merge", "persons", sample, "I1", "I2", "-o", "-"}, ExitUsage},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

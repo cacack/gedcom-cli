@@ -108,12 +108,6 @@ func TestRedactLiving(t *testing.T) {
 	all := []string{"@I1@", "@I2@", "@I3@", "@I4@", "@I5@", "@F1@", "@F2@", "@N1@"}
 	out := filepath.Join(t.TempDir(), "out.ged")
 	sources := livingWithSources(t)
-	// A changed record for Esme (@I5@), for put to replace hers with.
-	esme := filepath.Join(t.TempDir(), "esme.ged")
-	if err := os.WriteFile(esme, []byte("0 @I5@ INDI\n1 NAME Esme /Changed/\n1 SEX F\n1 FAMC @F2@\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	header := writeTemp(t, "head.ged", "0 HEAD\n1 SOUR gedcom-cli-test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n")
 	tests := []struct {
 		name string
 		args []string
@@ -142,20 +136,20 @@ func TestRedactLiving(t *testing.T) {
 		{"extract", []string{"extract", living, "I1", "I3", "I5", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living", "1 CHIL @I5@", "Ann /Example/", "1 JUN 1925"}},
 		{"extract json", []string{"extract", "--format", "json", living, "I3", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living"}},
 		{"validate", []string{"validate", "--min-severity", "info", living}, ExitFound, []string{"INVALID_LEVEL\tLiving", "@I5@ line 46\tINVALID_DATE\tLiving"}},
-		{"merge-people", []string{"merge-people", living, "@I3@", "@I5@", "-o", out}, ExitOK, []string{"conflict\tBIRT\tLiving", "repointed\t@F2@\tFAM.CHIL"}},
-		{"merge-people json", []string{"merge-people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n          \"Living\""}},
+		{"merge people", []string{"merge", "people", living, "@I3@", "@I5@", "-o", out}, ExitOK, []string{"conflict\tBIRT\tLiving", "repointed\t@F2@\tFAM.CHIL"}},
+		{"merge people json", []string{"merge", "people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n          \"Living\""}},
 		// Each pair is redacted by its own records: Bob's lines show, Cleo's
 		// do not.
-		{"merge-people several", []string{"merge-people", living, "@I1@", "@I2@", "@I3@", "-o", out}, ExitOK, []string{"@I1@\t@I2@\tconflict\tNAME\t1 NAME Bob /Example/", "@I1@\t@I3@\tconflict\tBIRT\tLiving"}},
-		{"merge-families", []string{"merge-families", living, "@F1@", "@F2@", "-o", out}, ExitOK, []string{"conflict\tMARR\tLiving", "repointed\t@I5@\tINDI.FAMC"}},
+		{"merge people several", []string{"merge", "people", living, "@I1@", "@I2@", "@I3@", "-o", out}, ExitOK, []string{"@I1@\t@I2@\tconflict\tNAME\t1 NAME Bob /Example/", "@I1@\t@I3@\tconflict\tBIRT\tLiving"}},
+		{"merge families", []string{"merge", "families", living, "@F1@", "@F2@", "-o", out}, ExitOK, []string{"conflict\tMARR\tLiving", "repointed\t@I5@\tINDI.FAMC"}},
 		// Source and repository records are not redacted; what the report
 		// says of the living people citing them is their xrefs.
-		{"merge-sources", []string{"merge-sources", sources, "@S1@", "@S2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.BIRT.SOUR", "1 TITL Example register"}},
-		{"merge-repositories", []string{"merge-repositories", sources, "@R1@", "@R2@", "-o", out}, ExitOK, []string{"repointed\t@S2@\tSOUR.REPO"}},
+		{"merge sources", []string{"merge", "sources", sources, "@S1@", "@S2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.BIRT.SOUR", "1 TITL Example register"}},
+		{"merge repositories", []string{"merge", "repositories", sources, "@R1@", "@R2@", "-o", out}, ExitOK, []string{"repointed\t@S2@\tSOUR.REPO"}},
 		// Multimedia records are not redacted either.
-		{"merge-media", []string{"merge-media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.OBJE", "moved\tNOTE\t1 NOTE Family album"}},
+		{"merge media", []string{"merge", "media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"repointed\t@I3@\tINDI.OBJE", "moved\tNOTE\t1 NOTE Family album"}},
 		// A title under Cleo's collapsed link is hers, so it is hidden.
-		{"merge-media collapsed", []string{"merge-media", livingWithMedia(t, "1 OBJE @O1@\n2 TITL Cleo in Hiddenvale\n1 OBJE @O2@\n2 TITL Cleo at Secret Lane\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"collapsed\t@I3@\tINDI.OBJE", "dropped\tTITL\tLiving\tLiving", "moved\tNOTE\t1 NOTE Family album"}},
+		{"merge media collapsed", []string{"merge", "media", livingWithMedia(t, "1 OBJE @O1@\n2 TITL Cleo in Hiddenvale\n1 OBJE @O2@\n2 TITL Cleo at Secret Lane\n"), "@O1@", "@O2@", "-o", out}, ExitOK, []string{"collapsed\t@I3@\tINDI.OBJE", "dropped\tTITL\tLiving\tLiving", "moved\tNOTE\t1 NOTE Family album"}},
 		// living-changed.ged changes Ann's (@I1@) death date and Cleo's (@I3@)
 		// birthplace; living-died.ged also gives Cleo a death, so she is living
 		// in one file only and must still be hidden whichever side that is.
@@ -183,21 +177,16 @@ func TestRedactLiving(t *testing.T) {
 		{"chart descendants json", []string{"chart", "descendants", "--format", "json", living, "@I1@"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
 		{"relatives", []string{"relatives", living, "@I3@"}, ExitOK, []string{"self\t\t@I3@\tLiving", "child\t@F2@\t@I5@\tLiving", "Bob /Example/"}},
 		{"duplicates", []string{"duplicates", living, living}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
-		// put, delete, media add and media set report xrefs only.
-		{"put", []string{"put", living, esme, "-o", out}, ExitOK, []string{"replaced\t@I5@"}},
-		// put-header reports the header only, which is never redacted.
-		{"put-header", []string{"put-header", living, header, "-o", out}, ExitOK, []string{"header replaced"}},
-		{"delete", []string{"delete", "--force", living, "@I5@", "-o", out}, ExitOK, []string{"deleted @I5@", "@F2@\tFAM.CHIL\t@I5@"}},
 		// refs prints xrefs and tag paths only, the same with or without it.
 		{"refs", []string{"refs", living, "@I3@", "@I5@"}, ExitOK, []string{"@F1@\tFAM.CHIL\t@I3@\n", "@F2@\tFAM.WIFE\t@I3@\n", "@F2@\tFAM.CHIL\t@I5@\n"}},
-		{"name", []string{"name", living, "@I3@", "1", "--type", "birth", "-o", out}, ExitOK, []string{"@I3@ name 1", "before\tLiving\n  after\tLiving\n"}},
-		{"name json", []string{"name", "--format", "json", living, "@I1@", "1", "--type", "birth", "-o", out}, ExitOK, []string{`"2 TYPE birth"`, "Ann /Example/"}},
+		{"edit-name", []string{"edit-name", living, "@I3@", "1", "--type", "birth", "-o", out}, ExitOK, []string{"@I3@ name 1", "before\tLiving\n  after\tLiving\n"}},
+		{"edit-name json", []string{"edit-name", "--format", "json", living, "@I1@", "1", "--type", "birth", "-o", out}, ExitOK, []string{`"2 TYPE birth"`, "Ann /Example/"}},
 		// retag reports counts; a finding the edit adds about Cleo is hidden.
 		{"retag", []string{"retag", living, "INDI.RESI", "PROP", "-o", out}, ExitOK, []string{"1 line INDI.RESI renamed PROP"}},
 		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
-		// remove reports counts; a finding the edit adds about Cleo is hidden.
-		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
-		{"remove findings", []string{"remove", living, "INDI.NAME", "@I3@", "-o", out}, ExitFound, []string{"MISSING_NAME\tLiving"}},
+		// strip reports counts; a finding the edit adds about Cleo is hidden.
+		{"strip", []string{"strip", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
+		{"strip findings", []string{"strip", living, "INDI.NAME", "@I3@", "-o", out}, ExitFound, []string{"MISSING_NAME\tLiving"}},
 		// hoist reports xrefs and counts; a finding the edit adds about Cleo is hidden.
 		{"hoist", []string{"hoist", living, "INDI.BIRT._NONE", "-o", out}, ExitOK, []string{"0 lines INDI.BIRT._NONE moved"}},
 		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "@I3@", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
@@ -218,14 +207,6 @@ func TestRedactLiving(t *testing.T) {
 		{"repeated-names fold", []string{"repeated-names", "--fold", livingWithRepeatedNames(t), "-o", out}, ExitOK, []string{"folded\t@I3@\tNAME\tLiving\tLiving\n", "folded\t@I1@\tNAME\t1 NAME ann example\t1 NAME Ann /Example/\n"}},
 		// Cleo's (@I3@) folded birth is hidden; Ann's (@I1@) folded death is not.
 		{"fold-event", []string{"fold-event", livingWithRepeats(t), "--batch", writeTemp(t, "folds.tsv", "@I3@\tBIRT\t1\t2\n@I1@\tDEAT\t1\t2\n"), "--note-prefix", "Also ", "-o", out}, ExitOK, []string{"row 1\tfolded\t@I3@\tBIRT\tLiving\tLiving\n", "row 1\tnoted\t@I3@\tBIRT\tLiving\tLiving\n", "row 2\tfolded\t@I1@\tDEAT\t1 DEAT | 2 DATE 09 Oct 1979\t"}},
-		// The fixture has no media, so there is nothing to report.
-		{"media check", []string{"media", "check", "--root", "testdata", living}, ExitOK, nil},
-		{"media add", []string{"media", "add", living, "@I3@", "photos/cleo.jpg", "-o", out}, ExitOK, []string{"@I3@\t@O1@\tcreated"}},
-		// The fixture has no OBJE record to set or title, so an empty batch.
-		{"media set", []string{"media", "set", living, "--batch", writeTemp(t, "files.tsv", ""), "-o", out}, ExitOK, nil},
-		{"media title", []string{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", ""), "-o", out}, ExitOK, nil},
-		// places apply reports counts and the table's unmatched places only.
-		{"places apply", []string{"places", "apply", living, livingPlaces(t), "-o", out}, ExitOK, []string{"3 PLAC rewritten", "3 records changed"}},
 		// Cleo's (@I3@) rewritten date is hidden; Ann's (@I1@) is not.
 		{"rewrite-dates", []string{"rewrite-dates", "--format", "json", livingWithRepeats(t), "-o", out}, ExitOK, []string{`"rewritten": 2`, "\"old\": \"Living\",\n      \"new\": \"Living\"", "\"old\": \"09 Oct 1979\",\n      \"new\": \"09 OCT 1979\""}},
 		// The decode finding is on Dirk's line, the note is Cleo's and the
@@ -268,9 +249,53 @@ func TestRedactLiving(t *testing.T) {
 		covered[cmd.CommandPath()] = true
 	}
 	for _, cmd := range allCommands(newRootCmd()) {
-		if !cmd.HasSubCommands() && !covered[cmd.CommandPath()] {
-			t.Errorf("command %q has no row in TestRedactLiving", cmd.CommandPath())
+		if !cmd.HasSubCommands() && !covered[cmd.CommandPath()] && !slices.Contains(withoutRedaction, commandName(cmd)) {
+			t.Errorf("command %q has no row in TestRedactLiving, and is not in withoutRedaction", cmd.CommandPath())
 		}
+	}
+}
+
+// TestRedactLivingRejected runs each command in withoutRedaction with
+// --redact-living, which it rejects, and without, which it runs.
+func TestRedactLivingRejected(t *testing.T) {
+	esme := writeTemp(t, "esme.ged", "0 @I5@ INDI\n1 NAME Esme /Changed/\n1 SEX F\n1 FAMC @F2@\n")
+	header := writeTemp(t, "head.ged", "0 HEAD\n1 SOUR gedcom-cli-test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n")
+	tests := map[string][]string{
+		"put":          {"put", living, esme},
+		"put-header":   {"put-header", living, header},
+		"delete":       {"delete", "--force", living, "@I5@"},
+		"media check":  {"media", "check", "--root", "testdata", living},
+		"media add":    {"media", "add", living, "@I3@", "photos/cleo.jpg"},
+		"media set":    {"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
+		"media title":  {"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},
+		"places apply": {"places", "apply", living, livingPlaces(t)},
+	}
+	for _, name := range withoutRedaction {
+		t.Run(name, func(t *testing.T) {
+			args, ok := tests[name]
+			if !ok {
+				t.Fatalf("no row for %q", name)
+			}
+			out := filepath.Join(t.TempDir(), "out.ged")
+			if name != "media check" {
+				args = append(args, "-o", out)
+			}
+			for _, flagged := range [][]string{append([]string{"--redact-living"}, args...), append(slices.Clone(args), "--redact-living")} {
+				code, stdout, stderr := run(t, flagged...)
+				if want := "gedcom: " + name + " does not take --redact-living: it has nothing to redact\n"; code != ExitUsage || stdout != "" || stderr != want {
+					t.Errorf("%q: exit = %d, stdout = %q, stderr = %q, want %d and %q", flagged, code, stdout, stderr, ExitUsage, want)
+				}
+				if _, err := os.Stat(out); err == nil {
+					t.Errorf("%q wrote %s", flagged, out)
+				}
+			}
+			if code, _, stderr := run(t, args...); code != ExitOK {
+				t.Errorf("without --redact-living: exit = %d, stderr = %q", code, stderr)
+			}
+		})
+	}
+	if len(tests) != len(withoutRedaction) {
+		t.Errorf("%d rows for %d commands in withoutRedaction", len(tests), len(withoutRedaction))
 	}
 }
 
@@ -314,8 +339,8 @@ func TestConvertRedactLivingRenamedXRef(t *testing.T) {
 
 // livingWithSources is the living fixture with two copies of one source
 // (@S1@, @S2@) and of one repository (@R1@, @R2@), the second of each named
-// from Cleo's birth and the second source, for the merge-sources and
-// merge-repositories rows.
+// from Cleo's birth and the second source, for the merge sources and
+// merge repositories rows.
 func livingWithSources(t *testing.T) string {
 	t.Helper()
 	b, err := os.ReadFile(living)
@@ -356,7 +381,7 @@ func livingWithChans(t *testing.T) string {
 }
 
 // livingWithMedia is the living fixture with two copies of one photo (@O1@,
-// @O2@), linked from Cleo by links, for the merge-media rows.
+// @O2@), linked from Cleo by links, for the merge media rows.
 func livingWithMedia(t *testing.T, links string) string {
 	t.Helper()
 	b, err := os.ReadFile(living)
@@ -436,30 +461,22 @@ func livingEvents(t *testing.T) string {
 // and TestCombineRedactLiving), and every other write command writes the
 // whole tree unredacted.
 func TestRedactLivingWholeFiles(t *testing.T) {
-	esme := writeTemp(t, "esme.ged", "0 @I5@ INDI\n1 NAME Esme /Changed/\n1 SEX F\n1 FAMC @F2@\n")
 	sources := livingWithSources(t)
 	for _, args := range [][]string{
-		{"put", living, esme},
-		{"put-header", living, writeTemp(t, "head.ged", "0 HEAD\n1 SOUR gedcom-cli-test\n1 GEDC\n2 VERS 5.5.1\n2 FORM LINEAGE-LINKED\n1 CHAR UTF-8\n")},
-		{"delete", "--force", living, "@I5@"},
-		{"name", living, "@I3@", "1", "--type", "birth"},
+		{"edit-name", living, "@I3@", "1", "--type", "birth"},
 		{"retag", living, "INDI.RESI", "PROP"},
-		{"remove", living, "INDI.SEX"},
+		{"strip", living, "INDI.SEX"},
 		{"hoist", living, "INDI.SEX._NONE"},
 		{"move-value", living, livingMoves(t)},
 		{"fold-publ", livingWithPubl(t)},
 		{"keep-latest-chan", livingWithChans(t)},
 		{"add-event", livingWithSources(t), livingEvents(t)},
-		{"media", "add", living, "@I3@", "photos/cleo.jpg"},
-		{"media", "set", living, "--batch", writeTemp(t, "files.tsv", "")},
-		{"media", "title", living, "--batch", writeTemp(t, "titles.tsv", "")},
-		{"places", "apply", living, livingPlaces(t)},
 		{"rewrite-dates", livingWithRepeats(t)},
-		{"merge-people", living, "@I3@", "@I5@"},
-		{"merge-families", living, "@F1@", "@F2@"},
-		{"merge-sources", sources, "@S1@", "@S2@"},
-		{"merge-repositories", sources, "@R1@", "@R2@"},
-		{"merge-media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@"},
+		{"merge", "people", living, "@I3@", "@I5@"},
+		{"merge", "families", living, "@F1@", "@F2@"},
+		{"merge", "sources", sources, "@S1@", "@S2@"},
+		{"merge", "repositories", sources, "@R1@", "@R2@"},
+		{"merge", "media", livingWithMedia(t, "1 OBJE @O2@\n"), "@O1@", "@O2@"},
 		{"convert", living, "--to", "7.0"},
 		{"repeated-events", "--fold", livingWithRepeats(t)},
 		{"repeated-names", "--fold", livingWithRepeatedNames(t)},

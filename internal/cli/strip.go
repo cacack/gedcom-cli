@@ -31,9 +31,9 @@ type removeReport struct {
 	Findings       []finding      `json:"findings"`
 }
 
-func newRemoveCmd() *cobra.Command {
+func newStripCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "remove <file> <path> [<xref|->...] -o <out>",
+		Use:   "strip <file> <path> [<xref|->...] -o <out>",
 		Short: "Remove every line at one tag path, with the lines under it, writing a new file",
 		Long: `Remove every line at a tag path, with every line under it, and write the
 result to --output. The input file is never changed. It is the bulk edit for
@@ -69,9 +69,9 @@ presumed-living person reads Living; the file written is not redacted.
 only once the whole result is written. With -o - the GEDCOM goes to stdout
 and the report to stderr.`,
 		Example: `  gedcom list --vendor family.ged tags
-  gedcom remove family.ged OBJE._OID -o out.ged
-  gedcom remove family.ged OBJE._OID @O1@ @O2@ -o out.ged
-  gedcom remove --format json family.ged OBJE._UPD - -o out.ged < matched.txt | jq .removed`,
+  gedcom strip family.ged OBJE._OID -o out.ged
+  gedcom strip family.ged OBJE._OID @O1@ @O2@ -o out.ged
+  gedcom strip --format json family.ged OBJE._UPD - -o out.ged < matched.txt | jq .removed`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
