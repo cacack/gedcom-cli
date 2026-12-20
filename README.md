@@ -1220,6 +1220,35 @@ is reported as `folded`, with the dropped event's lines and the kept event's
 once every fold into it is done. Events that differ in date stay separate and are reported as
 conflicts. `--help` gives the full rule.
 
+After [`combine`](#combine), the second file is often trusted for its new
+people and their links but not for what it says about people the tree
+already has. `merge-people --links-only` takes only the dropped person's
+family links (`FAMC` and `FAMS`, with the lines under them, such as `PEDI`),
+repoints every pointer to them as usual, and reports each other substructure
+(names, events, notes, citations) as `discarded`, a line the output lacks:
+
+```sh
+gedcom merge-people --links-only joined.ged @I1@ @B_I7@ -o merged.ged
+```
+
+```text
+moved	FAMS	1 FAMS @B_F3@
+discarded	NAME	1 NAME John /Doe/
+discarded	BIRT	1 BIRT | 2 DATE 1850
+repointed	@B_F3@	FAM.HUSB
+```
+
+The JSON report lists them under `discarded`, which is present (empty when
+nothing was discarded) whenever `--links-only` is given. A dropped person with no
+family links is refused, and `--links-only` can't be given with
+`--fold-events`. It works with `--batch` and several drops.
+
+A record only a discarded line pointed at, such as a source cited under a
+discarded birth, stays in the file, and `validate` does not report it. Check
+the sources the discarded lines cite with [`refs`](#refs), which lists
+nothing for a record nothing points at, and remove the ones you don't need
+with [`delete`](#delete).
+
 ### repeated-events
 
 Reports the events one individual or family already holds twice: what a
