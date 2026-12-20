@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -167,6 +168,131 @@ func TestJSONKeysSnakeCase(t *testing.T) {
 				if key := m[1]; key != "" && key != "-" && !snake.MatchString(key) {
 					t.Errorf("%s:%d: json key %q is not snake_case", file, i+1, key)
 				}
+			}
+		}
+	}
+}
+
+// TestUnknownCommandSuggests checks that a mistyped command, or a synonym of
+// one (SuggestFor), is answered with the command meant.
+func TestUnknownCommandSuggests(t *testing.T) {
+	tests := []struct {
+		args []string
+		want string
+	}{
+		{[]string{"valdate"}, `"validate"`},
+		{[]string{"compare"}, `"diff"`},
+		{[]string{"search"}, `"list"`},
+		{[]string{"find"}, `"list"`},
+		{[]string{"show"}, `"get"`},
+		{[]string{"check"}, `"validate"`},
+		{[]string{"lint"}, `"validate"`},
+		{[]string{"pedigree"}, `"chart"`},
+		{[]string{"fan"}, `"chart"`},
+		{[]string{"dedupe"}, `"merge"`},
+		{[]string{"standardize"}, `"places"`},
+		{[]string{"chart", "pedigre"}, `"pedigree"`},
+		{[]string{"merge", "peple"}, `"people"`},
+	}
+	for _, tt := range tests {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			code, _, stderr := run(t, tt.args...)
+			if code != ExitUsage {
+				t.Errorf("exit = %d, want %d", code, ExitUsage)
+			}
+			_, suggested, _ := strings.Cut(stderr, "did you mean ")
+			if !strings.Contains(suggested, tt.want) {
+				t.Errorf("stderr = %q, want a suggestion of %s", stderr, tt.want)
+			}
+		})
+	}
+}
+
+// TestRootHelpGrouped checks that the root help lists every command under a
+// group.
+func TestRootHelpGrouped(t *testing.T) {
+	root := newRootCmd()
+	ids := map[string]bool{}
+	for _, g := range root.Groups() {
+		ids[g.ID] = true
+	}
+	for _, cmd := range root.Commands() {
+		if !ids[cmd.GroupID] {
+			t.Errorf("command %q is in no group", cmd.Name())
+		}
+	}
+	_, stdout, _ := run(t, "--help")
+	for _, title := range []string{"Read:", "Check:", "Edit records:", "Bulk edits by tag path:", "Merge and fold:", "Files:"} {
+		if !strings.Contains(stdout, "\n"+title+"\n") {
+			t.Errorf("root help has no group %q", title)
+		}
+	}
+}
+
+// TestArgCountUsageLine checks that every error for a wrong number of
+// arguments ends with the command's usage line: with none, with too many,
+// and with --batch given beside more than the file.
+func TestArgCountUsageLine(t *testing.T) {
+	for _, cmd := range allCommands(newRootCmd()) {
+		if cmd.HasSubCommands() {
+			continue
+		}
+		name := strings.Fields(commandName(cmd))
+		usage := "usage: " + cmd.UseLine()
+		calls := [][]string{
+			name,
+			append(slices.Clone(name), "a", "b", "c", "d", "e", "f"),
+		}
+		if cmd.Flags().Lookup("batch") != nil {
+			calls = append(calls, append(slices.Clone(name), sample, "x", "--batch", "rows.tsv"))
+		}
+		for _, args := range calls {
+			code, _, stderr := run(t, args...)
+			if !strings.Contains(stderr, "arg(s)") && !strings.Contains(stderr, "alone") {
+				continue // the count was right; the call failed otherwise
+			}
+			if code != ExitUsage || !strings.Contains(stderr, usage) {
+				t.Errorf("%q: exit %d, stderr %q; want %d and %q", args, code, stderr, ExitUsage, usage)
+			}
+		}
+	}
+}
+
+// TestErrorsPointToCommand checks that a mistake a newcomer is likely to make
+// names the command, flag or argument meant.
+func TestErrorsPointToCommand(t *testing.T) {
+	out := filepath.Join(t.TempDir(), "out.ged")
+	tests := []struct {
+		name string
+		args []string
+		code int
+		want string
+	}{
+		{"delete a tag path", []string{"delete", sample, "INDI.NOTE", "-o", out}, ExitError, "'gedcom strip'"},
+		{"strip an xref", []string{"strip", sample, "@I1@", "-o", out}, ExitUsage, "'gedcom delete'"},
+		{"strip a bare xref", []string{"strip", sample, "I1", "-o", out}, ExitUsage, "'gedcom delete'"},
+		{"convert to a version", []string{"convert", sample, "7.0", "-o", out}, ExitUsage, "--to 7.0"},
+		{"convert to a file", []string{"convert", sample, out}, ExitUsage, "-o " + out},
+		{"list no type", []string{"list", sample}, ExitUsage, "one of indi, fam,"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			code, _, stderr := run(t, tt.args...)
+			if code != tt.code || !strings.Contains(stderr, tt.want) {
+				t.Errorf("exit %d, stderr %q; want %d and %q", code, stderr, tt.code, tt.want)
+			}
+		})
+	}
+}
+
+// TestFoldEventsSeeAlso checks that each of the three ways to fold events
+// names the others.
+func TestFoldEventsSeeAlso(t *testing.T) {
+	for _, args := range [][]string{{"repeated-events"}, {"fold-event"}, {"merge", "people"}} {
+		_, stdout, _ := run(t, append(args, "--help")...)
+		for _, other := range []string{"repeated-events --fold", "fold-event", "merge people --fold-events"} {
+			if !strings.Contains(stdout, other) {
+				t.Errorf("%s --help does not name %s", strings.Join(args, " "), other)
 			}
 		}
 	}

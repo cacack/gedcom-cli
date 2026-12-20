@@ -30,9 +30,9 @@ func newPutCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "put <file> <records.ged> -o <out>",
 		Short: "Replace records by xref, or add new ones, from a file of GEDCOM records",
-		Long: `Write file to a new file with the records of records.ged put in: each one
-replaces the record with the same xref, in its place, or is appended when the
-xref is new. records.ged holds level-0 records only, with no HEAD or TRLR, as
+		Long: `Put the records of records.ged into file, and write the result to --output.
+The input file is never changed. Each record replaces the one with the same
+xref, in its place, or is appended when the xref is new. records.ged holds level-0 records only, with no HEAD or TRLR, as
 'gedcom get' prints them; "-" reads them from stdin. 'gedcom put-header'
 replaces the header.
 

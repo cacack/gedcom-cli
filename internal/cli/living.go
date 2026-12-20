@@ -28,8 +28,8 @@ var withoutRedaction = []string{"delete", "media add", "media check", "media set
 func addLivingFlags(root *cobra.Command) {
 	flags := root.PersistentFlags()
 	flags.Bool("redact-living", false, "replace a presumed-living person's name, dates, places, notes and addresses with "+redactedValue+", keeping the xref, in the report; extract and combine redact the file they write too, other write commands write it whole; not taken by "+strings.Join(withoutRedaction, ", "))
-	flags.Int("living-years", gedcom.DefaultLivingMaxAge, "presume a person living unless they died or a date of theirs is more than this many years before the reference year; affects list indi and --redact-living")
-	flags.Int("reference-year", 0, "the year the living test is made in; 0 means the current year; affects list indi and --redact-living")
+	flags.Int("living-years", gedcom.DefaultLivingMaxAge, "presume a person living unless they died or a date of theirs is more than this many years before the reference year; affects the living field of every report and --redact-living")
+	flags.Int("reference-year", 0, "the year the living test is made in; 0 means the current year; affects the living field of every report and --redact-living")
 }
 
 // redactLivingUsed is a usage error when cmd is given --redact-living and

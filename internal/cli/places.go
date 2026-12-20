@@ -50,19 +50,15 @@ type placesReport struct {
 
 func newPlacesCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "places",
-		Short: "Rewrite PLAC values and set their coordinates from a place table",
+		Use:        "places",
+		SuggestFor: []string{"standardize"},
+		Short:      "Work with the places in a file: standardize them from a place table",
 		Long: `Work with the places inside a GEDCOM file.
 
   apply  rewrite PLAC values, and set MAP coordinates, from a table`,
 		Example: `  gedcom places apply family.ged places.tsv -o out.ged`,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown places command %q; see 'gedcom places --help'", args[0])}
-			}
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Args:    noSubcommand,
+		RunE:    func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newPlacesApplyCmd())
 	return cmd

@@ -227,7 +227,8 @@ func TestConvertExitCodes(t *testing.T) {
 			if code != tt.want {
 				t.Errorf("exit = %d, want %d (stderr %q)", code, tt.want, stderr)
 			}
-			if stdout != "" || strings.Count(stderr, "\n") != 1 {
+			// An argument-count error adds the usage line.
+			if stdout != "" || strings.Count(stderr, "\n")-strings.Count(stderr, "\nusage: ") != 1 {
 				t.Errorf("stdout = %q, stderr = %q: want no result and one diagnostic line", stdout, stderr)
 			}
 		})

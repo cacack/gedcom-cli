@@ -85,7 +85,9 @@ A substructure's lines are joined with " | ". With --redact-living, those of
 a presumed-living person, and of a family with one as a spouse, read Living;
 the file written is not redacted.
 
-` + repeatedOutputHelp,
+` + repeatedOutputHelp + `
+
+See also: ` + foldEventsHelp,
 		example: `  gedcom repeated-events family.ged
   gedcom repeated-events family.ged @I1@ @F2@
   gedcom repeated-events --fold family.ged -o folded.ged
@@ -230,6 +232,8 @@ func newRepeatedCmd(c repeatedCommand) *cobra.Command {
 		},
 	}
 	addOutputFlag(cmd)
+	// -o is required only with --fold (repeatedOutputHelp).
+	cmd.Flags().Lookup("output").Usage = `file to write the folded result to, or "-" for stdout (required with --fold)`
 	cmd.Flags().Bool("fold", false, "fold each group into its first member, writing the result to --output")
 	return cmd
 }

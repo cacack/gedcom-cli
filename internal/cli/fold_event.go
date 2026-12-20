@@ -144,7 +144,9 @@ redacted.
 
 -o is required and may not name file. An existing output file is replaced
 only once the whole result is written. With -o - the GEDCOM goes to stdout
-and the report to stderr.`,
+and the report to stderr.
+
+See also: ` + foldEventsHelp,
 		Example: `  gedcom repeated-events family.ged @I1@
   gedcom fold-event family.ged @I1@ BIRT --keep 2 --drop 1 --note-prefix "Also given as " -o out.ged
   gedcom fold-event family.ged --batch folds.tsv --note-prefix "Also given as " -o out.ged
@@ -152,7 +154,7 @@ and the report to stderr.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
 				if len(args) != 1 {
-					return usageError{errors.New("--batch takes the folds from its file: give <file> alone, without <xref> or <tag>")}
+					return argCountError(cmd, errors.New("--batch takes the folds from its file: give <file> alone, without <xref> or <tag>"))
 				}
 				return nil
 			}

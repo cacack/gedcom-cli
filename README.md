@@ -56,7 +56,7 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 | [`info`](#info) | Summarize a file: version, encoding, source system, record counts |
 | [`get`](#get) | Print records by xref, or the header |
 | [`refs`](#refs) | List the pointers to records by xref: who uses this source, media record or person |
-| [`list`](#list) | List the records of one type, or the people's names, the places, tag paths or one tag's values, one per line |
+| [`list`](#list) | List the records of one type, the names, places or tag paths, or a tag's values, one per line |
 | [`ancestors`](#ancestors-and-descendants) | List a person's ancestors by generation |
 | [`descendants`](#ancestors-and-descendants) | List a person's descendants by generation |
 | [`relatives`](#relatives) | Print people with their parents, siblings, spouses and children |
@@ -75,7 +75,7 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 | [`extract`](#extract) | Write a branch of the tree to its own file |
 | [`put`](#put) | Replace records by xref, or add new ones, writing a new file |
 | [`put-header`](#put-header) | Replace the header, writing a new file |
-| [`delete`](#delete) | Remove records by xref, writing a new file |
+| [`delete`](#delete) | Delete whole records by xref, writing a new file |
 | [`edit-name`](#edit-name) | Edit one of a person's names: reorder it, set its TYPE, value or NICK |
 | [`retag`](#retag) | Give every line at one tag path a new tag, writing a new file |
 | [`strip`](#strip) | Remove every line at one tag path, with the lines under it, writing a new file |
@@ -98,9 +98,12 @@ source <(gedcom completion bash)   # add to ~/.bashrc to keep it
 
 Each section below says what a command is for and shows a typical run.
 `gedcom <command> --help` is the reference for its arguments, flags, output
-fields, JSON keys and edge cases, with more examples; `gedcom --help` lists
-the commands. What holds for every command is under
-[Conventions](#conventions).
+fields, JSON keys and edge cases, with more examples. `gedcom --help` lists
+the commands in six groups: Read, Check, Edit records, Bulk edits by tag
+path, Merge and fold, and Files. A mistyped command, or a common synonym of
+one (`search`, `show`, `lint`, `compare`), is answered with the command meant,
+and a wrong number of arguments with the command's usage line. What holds for
+every command is under [Conventions](#conventions).
 
 ### info
 
@@ -966,7 +969,8 @@ names the header file and `header_replaced` is `false` for an unchanged one.
 
 ### delete
 
-Removes records by xref. While other records still point at them, it writes
+Deletes whole records by xref; [`strip`](#strip) removes lines inside
+records by tag path. While other records still point at them, it writes
 nothing, lists each pointer (the record holding it, the tag path to it, the
 record it points at) and exits `1`:
 

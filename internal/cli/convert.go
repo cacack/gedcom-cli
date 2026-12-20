@@ -106,7 +106,15 @@ not redacted.`,
 		Example: `  gedcom convert legacy.ged --to 5.5.1 -o legacy-utf8.ged
   gedcom convert --fail-on-loss legacy.ged --to 7.0 -o legacy-v7.ged
   gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .data_loss`,
-		Args: exactArgs(1),
+		Args: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 2 {
+				if slices.Contains(convertTargets, args[1]) {
+					return argCountError(cmd, fmt.Errorf("convert takes one file: give the version as --to %s", args[1]))
+				}
+				return argCountError(cmd, fmt.Errorf("convert takes one file: give the output as -o %s and the version as --to", args[1]))
+			}
+			return exactArgs(1)(cmd, args)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
 			if err != nil {

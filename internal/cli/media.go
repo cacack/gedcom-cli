@@ -35,12 +35,7 @@ themselves are never read, moved or changed.
   gedcom media add family.ged @I1@ photos/ada.jpg -o out.ged
   gedcom media set family.ged @O1@ photos/ada.jpg -o out.ged
   gedcom media title family.ged @O1@ "Example portrait" -o out.ged`,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown media command %q; see 'gedcom media --help'", args[0])}
-			}
-			return nil
-		},
+		Args: noSubcommand,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newMediaCheckCmd(), newMediaAddCmd(), newMediaSetCmd(), newMediaTitleCmd())

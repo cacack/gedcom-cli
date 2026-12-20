@@ -53,8 +53,9 @@ const allStyleChecks = "all"
 
 func newValidateCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "validate <file>",
-		Short: "Report what the decoder could not read cleanly and what validation finds",
+		Use:        "validate <file>",
+		SuggestFor: []string{"check", "lint"},
+		Short:      "Report what the decoder could not read cleanly and what validation finds",
 		Long: `Report the problems in a file: the lines the decoder could not read cleanly
 (source "decode") and the issues validation finds in the records (source
 "validate"). Findings are grouped by severity, errors first.

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"fmt"
 	"io"
 	"path/filepath"
 	"strings"
@@ -11,8 +10,9 @@ import (
 
 func newChartCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "chart",
-		Short: "Write a chart of a file's people: a Graphviz DOT graph or an SVG",
+		Use:        "chart",
+		SuggestFor: []string{"pedigree", "fan"},
+		Short:      "Write a chart of a file's people: a Graphviz DOT graph or an SVG",
 		Long: `Write a chart of a file's people, on stdout or to -o. A graph of the whole
 tree is written as Graphviz DOT, for Graphviz to render: pipe it to
 'dot -Tsvg' or 'dot -Tpdf'. A chart of one person's ancestors or descendants
@@ -27,12 +27,7 @@ is laid out by the CLI and written as SVG. To chart a branch, cut it first with
   gedcom chart pedigree family.ged @I1@ -o chart.svg
   gedcom chart fan family.ged @I1@ -o fan.svg
   gedcom chart descendants family.ged @I1@ -o desc.svg`,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown chart command %q; see 'gedcom chart --help'", args[0])}
-			}
-			return nil
-		},
+		Args: noSubcommand,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newChartTreeCmd(), newChartPedigreeCmd(), newChartFanCmd(), newChartDescendantsCmd())

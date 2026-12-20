@@ -28,10 +28,10 @@ func newPutHeaderCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "put-header <file> <header.ged> -o <out>",
 		Short: "Replace the header of a file from a file of GEDCOM header lines",
-		Long: `Write file to a new file with its header (HEAD) replaced by the lines of
-header.ged, as 'gedcom get <file> HEAD' prints them: a "0 HEAD" line first,
-then its substructures, with no records and no TRLR. "-" reads them from
-stdin. Lines can be removed, changed and added in one run.
+		Long: `Replace the header (HEAD) of file with the lines of header.ged, and write the
+result to --output. The input file is never changed. header.ged holds the
+lines as 'gedcom get <file> HEAD' prints them: a "0 HEAD" line first, then
+its substructures, with no records and no TRLR. "-" reads them from stdin. Lines can be removed, changed and added in one run.
 
 Every line outside the header is written exactly as it was read. A header
 whose lines are unchanged is left as it was, so putting back an unedited copy

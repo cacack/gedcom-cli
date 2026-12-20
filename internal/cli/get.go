@@ -18,8 +18,9 @@ const headerArg = "HEAD"
 
 func newGetCmd() *cobra.Command {
 	return &cobra.Command{
-		Use:   "get <file> <xref|HEAD|->...",
-		Short: "Print records by xref: a person, family, source or any other record, or the header",
+		Use:        "get <file> <xref|HEAD|->...",
+		SuggestFor: []string{"show"},
+		Short:      "Print records by xref: a person, family, source or any other record, or the header",
 		Long: `Print records by xref, in the order given, as the GEDCOM lines of each record.
 
 An xref may be given without its @ delimiters. Xrefs are case-sensitive. An

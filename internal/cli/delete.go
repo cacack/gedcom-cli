@@ -39,11 +39,12 @@ type deleteReport struct {
 func newDeleteCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <file> <xref|->... -o <out>",
-		Short: "Remove records by xref, refusing while other records point at them",
-		Long: `Write file to a new file without the records given by xref. An xref may be
-given without its @ delimiters. "-" reads more xrefs from stdin, separated by
-spaces or newlines, as for 'gedcom get'. Every other line is written exactly
-as it was read.
+		Short: "Delete whole records by xref, writing a new file; refused while other records point at them",
+		Long: `Delete the records given by xref, and write the result to --output. The
+input file is never changed. To remove lines inside records, by tag path, use
+'gedcom strip'. An xref may be given without its @ delimiters. "-" reads more
+xrefs from stdin, separated by spaces or newlines, as for 'gedcom get'. Every
+other line is written exactly as it was read.
 
 Pointers to a deleted record left in the rest of the file (a family's CHIL, a
 citation's SOUR, the header's SUBM) are listed, each as the record holding it,
@@ -114,6 +115,11 @@ func deleteRecords(cmd *cobra.Command, in string, xrefs []string, out string, fo
 	doc := res.Document
 	records, err := findRecords(doc, xrefs)
 	if err != nil {
+		for _, xref := range xrefs {
+			if _, pathErr := retagPath(xref); pathErr == nil {
+				return nil, fmt.Errorf("%w; %s is a tag path: 'gedcom strip' removes the lines at a tag path", err, xref)
+			}
+		}
 		return nil, err
 	}
 

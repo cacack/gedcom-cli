@@ -87,6 +87,10 @@ and the report to stderr.`,
 			}
 			path, err := retagPath(args[1])
 			if err != nil {
+				// No dot: an xref, or a record type, given for the path.
+				if !strings.Contains(args[1], ".") {
+					return usageError{fmt.Errorf("%w; 'gedcom delete' deletes whole records by xref", err)}
+				}
 				return err
 			}
 			xrefs, err := recordArgs(cmd, args[2:])

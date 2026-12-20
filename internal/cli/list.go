@@ -213,8 +213,9 @@ func (r valueRow) fields() []string { return []string{strconv.Itoa(r.Count), r.V
 
 func newListCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "list <file> <type> [<path>]",
-		Short: "List the records of one type (indi, fam, sour, repo, obje, subm, note, snote), the people's names (names), the places (plac), the tag paths (tags) or one tag's values (values), one per line",
+		Use:        "list <file> <type> [<path>]",
+		SuggestFor: []string{"search", "find"},
+		Short:      "List the records of one type, the names, places or tag paths, or a tag's values, one per line",
 		Long: `List the records of one type, one per line, in file order; or, for names,
 each NAME line of each individual, in file order; or, for plac, tags and
 values, the distinct places, tag paths or values of one tag path in
@@ -335,7 +336,10 @@ date.`,
   gedcom list --format json family.ged indi | jq '.items[] | select(.living | not)'
   gedcom list --living-reason --format json family.ged indi | jq '.items[] | select(.living_event == "BURI" or .living_event == "CREM")'`,
 		Args: func(cmd *cobra.Command, args []string) error {
-			if len(args) == 3 {
+			switch len(args) {
+			case 1:
+				return argCountError(cmd, fmt.Errorf("list needs a type after the file: one of %s", strings.Join(listTypes, ", ")))
+			case 3:
 				return nil // the tag path of values; any other type refuses it below
 			}
 			return exactArgs(2)(cmd, args)

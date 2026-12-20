@@ -120,8 +120,9 @@ type mergeRefusal struct {
 
 func newMergeGroupCmd() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "merge",
-		Short: "Fold one record into another of its type, writing a new file",
+		Use:        "merge",
+		SuggestFor: []string{"dedupe"},
+		Short:      "Fold one record into another of its type, writing a new file",
 		Long: `Merge the record <drop> into the record <keep> of the same type, and write
 the result to --output. The input file is never changed. Deciding that two
 records are one is yours: gedcom-go does the merge.
@@ -136,12 +137,7 @@ records are one is yours: gedcom-go does the merge.
   gedcom merge sources family.ged @S1@ @S7@ -o merged.ged
   gedcom merge repositories family.ged @R1@ @R2@ -o merged.ged
   gedcom merge media family.ged @O1@ @O2@ -o merged.ged`,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown merge command %q; see 'gedcom merge --help'", args[0])}
-			}
-			return nil
-		},
+		Args: noSubcommand,
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	cmd.AddCommand(newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd())
@@ -226,7 +222,9 @@ A substructure's lines are joined with " | ". With --redact-living, those of a
 merge involving a presumed-living person read Living; the file written is not
 redacted.
 
-Run 'gedcom validate' on the output to check the result.`,
+Run 'gedcom validate' on the output to check the result.
+
+See also: ` + foldEventsHelp,
 		Example: `  gedcom merge people family.ged @I1@ @I7@ -o merged.ged
   gedcom merge people --fold-events family.ged @I1@ @I7@ -o merged.ged
   gedcom merge people family.ged @I1@ @I7@ @I9@ -o merged.ged
@@ -417,6 +415,16 @@ and one TYPE, and:
   - the places are equal, or only one has a place
   - the TYPEs are equal, or neither has one`
 
+// foldEventsHelp names the three ways to fold events, for the help of each.
+const foldEventsHelp = `Three commands fold one event into another:
+
+  repeated-events --fold      every pair of a record's events that record the
+                              same event, by the rule above
+  fold-event                  one event into another of the same record, the
+                              two named by position, by hand
+  merge people --fold-events  drop's events into keep's, while merging two
+                              people`
+
 // mergeManyHelp is the merge commands' help on merging several pairs in one
 // run.
 const mergeManyHelp = `
@@ -570,7 +578,7 @@ func newMergeCmd(kind mergeKind, cmd *cobra.Command) *cobra.Command {
 	cmd.Args = func(cmd *cobra.Command, args []string) error {
 		if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
 			if len(args) != 1 {
-				return usageError{errors.New("--batch takes the pairs from its file: give <file> alone, without <keep> or <drop>")}
+				return argCountError(cmd, errors.New("--batch takes the pairs from its file: give <file> alone, without <keep> or <drop>"))
 			}
 			return nil
 		}

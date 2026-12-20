@@ -84,7 +84,7 @@ Records not involved are written exactly as they were read.`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if batch, _ := cmd.Flags().GetString("batch"); batch != "" {
 				if len(args) != 1 {
-					return usageError{errors.New("--batch takes the titles from its file: give <file> alone, without <xref> or <title>")}
+					return argCountError(cmd, errors.New("--batch takes the titles from its file: give <file> alone, without <xref> or <title>"))
 				}
 				return nil
 			}

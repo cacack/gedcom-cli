@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/cacack/gedcom-go/v3/decoder"
@@ -105,13 +106,8 @@ func newRootCmd() *cobra.Command {
 		Version:       version(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
-		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown command %q; see 'gedcom --help'", args[0])}
-			}
-			return nil
-		},
-		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		Args:          noSubcommand,
+		RunE:          func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 		// Cobra runs only the nearest PersistentPreRunE, so a subcommand
 		// with its own would skip these checks: none may set one
 		// (TestNoSubcommandPersistentPreRun).
@@ -125,7 +121,25 @@ func newRootCmd() *cobra.Command {
 	root.PersistentFlags().String("format", formatText, `output format: "text" or "json"`)
 	addLivingFlags(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
-	root.AddCommand(newInfoCmd(), newGetCmd(), newRefsCmd(), newListCmd(), newAncestorsCmd(), newDescendantsCmd(), newRelativesCmd(), newChartCmd(), newMediaCmd(), newPlacesCmd(), newMergeGroupCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd(), newFoldPublCmd(), newKeepLatestChanCmd(), newValidateCmd(), newDuplicatesCmd(), newExtractCmd(), newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newEditNameCmd(), newRetagCmd(), newStripCmd(), newHoistCmd(), newMoveValueCmd(), newAddEventCmd(), newRewriteDatesCmd(), newConvertCmd(), newDiffCmd(), newCombineCmd())
+	// The root help lists the commands under these groups, in this order.
+	groups := []struct {
+		group    cobra.Group
+		commands []*cobra.Command
+	}{
+		{cobra.Group{ID: "read", Title: "Read:"}, []*cobra.Command{newInfoCmd(), newListCmd(), newGetCmd(), newRefsCmd(), newRelativesCmd(), newAncestorsCmd(), newDescendantsCmd(), newChartCmd()}},
+		{cobra.Group{ID: "check", Title: "Check:"}, []*cobra.Command{newValidateCmd(), newDuplicatesCmd(), newDiffCmd()}},
+		{cobra.Group{ID: "edit", Title: "Edit records:"}, []*cobra.Command{newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newEditNameCmd(), newAddEventCmd(), newMediaCmd(), newPlacesCmd()}},
+		{cobra.Group{ID: "bulk", Title: "Bulk edits by tag path:"}, []*cobra.Command{newStripCmd(), newRetagCmd(), newHoistCmd(), newMoveValueCmd(), newRewriteDatesCmd(), newFoldPublCmd(), newKeepLatestChanCmd()}},
+		{cobra.Group{ID: "merge", Title: "Merge and fold:"}, []*cobra.Command{newMergeGroupCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd()}},
+		{cobra.Group{ID: "files", Title: "Files:"}, []*cobra.Command{newExtractCmd(), newCombineCmd(), newConvertCmd()}},
+	}
+	for _, g := range groups {
+		root.AddGroup(&g.group)
+		for _, cmd := range g.commands {
+			cmd.GroupID = g.group.ID
+			root.AddCommand(cmd)
+		}
+	}
 	documentStdin(root)
 	return root
 }
@@ -265,21 +279,55 @@ func outputFormat(cmd *cobra.Command) (string, error) {
 	return format, nil
 }
 
-// exactArgs is cobra.ExactArgs reporting a usageError.
+// noSubcommand is the Args of a command that only holds others (the root,
+// chart, media, merge, places): an argument is a command it does not have,
+// reported with Cobra's suggestions for it (Levenshtein distance, prefix and
+// each command's SuggestFor).
+func noSubcommand(cmd *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	kind := "command"
+	if cmd.HasParent() {
+		kind = cmd.Name() + " command"
+	}
+	msg := fmt.Sprintf("unknown %s %q", kind, args[0])
+	// Cobra's default distance, which it sets only on the error it writes
+	// itself.
+	if cmd.SuggestionsMinimumDistance <= 0 {
+		cmd.SuggestionsMinimumDistance = 2
+	}
+	if suggestions := cmd.SuggestionsFor(args[0]); len(suggestions) > 0 {
+		quoted := make([]string, len(suggestions))
+		for i, s := range suggestions {
+			quoted[i] = strconv.Quote(s)
+		}
+		msg += fmt.Sprintf(" (did you mean %s?)", strings.Join(quoted, " or "))
+	}
+	return usageError{fmt.Errorf("%s; see '%s --help'", msg, cmd.CommandPath())}
+}
+
+// argCountError is the usage error for a wrong number of arguments to cmd:
+// err, then cmd's usage line, which names the arguments it takes.
+func argCountError(cmd *cobra.Command, err error) error {
+	return usageError{fmt.Errorf("%w\nusage: %s", err, cmd.UseLine())}
+}
+
+// exactArgs is cobra.ExactArgs reporting an argCountError.
 func exactArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := cobra.ExactArgs(n)(cmd, args); err != nil {
-			return usageError{err}
+			return argCountError(cmd, err)
 		}
 		return nil
 	}
 }
 
-// minArgs is cobra.MinimumNArgs reporting a usageError.
+// minArgs is cobra.MinimumNArgs reporting an argCountError.
 func minArgs(n int) cobra.PositionalArgs {
 	return func(cmd *cobra.Command, args []string) error {
 		if err := cobra.MinimumNArgs(n)(cmd, args); err != nil {
-			return usageError{err}
+			return argCountError(cmd, err)
 		}
 		return nil
 	}

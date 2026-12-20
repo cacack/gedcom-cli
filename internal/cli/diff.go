@@ -56,8 +56,9 @@ type diffLine struct {
 func newDiffCmd() *cobra.Command {
 	var ignore []string // bound directly: GetStringArray reads back a lone "" as no tag
 	cmd := &cobra.Command{
-		Use:   "diff <old> <new>",
-		Short: "Compare two versions of a file record by record: added, removed and changed",
+		Use:        "diff <old> <new>",
+		SuggestFor: []string{"compare"},
+		Short:      "Compare two versions of a file record by record: added, removed and changed",
 		Long: `Compare two versions of the same tree, such as an earlier export and a
 re-download, record by record with gedcom-go's document diff. Records are
 matched by xref and type: a renumbered record, or one whose type changed, is
