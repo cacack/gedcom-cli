@@ -19,10 +19,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Each job's endpoints come from its audit-mode runs. In every job that
+      # sets up Go: the Actions cache (results-receiver, blob storage),
+      # checkout, setup-go's toolchain manifest and download when the runner
+      # lacks it (api, raw, release-assets), and the Go module proxy (which
+      # redirects cache-miss downloads to storage.googleapis.com). Here also
+      # govulncheck's database (vuln.go.dev).
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            github.com:443
+            api.github.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            proxy.golang.org:443
+            storage.googleapis.com:443
+            vuln.go.dev:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -76,10 +92,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # See the check job; goreleaser.com is where goreleaser-action resolves
+      # the GoReleaser version.
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            github.com:443
+            api.github.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            proxy.golang.org:443
+            storage.googleapis.com:443
+            goreleaser.com:443
 
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
