@@ -230,8 +230,9 @@ func TestRootHelpGrouped(t *testing.T) {
 }
 
 // TestArgCountUsageLine checks that every error for a wrong number of
-// arguments ends with the command's usage line: with none, with too many,
-// and with --batch given beside more than the file.
+// arguments ends with the command's usage line: with none, which every
+// command refuses, and with too many or with --batch given beside more than
+// the file, where a command that takes that many fails otherwise.
 func TestArgCountUsageLine(t *testing.T) {
 	for _, cmd := range allCommands(newRootCmd()) {
 		if cmd.HasSubCommands() {
@@ -239,17 +240,14 @@ func TestArgCountUsageLine(t *testing.T) {
 		}
 		name := strings.Fields(commandName(cmd))
 		usage := "usage: " + cmd.UseLine()
-		calls := [][]string{
-			name,
-			append(slices.Clone(name), "a", "b", "c", "d", "e", "f"),
-		}
+		calls := [][]string{name, append(slices.Clone(name), "a", "b", "c", "d", "e", "f")}
 		if cmd.Flags().Lookup("batch") != nil {
 			calls = append(calls, append(slices.Clone(name), sample, "x", "--batch", "rows.tsv"))
 		}
-		for _, args := range calls {
+		for i, args := range calls {
 			code, _, stderr := run(t, args...)
-			if !strings.Contains(stderr, "arg(s)") && !strings.Contains(stderr, "alone") {
-				continue // the count was right; the call failed otherwise
+			if i > 0 && !strings.Contains(stderr, "arg(s)") && !strings.Contains(stderr, "alone") {
+				continue // the command takes this many; the call failed otherwise
 			}
 			if code != ExitUsage || !strings.Contains(stderr, usage) {
 				t.Errorf("%q: exit %d, stderr %q; want %d and %q", args, code, stderr, ExitUsage, usage)
