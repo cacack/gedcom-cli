@@ -281,6 +281,7 @@ func writeFileAtomic(path string, write func(io.Writer) error) (err error) {
 	if err != nil {
 		return err
 	}
+	defer removeOnInterrupt(tmp)()
 	defer func() {
 		if err != nil {
 			_ = tmp.Close()
