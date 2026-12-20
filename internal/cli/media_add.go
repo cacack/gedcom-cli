@@ -38,16 +38,18 @@ type mediaRow struct {
 	page   string
 }
 
-// mediaAdded is what media add did for one row.
+// mediaAdded is what media add did for one row: the record linked from, the
+// OBJE record and its FILE.
 type mediaAdded struct {
-	To     string `json:"to"`
+	From   string `json:"from"`
 	Object string `json:"object"`
-	Path   string `json:"path"`
+	File   string `json:"file"`
 	Action string `json:"action"`
-	// Source and Citation are set for a citation: the cited source and the
-	// citation's path, each tag with its position (INDI.BIRT:1.SOUR:2).
-	Source   string `json:"source,omitempty"`
-	Citation string `json:"citation,omitempty"`
+	// Source and Citation are set for a citation, and "" (null in JSON)
+	// otherwise: the cited source and the citation's path, each tag with
+	// its position (INDI.BIRT:1.SOUR:2).
+	Source   optString `json:"source"`
+	Citation optString `json:"citation"`
 }
 
 // mediaAddReport is what media add prints: the file written, and what it did
@@ -109,7 +111,9 @@ Text output is one tab-separated line per row: xref, object, action, path,
 and for a citation its path with every position (INDI.BIRT:1.SOUR:1).
 The action is "created" (a new OBJE record), "linked" (an existing one, newly
 linked) or "unchanged" (already linked). --format json lists the same under
-"objects", one object per row.
+"objects", one object per row, with from (the record linked from), object,
+file, action, and source and citation (null for a link from the record
+itself).
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media add family.ged @I1@ photos/ada.jpg --title "Ada, 1920" -o out.ged
@@ -189,9 +193,9 @@ Records not involved are written exactly as they were read.`,
 				return writeJSON(w, report)
 			}
 			for _, a := range added {
-				line := fmt.Sprintf("%s\t%s\t%s\t%s", a.To, a.Object, a.Action, oneLine(a.Path))
+				line := fmt.Sprintf("%s\t%s\t%s\t%s", a.From, a.Object, a.Action, oneLine(a.File))
 				if a.Citation != "" {
-					line += "\t" + a.Citation
+					line += "\t" + string(a.Citation)
 				}
 				if _, err := fmt.Fprintln(w, line); err != nil {
 					return err
@@ -313,7 +317,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 	for i, row := range rows {
 		t := targets[i]
 		filePath := strings.ReplaceAll(row.path, `\`, "/")
-		result := mediaAdded{To: t.record.XRef, Path: filePath, Action: actionLinked}
+		result := mediaAdded{From: t.record.XRef, File: filePath, Action: actionLinked}
 		object := findMediaObject(doc, filePath)
 		if object == nil {
 			lastObject++
@@ -328,7 +332,7 @@ func addMedia(doc *gedcom.Document, rows []mediaRow, fallback, root string) ([]m
 		}
 		result.Object = object.XRef
 		if t.citation != nil {
-			result.Source, result.Citation = t.citation.source, t.citation.path
+			result.Source, result.Citation = optString(t.citation.source), optString(t.citation.path)
 			if t.citation.links(t.record, object.XRef) {
 				result.Action = actionUnchanged
 			} else {

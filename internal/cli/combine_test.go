@@ -177,7 +177,7 @@ func TestCombineZipDropped(t *testing.T) {
 					t.Fatal(err)
 				}
 				for _, d := range got.Dropped {
-					if d.Tag == "FAMS" || d.Tag == "FAMC" {
+					if strings.HasSuffix(d.Path, ".FAMS") || strings.HasSuffix(d.Path, ".FAMC") {
 						t.Errorf("extract dropped %s", d)
 					}
 				}
@@ -266,7 +266,7 @@ func TestCombineDroppedReports(t *testing.T) {
 		{"no dropped list", writeTemp(t, "other.json", `{"output": "b.ged"}`), `other.json: not an extract --format json report: no "dropped" list`},
 		// As an extract that did not record positions wrote it: it would
 		// order nothing.
-		{"no positions", writeTemp(t, "old.json", `{"output": "b.ged", "dropped": [{"xref": "@F1@", "tag": "CHIL", "target": "@I5@", "restorable": true}]}`), `old.json: dropped pointer @F1@ CHIL @I5@ (restorable) has no "position"`},
+		{"no positions", writeTemp(t, "old.json", `{"output": "b.ged", "dropped": [{"from": "@F1@", "path": "FAM.CHIL", "to": "@I5@", "restorable": true, "position": null}]}`), `old.json: dropped pointer @F1@ CHIL @I5@ (restorable) has no "position"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -333,7 +333,7 @@ func TestCombineZipJSON(t *testing.T) {
 	from := "gedcom-cli-test"
 	want := combineReport{
 		writeReport: writeReport{Input: branches[0], Output: out, Written: true, Stamped: true, StampedFrom: &from},
-		Strategy:    "zip", Records: 15, Individuals: 8, Families: 3,
+		Strategy:    "zip", RecordCount: 15, IndividualCount: 8, FamilyCount: 3,
 		Inputs: []combineInput{
 			{Input: branches[0], Encoding: "UTF-8", Remapped: map[string]string{}},
 			{Input: branches[1], Encoding: "UTF-8", Remapped: map[string]string{}},
@@ -491,8 +491,8 @@ func TestCombinePrefix(t *testing.T) {
 		{Input: sample, Encoding: "UTF-8", Remapped: map[string]string{}},
 		{Input: combineFixture, Encoding: "UTF-8", Remapped: prefixed(later, "C_")},
 	}
-	if got.Records != 19 || !reflect.DeepEqual(got.Inputs, wantInputs) {
-		t.Errorf("records = %d, inputs = %+v\nwant 19 and %+v", got.Records, got.Inputs, wantInputs)
+	if got.RecordCount != 19 || !reflect.DeepEqual(got.Inputs, wantInputs) {
+		t.Errorf("records = %d, inputs = %+v\nwant 19 and %+v", got.RecordCount, got.Inputs, wantInputs)
 	}
 }
 
@@ -524,8 +524,8 @@ func TestCombineRenumber(t *testing.T) {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := map[string]string{"@U1@": "@U2@", "@I1@": "@I3@", "@I2@": "@I4@", "@F1@": "@F2@"}
-	if got.Records != 8 || !reflect.DeepEqual(got.Inputs[1].Remapped, want) {
-		t.Errorf("records = %d, remapped = %v, want 8 and %v", got.Records, got.Inputs[1].Remapped, want)
+	if got.RecordCount != 8 || !reflect.DeepEqual(got.Inputs[1].Remapped, want) {
+		t.Errorf("records = %d, remapped = %v, want 8 and %v", got.RecordCount, got.Inputs[1].Remapped, want)
 	}
 	if lines := gedcomRecords(t, out)["0 @F2@ FAM"]; !reflect.DeepEqual(lines, []string{"0 @F2@ FAM", "1 HUSB @I4@", "1 WIFE @I3@"}) {
 		t.Errorf("@F2@ = %q", lines)

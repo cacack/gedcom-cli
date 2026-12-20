@@ -13,23 +13,28 @@ import (
 )
 
 // descPerson is one box of a descendant chart: a descendant or a spouse. A
-// repeated person's box has only its xref, name and See, the number of the
-// place they are drawn in full.
+// repeated person's box has only its xref, name and See, the place they are
+// drawn in full.
 type descPerson struct {
-	XRef   string  `json:"xref"`
-	Name   string  `json:"name"`
-	Birth  string  `json:"birth"`
-	Death  string  `json:"death"`
-	Living bool    `json:"living"`
-	See    *string `json:"see"`
+	XRef   string    `json:"xref"`
+	Name   optString `json:"name"`
+	Birth  optString `json:"birth"`
+	Death  optString `json:"death"`
+	Living bool      `json:"living"`
+	See    *descRef  `json:"see"`
 	person *gedcom.Individual
+}
+
+// descRef names a descendant's place on the chart by its d'Aboville number.
+type descRef struct {
+	Daboville string `json:"daboville"`
 }
 
 // descNode is a descendant's place on the chart, numbered as in d'Aboville:
 // the person given is 1, their children 1.1, 1.2 and so on, a child of 1.2
 // is 1.2.1. A repeat has no families.
 type descNode struct {
-	No         string `json:"no"`
+	No         string `json:"daboville"`
 	Generation int    `json:"generation"`
 	descPerson
 	Families []*descFamily `json:"families"`
@@ -44,7 +49,7 @@ type descReport struct {
 }
 
 // descFamily is one family of a descendant drawn in full: the other partner,
-// nil when the family has none, and the children drawn under it.
+// nil when the family has none, and the xrefs of the children drawn under it.
 type descFamily struct {
 	XRef     string      `json:"xref"`
 	Spouse   *descPerson `json:"spouse"`
@@ -91,12 +96,14 @@ the name and "see N", the number of the full entry, without their families.
 ` + birthChildRule + `
 
 --format json writes the chart's data instead of SVG: "boxes", the
-descendants' places in reading order, each with no, generation, xref, name,
-birth and death (dates as written), living, see and families. no and see
-are d'Aboville numbers as strings, such as "1.2.1"; see is null for a full
-entry, and a repeat has empty birth and death and no families. Each family,
-one per FAMS in drawing order, has xref, spouse (null, or xref, name, birth,
-death, living and see) and children (their no strings).
+descendants' places in reading order, each with daboville, generation, xref,
+name, birth and death (dates as written, null when absent), living, see and
+families. daboville is the place's d'Aboville number as a string, such as
+"1.2.1"; see is null for a full entry, and for a repeat the full entry's
+place, {"daboville": "1.1.1"}, and a repeat has null birth and death and no
+families. Each family, one per FAMS in drawing order, has xref, spouse (null,
+or xref, name, birth, death, living and see) and children (the xrefs of the
+children drawn under it, whose places follow in reading order).
 
 With --redact-living a presumed-living person's box reads Living, with no
 dates.
@@ -106,7 +113,7 @@ dates.
   gedcom chart descendants family.ged I1 | rsvg-convert -f pdf -o desc.pdf
   gedcom chart descendants --generations 3 --all-links family.ged I1 -o desc.svg
   gedcom --redact-living chart descendants family.ged I1 -o desc.svg
-  gedcom chart descendants --format json family.ged I1 | jq '.boxes[] | select(.see != null) | .no'`,
+  gedcom chart descendants --format json family.ged I1 | jq '.boxes[] | select(.see != null) | .daboville'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -176,7 +183,7 @@ func descendantChart(doc *gedcom.Document, person *gedcom.Individual, generation
 					k++
 					c := walk(no+"."+strconv.Itoa(k), generation+1, child)
 					f.nodes = append(f.nodes, c)
-					f.Children = append(f.Children, c.No)
+					f.Children = append(f.Children, child.XRef)
 				}
 			}
 			n.Families = append(n.Families, f)
@@ -200,12 +207,12 @@ func descendantChart(doc *gedcom.Document, person *gedcom.Individual, generation
 
 // descPersonOf is i's box in full.
 func descPersonOf(i *gedcom.Individual, living map[*gedcom.Individual]bool) descPerson {
-	return descPerson{XRef: i.XRef, Name: i.FullName(), Birth: eventDate(i.BirthEvent()), Death: eventDate(i.DeathEvent()), Living: living[i], person: i}
+	return descPerson{XRef: i.XRef, Name: optString(i.FullName()), Birth: eventDate(i.BirthEvent()), Death: eventDate(i.DeathEvent()), Living: living[i], person: i}
 }
 
 // descRepeat is i's box where it repeats the full entry at see.
 func descRepeat(i *gedcom.Individual, living map[*gedcom.Individual]bool, see string) descPerson {
-	return descPerson{XRef: i.XRef, Name: i.FullName(), Living: living[i], See: &see, person: i}
+	return descPerson{XRef: i.XRef, Name: optString(i.FullName()), Living: living[i], See: &descRef{Daboville: see}, person: i}
 }
 
 // descFamilies are i's families as a partner, in FAMS order, those with no
@@ -318,12 +325,12 @@ func boxWidth(p *descPerson, no string) float64 {
 // lines are a box's name and second line: the years of birth and death, or
 // the place of the full entry.
 func (p *descPerson) lines() (name, second string) {
-	name = p.Name
+	name = string(p.Name)
 	if name == "" {
 		name = p.XRef
 	}
 	if p.See != nil {
-		return name, "see " + *p.See
+		return name, "see " + p.See.Daboville
 	}
 	return name, fanYears(p.person)
 }
@@ -459,7 +466,7 @@ func writeDescendantSVG(w io.Writer, root *descNode) error {
 `, num(width), num(height))
 	title := "Descendant chart"
 	if root.Name != "" {
-		title += " · " + root.Name
+		title += " · " + string(root.Name)
 	}
 	fmt.Fprintf(&s, "<title>%s</title>\n", svgText(title))
 	s.WriteString("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>\n")

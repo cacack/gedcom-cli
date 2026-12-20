@@ -36,17 +36,22 @@ type convertReport struct {
 	Findings        []finding        `json:"findings"`
 }
 
+// dataLossItem is a converter.DataLossItem: Reason is the library's text, and
+// Records the xrefs of the records it touches.
 type dataLossItem struct {
 	Feature string   `json:"feature"`
-	Reason  string   `json:"reason"`
-	Records []string `json:"records"`
+	Reason  string   `json:"description"`
+	Records []string `json:"xrefs"`
 }
 
+// conversionNote is a gedcom.ConversionNote: Path is where in the file it is,
+// as the library words it ("Individual @I1@ > NO"), Reason the library's
+// text, and Result "" (null in JSON) for a value dropped.
 type conversionNote struct {
-	Path     string `json:"path"`
-	Original string `json:"original"`
-	Result   string `json:"result"`
-	Reason   string `json:"reason"`
+	Path     string    `json:"location"`
+	Original string    `json:"original"`
+	Result   optString `json:"result"`
+	Reason   string    `json:"description"`
 }
 
 type transformation struct {
@@ -78,7 +83,10 @@ comes the library's conversion report, most serious first:
 
   decode           decoder diagnostics: severity, code, line, message
   data loss        features the target version cannot hold, with the records
-  dropped          each value that was dropped: path, original, result, reason
+                   (JSON feature, description and xrefs)
+  dropped          each value that was dropped: location, original, result,
+                   description (JSON keys; the location and description
+                   are gedcom-go's words)
   approximated     values mapped to a near but not exact equivalent
   normalized       values whose form changed but whose meaning did not
   preserved        vendor tags (_TAG) carried through unchanged
@@ -232,11 +240,11 @@ func convertedFindings(doc *gedcom.Document) []finding {
 // kept, as an xref is not redacted, and the new xref is hidden too.
 func redactConvertReport(r *convertReport, xrefs []string) {
 	isRename := func(n conversionNote) bool {
-		return slices.Contains(xrefs, n.Original) && strings.HasPrefix(n.Result, "@") && strings.HasSuffix(n.Result, "@")
+		return slices.Contains(xrefs, n.Original) && strings.HasPrefix(string(n.Result), "@") && strings.HasSuffix(string(n.Result), "@")
 	}
 	for _, n := range r.Normalized {
 		if isRename(n) {
-			xrefs = append(xrefs, n.Result)
+			xrefs = append(xrefs, string(n.Result))
 		}
 	}
 	names := func(s string) bool {
@@ -244,7 +252,7 @@ func redactConvertReport(r *convertReport, xrefs []string) {
 	}
 	for _, ns := range [][]conversionNote{r.Dropped, r.Approximated, r.Normalized, r.Preserved} {
 		for i, n := range ns {
-			if !isRename(n) && (names(n.Path) || names(n.Original) || names(n.Result)) {
+			if !isRename(n) && (names(n.Path) || names(n.Original) || names(string(n.Result))) {
 				ns[i].Original, ns[i].Result, ns[i].Reason = redactedValue, redactedValue, redactedValue
 			}
 		}
@@ -272,7 +280,7 @@ func xrefsOf(records map[*gedcom.Record]bool) []string {
 func notes(in []gedcom.ConversionNote) []conversionNote {
 	out := make([]conversionNote, len(in))
 	for i, n := range in {
-		out[i] = conversionNote{n.Path, n.Original, n.Result, n.Reason}
+		out[i] = conversionNote{n.Path, n.Original, optString(n.Result), n.Reason}
 	}
 	return out
 }
@@ -299,7 +307,7 @@ func writeConvertText(w io.Writer, r *convertReport) error {
 	noteLines := func(ns []conversionNote) []string {
 		lines := make([]string, len(ns))
 		for i, n := range ns {
-			lines[i] = joinFields(n.Path, n.Original, n.Result, n.Reason)
+			lines[i] = joinFields(n.Path, n.Original, string(n.Result), n.Reason)
 		}
 		return lines
 	}

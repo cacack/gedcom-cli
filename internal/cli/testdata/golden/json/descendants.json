@@ -4,16 +4,16 @@
       "generation": 1,
       "xref": "@I4@",
       "name": "Dan /Example/",
-      "birth": "",
-      "death": "",
+      "birth": null,
+      "death": null,
       "living": true
     },
     {
       "generation": 1,
       "xref": "@I6@",
       "name": "Faye /Example/",
-      "birth": "",
-      "death": "",
+      "birth": null,
+      "death": null,
       "living": true
     },
     {
@@ -28,8 +28,8 @@
       "generation": 2,
       "xref": "@I3@",
       "name": "Cleo /Sample/",
-      "birth": "",
-      "death": "",
+      "birth": null,
+      "death": null,
       "living": true
     },
     {
@@ -37,7 +37,7 @@
       "xref": "@I1@",
       "name": "Ann /Example/",
       "birth": "1950",
-      "death": "",
+      "death": null,
       "living": true
     }
   ]

@@ -76,7 +76,7 @@
       "xref": "@I7@",
       "name": "Gil /Example/",
       "birth": "1970",
-      "death": "",
+      "death": null,
       "living": true
     },
     {
@@ -92,7 +92,7 @@
       "xref": "@I9@",
       "name": "Ivo /Placeholder/",
       "birth": "1968",
-      "death": "",
+      "death": null,
       "living": true
     }
   ],

@@ -65,7 +65,7 @@ func TestMediaSetEmptyFile(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "objects", &results); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(results) != 1 || results[0] != (mediaSetResult{Object: "@O1@", Path: "photos/ada.jpg", Action: "unchanged"}) {
+	if len(results) != 1 || results[0] != (mediaSetResult{Object: "@O1@", File: "photos/ada.jpg", Action: "unchanged"}) {
 		t.Errorf("second run result = %+v", results)
 	}
 	if readFile(t, again) != got {

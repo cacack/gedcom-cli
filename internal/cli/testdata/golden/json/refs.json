@@ -1,7 +1,7 @@
 {
   "references": [
     {
-      "from": "",
+      "from": null,
       "path": "HEAD.SUBM",
       "to": "@U1@"
     }

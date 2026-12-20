@@ -20,29 +20,34 @@
           "tag": "CHIL",
           "lines": [
             "1 CHIL @I1@"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "CHIL",
           "lines": [
             "1 CHIL @I2@"
-          ]
+          ],
+          "conflict": false
         }
       ],
       "folded": [],
       "deduplicated": [],
       "repointed": [
         {
-          "xref": "@I1@",
-          "path": "INDI.FAMC"
+          "from": "@I1@",
+          "path": "INDI.FAMC",
+          "to": "@F1@"
         },
         {
-          "xref": "@I2@",
-          "path": "INDI.FAMC"
+          "from": "@I2@",
+          "path": "INDI.FAMC",
+          "to": "@F1@"
         },
         {
-          "xref": "@I7@",
-          "path": "INDI.FAMS"
+          "from": "@I7@",
+          "path": "INDI.FAMS",
+          "to": "@F1@"
         }
       ],
       "collapsed": []

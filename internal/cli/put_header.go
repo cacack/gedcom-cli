@@ -18,8 +18,8 @@ import (
 // what the decoder could not read cleanly in the header given.
 type putHeaderReport struct {
 	writeReport
-	Header   string         `json:"header"`
-	Replaced bool           `json:"replaced"`
+	Header   string         `json:"fragment"`
+	Replaced bool           `json:"header_replaced"`
 	Counts   severityCounts `json:"counts"`
 	Findings []finding      `json:"findings"`
 }
@@ -56,6 +56,9 @@ A failure before the report exists (an unreadable file, header.ged not
 starting with "0 HEAD" or holding records or TRLR, a changed GEDC.VERS or
 CHAR) prints no report, only the error on stderr.
 
+--format json gives fragment (the file read), header_replaced (false when the
+lines are unchanged), counts and findings.
+
 -o is required and may not name file or header.ged. An existing output file is
 replaced only once the whole result is written. With -o - the GEDCOM goes to
 stdout and the report to stderr.`,
@@ -66,7 +69,7 @@ stdout and the report to stderr.`,
   gedcom diff --include-header family.ged family-edited.ged
 
   gedcom get family.ged HEAD | grep -v '^1 DEST ' | gedcom put-header family.ged - -o fixed.ged
-  gedcom put-header --format json family.ged head.ged -o family-edited.ged | jq .replaced`,
+  gedcom put-header --format json family.ged head.ged -o family-edited.ged | jq .header_replaced`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

@@ -119,9 +119,9 @@ func TestRemoveJSON(t *testing.T) {
 		report.Removed != 2 || report.Substructures != 1 || report.RecordsChanged != 1 || report.Findings == nil {
 		t.Errorf("report = %+v", report)
 	}
-	// With no record named, records is an empty array.
+	// With no record named, xrefs is an empty array.
 	_, stdout, _ = run(t, "strip", "--format", "json", removeGED, "OBJE._OID", "-o", out)
-	if !strings.Contains(stdout, `"records": []`) {
+	if !strings.Contains(stdout, `"xrefs": []`) {
 		t.Errorf("stdout = %s", stdout)
 	}
 }

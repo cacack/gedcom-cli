@@ -5,11 +5,11 @@
   "stamped": false,
   "stamped_from": null,
   "path": "OBJE.FILE",
-  "records": [
+  "xrefs": [
     "@O2@"
   ],
-  "removed": 1,
-  "substructures": 1,
+  "lines_removed": 1,
+  "substructures_removed": 1,
   "records_changed": 1,
   "counts": {
     "error": 1,
@@ -23,7 +23,9 @@
       "code": "MISSING_REQUIRED_SUBSTRUCTURE",
       "message": "OBJE requires a FILE substructure",
       "line": 11,
-      "xref": "@O2@"
+      "xref": "@O2@",
+      "related_xref": null,
+      "context": null
     }
   ]
 }

@@ -38,10 +38,12 @@ names in its lines yourself. 'gedcom put-header' takes the header back;
 
 --format json lists the records under "records", each as a tree of its lines:
 type (its level-0 tag: INDI, FAM, _CUSTOM; HEAD for the header), xref, value
-and line (its line number in the file), then children, the lines beneath it,
-each with tag, value or pointer, line and children of its own. Values are as
+and line (its line number in the file), then substructures, the lines
+beneath it, each with tag, xref, value, pointer, line and substructures of
+its own. A line holds a value or a pointer, and the other is null; a line's
+xref is null but for a malformed one the decoder recovered. Values are as
 the file writes them, CONT and CONC lines included, so every line the text
-output prints is there. A line --redact-living writes has no line number.`,
+output prints is there. A line --redact-living writes has a null line.`,
 		Example: `  gedcom get family.ged @I1@
   gedcom get family.ged I1 F1
   gedcom get family.ged HEAD @U1@
@@ -128,11 +130,11 @@ func findRecords(doc *gedcom.Document, xrefs []string) ([]*gedcom.Record, error)
 // text output prints, whatever its type or tag, and needs no code per record
 // type; its keys are this package's, not the library's.
 type recordJSON struct {
-	Type     string      `json:"type"`
-	XRef     string      `json:"xref,omitempty"`
-	Value    string      `json:"value,omitempty"`
-	Line     int         `json:"line,omitempty"`
-	Children []*lineJSON `json:"children,omitempty"`
+	Type          string      `json:"type"`
+	XRef          optString   `json:"xref"`
+	Value         optString   `json:"value"`
+	Line          optInt      `json:"line"`
+	Substructures []*lineJSON `json:"substructures"`
 }
 
 // lineJSON is one line beneath a record's level-0 line: its tag, its value or
@@ -141,12 +143,12 @@ type recordJSON struct {
 // it. A line not read from the file, such as one --redact-living writes, has
 // no line number.
 type lineJSON struct {
-	Tag      string      `json:"tag"`
-	XRef     string      `json:"xref,omitempty"`
-	Value    string      `json:"value,omitempty"`
-	Pointer  string      `json:"pointer,omitempty"`
-	Line     int         `json:"line,omitempty"`
-	Children []*lineJSON `json:"children,omitempty"`
+	Tag           string      `json:"tag"`
+	XRef          optString   `json:"xref"`
+	Value         optString   `json:"value"`
+	Pointer       optString   `json:"pointer"`
+	Line          optInt      `json:"line"`
+	Substructures []*lineJSON `json:"substructures"`
 }
 
 // getReport is get's JSON: one recordJSON per selected item.
@@ -174,9 +176,9 @@ func newRecordJSON(doc *gedcom.Document, item any) (*recordJSON, error) {
 	var tags []*gedcom.Tag
 	switch item := item.(type) {
 	case *gedcom.Header:
-		root, tags = &recordJSON{Type: headerArg, Line: item.LineNumber}, item.Tags
+		root, tags = &recordJSON{Type: headerArg, Line: optInt(item.LineNumber)}, item.Tags
 	case *gedcom.Record:
-		root = &recordJSON{Type: string(item.Type), XRef: item.XRef, Value: item.Value, Line: item.LineNumber}
+		root = &recordJSON{Type: string(item.Type), XRef: optString(item.XRef), Value: optString(item.Value), Line: optInt(item.LineNumber)}
 		tags = item.Tags
 	}
 	// A record --redact-living replaced has no tags: redactDocument
@@ -186,11 +188,11 @@ func newRecordJSON(doc *gedcom.Document, item any) (*recordJSON, error) {
 		encoded, err := encodedRecordJSON(doc, item)
 		// A record that is only its level-0 line, as read, keeps its line
 		// number; a redacted one writes lines or a value the file lacks.
-		if err != nil || len(encoded.Children) > 0 || encoded.Value != root.Value {
+		if err != nil || len(encoded.Substructures) > 0 || encoded.Value != root.Value {
 			return encoded, err
 		}
 	}
-	root.Children = lineTree(doc, tags)
+	root.Substructures = lineTree(doc, tags)
 	return root, nil
 }
 
@@ -212,24 +214,26 @@ func encodedRecordJSON(doc *gedcom.Document, item any) (*recordJSON, error) {
 	for i, l := range lines[1:] {
 		tags[i] = &gedcom.Tag{Level: l.Level, Tag: l.Tag, Value: l.Value, XRef: l.XRef}
 	}
-	return &recordJSON{Type: lines[0].Tag, XRef: lines[0].XRef, Value: lines[0].Value, Children: lineTree(doc, tags)}, nil
+	return &recordJSON{Type: lines[0].Tag, XRef: optString(lines[0].XRef), Value: optString(lines[0].Value), Substructures: lineTree(doc, tags)}, nil
 }
 
 // lineTree nests tags, in document order, by level: each line goes beneath the
 // nearest line before it with a lower level. A value the document reads as a
-// pointer is the line's pointer instead.
+// pointer is the line's pointer instead. The result is never nil, so that no
+// lines is [] in JSON.
 func lineTree(doc *gedcom.Document, tags []*gedcom.Tag) []*lineJSON {
-	var roots, open []*lineJSON
+	roots := []*lineJSON{}
+	var open []*lineJSON
 	var levels []int
 	for _, tag := range tags {
 		if tag == nil {
 			continue
 		}
-		line := &lineJSON{Tag: tag.Tag, XRef: tag.XRef, Line: tag.LineNumber}
+		line := &lineJSON{Tag: tag.Tag, XRef: optString(tag.XRef), Line: optInt(tag.LineNumber), Substructures: []*lineJSON{}}
 		if doc.IsRecordPointer(tag.Value) || doc.IsNullPointer(tag.Value) {
-			line.Pointer = tag.Value
+			line.Pointer = optString(tag.Value)
 		} else {
-			line.Value = tag.Value
+			line.Value = optString(tag.Value)
 		}
 		for len(levels) > 0 && levels[len(levels)-1] >= tag.Level {
 			open, levels = open[:len(open)-1], levels[:len(levels)-1]
@@ -238,7 +242,7 @@ func lineTree(doc *gedcom.Document, tags []*gedcom.Tag) []*lineJSON {
 			roots = append(roots, line)
 		} else {
 			parent := open[len(open)-1]
-			parent.Children = append(parent.Children, line)
+			parent.Substructures = append(parent.Substructures, line)
 		}
 		open, levels = append(open, line), append(levels, tag.Level)
 	}

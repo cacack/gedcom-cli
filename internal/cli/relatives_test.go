@@ -58,8 +58,12 @@ func TestRelativesJSON(t *testing.T) {
 	keys := []string{"relationship", "family", "xref", "name", "birth", "death", "pedigree", "via_pedigree"}
 	for n, line := range lines {
 		want := map[string]any{}
+		// A field empty in text is null in JSON.
 		for k, field := range strings.Split(line, "\t") {
 			want[keys[k]] = field
+			if field == "" {
+				want[keys[k]] = nil
+			}
 		}
 		if _, ok := got.Relatives[n]["living"].(bool); !ok {
 			t.Errorf("relatives[%d] has no boolean living: %v", n, got.Relatives[n])
@@ -309,7 +313,7 @@ func TestRelativesStepHalfSibling(t *testing.T) {
 	marks := map[string]string{}
 	for _, r := range got.Relatives {
 		if r.Relationship == relHalfSibling {
-			marks[r.XRef] = r.ViaPedigree
+			marks[r.XRef] = string(r.ViaPedigree)
 		}
 	}
 	if want := map[string]string{"@I9@": "", "@I7@": "OTHER"}; !reflect.DeepEqual(marks, want) {

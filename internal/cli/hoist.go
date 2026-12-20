@@ -18,11 +18,11 @@ type hoistReport struct {
 	Path string `json:"path"`
 	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
-	Records []string `json:"records"`
+	Records []string `json:"xrefs"`
 	// Moved is the number of lines at Path moved to their record; Dropped
 	// is the number removed instead, as equal to one already there.
-	Moved   int            `json:"moved"`
-	Dropped int            `json:"dropped"`
+	Moved   int            `json:"lines_moved"`
+	Dropped int            `json:"lines_dropped"`
 	Changed []hoistChange  `json:"changed"`
 	Counts  severityCounts `json:"counts"`
 	// Findings is the findings the edit adds, which stopped the write.
@@ -32,8 +32,8 @@ type hoistReport struct {
 // hoistChange is one record's lines moved and dropped.
 type hoistChange struct {
 	XRef    string `json:"xref"`
-	Moved   int    `json:"moved"`
-	Dropped int    `json:"dropped"`
+	Moved   int    `json:"lines_moved"`
+	Dropped int    `json:"lines_dropped"`
 }
 
 func newHoistCmd() *cobra.Command {
@@ -70,7 +70,9 @@ matches no line is not an error: the report says 0 moved and the file is
 written byte-identical. Every line not moved is written exactly as it was
 read.
 
-The report gives the lines moved and dropped, in all and per record changed.
+The report gives the lines moved and dropped, in all and per record changed
+(JSON lines_moved and lines_dropped, and "changed"), and the xrefs given
+(JSON "xrefs", [] when none were).
 With --redact-living, a finding about a presumed-living person reads Living;
 the file written is not redacted.
 

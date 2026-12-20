@@ -144,7 +144,7 @@ func headerText(text string) string {
 func findingKeys(findings []finding) []string {
 	keys := make([]string, len(findings))
 	for i, f := range findings {
-		keys[i] = f.Severity + " " + f.Code + " " + f.XRef
+		keys[i] = f.Severity + " " + f.Code + " " + string(f.XRef)
 	}
 	return keys
 }

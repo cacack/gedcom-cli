@@ -103,17 +103,17 @@ func TestExtractJSON(t *testing.T) {
 	from := "gedcom-cli-test"
 	want := extractReport{
 		writeReport: writeReport{Input: extractFixture, Output: out, Written: true, Stamped: true, StampedFrom: &from},
-		Records:     9, Individuals: 2, Families: 2,
+		RecordCount: 9, IndividualCount: 2, FamilyCount: 2,
 		Dropped: []droppedPointer{
-			{XRef: "@F1@", Tag: "HUSB", Target: "@I2@", Restorable: true, Position: 1},
-			{XRef: "@F1@", Tag: "WIFE", Target: "@I3@", Restorable: true, Position: 2},
-			{XRef: "@F2@", Tag: "HUSB", Target: "@I4@", Restorable: true, Position: 1},
+			{From: "@F1@", Path: "FAM.HUSB", To: "@I2@", Restorable: true, Position: 1},
+			{From: "@F1@", Path: "FAM.WIFE", To: "@I3@", Restorable: true, Position: 2},
+			{From: "@F2@", Path: "FAM.HUSB", To: "@I4@", Restorable: true, Position: 1},
 		},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("report = %+v, want %+v", got, want)
 	}
-	for _, key := range []string{`"input"`, `"output"`, `"written"`, `"records"`, `"individuals"`, `"families"`, `"stamped"`, `"dropped"`, `"xref"`, `"tag"`, `"target"`, `"restorable"`, `"position"`} {
+	for _, key := range []string{`"input"`, `"output"`, `"written"`, `"record_count"`, `"individual_count"`, `"family_count"`, `"stamped"`, `"dropped"`, `"from"`, `"path"`, `"to"`, `"restorable"`, `"position"`} {
 		if !strings.Contains(stdout, key) {
 			t.Errorf("JSON lacks key %s:\n%s", key, stdout)
 		}

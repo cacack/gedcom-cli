@@ -1,16 +1,16 @@
 {
   "segments": [
     {
-      "no": 1,
+      "number": 1,
       "generation": 0,
       "xref": "@I1@",
       "name": "Ann /Example/",
       "birth": "12 MAR 1995",
-      "death": "",
+      "death": null,
       "living": true
     },
     {
-      "no": 2,
+      "number": 2,
       "generation": 1,
       "xref": "@I2@",
       "name": "Bob /Example/",
@@ -19,7 +19,7 @@
       "living": false
     },
     {
-      "no": 3,
+      "number": 3,
       "generation": 1,
       "xref": "@I3@",
       "name": "Cora /Sample/",
@@ -28,7 +28,7 @@
       "living": false
     },
     {
-      "no": 4,
+      "number": 4,
       "generation": 2,
       "xref": "@I4@",
       "name": "Dan /Example/",
@@ -37,7 +37,7 @@
       "living": false
     },
     {
-      "no": 5,
+      "number": 5,
       "generation": 2,
       "xref": "@I5@",
       "name": "Eve /Other/",
@@ -46,7 +46,7 @@
       "living": false
     },
     {
-      "no": 6,
+      "number": 6,
       "generation": 2,
       "xref": "@I6@",
       "name": "Fred /Sample/",
@@ -55,7 +55,7 @@
       "living": false
     },
     {
-      "no": 7,
+      "number": 7,
       "generation": 2,
       "xref": "@I7@",
       "name": "Gina /Example/",
@@ -64,7 +64,7 @@
       "living": false
     },
     {
-      "no": 8,
+      "number": 8,
       "generation": 3,
       "xref": "@I8@",
       "name": "Hal /Example/",
@@ -73,7 +73,7 @@
       "living": false
     },
     {
-      "no": 9,
+      "number": 9,
       "generation": 3,
       "xref": "@I10@",
       "name": "Ida /Example/",
@@ -82,43 +82,7 @@
       "living": false
     },
     {
-      "no": 10,
-      "generation": 3,
-      "xref": "",
-      "name": "",
-      "birth": "",
-      "death": "",
-      "living": false
-    },
-    {
-      "no": 11,
-      "generation": 3,
-      "xref": "",
-      "name": "",
-      "birth": "",
-      "death": "",
-      "living": false
-    },
-    {
-      "no": 12,
-      "generation": 3,
-      "xref": "",
-      "name": "",
-      "birth": "",
-      "death": "",
-      "living": false
-    },
-    {
-      "no": 13,
-      "generation": 3,
-      "xref": "",
-      "name": "",
-      "birth": "",
-      "death": "",
-      "living": false
-    },
-    {
-      "no": 14,
+      "number": 14,
       "generation": 3,
       "xref": "@I8@",
       "name": "Hal /Example/",
@@ -127,7 +91,7 @@
       "living": false
     },
     {
-      "no": 15,
+      "number": 15,
       "generation": 3,
       "xref": "@I10@",
       "name": "Ida /Example/",

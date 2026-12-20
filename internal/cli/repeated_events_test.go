@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -55,9 +56,9 @@ func TestRepeatedEventsReport(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := []repeatedGroup{{XRef: "@F1@", Tag: "MARR", Members: [][]string{
-		{"1 MARR", "2 DATE 12 JUN 2000", "2 PLAC Exampletown Chapel"},
-		{"1 MARR", "2 DATE 12 JUN 2000", "2 SOUR @S1@"},
+	want := []repeatedGroup{{XRef: "@F1@", Tag: "MARR", Members: []repeatedMember{
+		{1, []string{"1 MARR", "2 DATE 12 JUN 2000", "2 PLAC Exampletown Chapel"}},
+		{2, []string{"1 MARR", "2 DATE 12 JUN 2000", "2 SOUR @S1@"}},
 	}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("json = %+v, want %+v", got, want)
@@ -65,6 +66,39 @@ func TestRepeatedEventsReport(t *testing.T) {
 
 	if _, stdout, _ = run(t, "repeated-events", "--format", "json", repeatedGED, "@I3@"); stdout != "{\n  \"groups\": []\n}\n" {
 		t.Errorf("json with nothing repeated = %q, want an empty groups", stdout)
+	}
+}
+
+// TestRepeatedEventsPositionsFoldEvent checks that a member's position is
+// the one fold-event --keep and --drop take: folding the group by hand, with
+// the positions repeated-events lists, writes what --fold writes. The group
+// is the second and third BIRT, so a position is not an index in the group.
+func TestRepeatedEventsPositionsFoldEvent(t *testing.T) {
+	in := writeTemp(t, "births.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
+		"0 @I1@ INDI\n1 NAME Ann /Example/\n"+
+		"1 BIRT\n2 DATE 1900\n2 PLAC Oldtown\n"+
+		"1 BIRT\n2 DATE 3 MAR 1901\n2 PLAC Newtown\n"+
+		"1 BIRT\n2 DATE 3 MAR 1901\n2 SOUR @S1@\n"+
+		"0 @S1@ SOUR\n1 TITL Example register\n0 TRLR\n")
+	code, stdout, stderr := run(t, "repeated-events", "--format", "json", in)
+	if code != ExitOK || stderr != "" {
+		t.Fatalf("exit = %d, stderr = %q", code, stderr)
+	}
+	var groups []repeatedGroup
+	if err := unmarshalKey([]byte(stdout), "groups", &groups); err != nil {
+		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
+	}
+	if len(groups) != 1 || len(groups[0].Members) != 2 || groups[0].Members[0].Position != 2 || groups[0].Members[1].Position != 3 {
+		t.Fatalf("groups = %+v, want BIRT 2 and 3", groups)
+	}
+	folded, _ := runFold(t, in)
+	keep, drop := groups[0].Members[0].Position, groups[0].Members[1].Position
+	out := filepath.Join(t.TempDir(), "out.ged")
+	if code, _, stderr := run(t, "fold-event", in, "@I1@", "BIRT", "--keep", strconv.Itoa(keep), "--drop", strconv.Itoa(drop), "-o", out); code != ExitOK {
+		t.Fatalf("fold-event: exit = %d, stderr = %q", code, stderr)
+	}
+	if byHand := readText(t, out); byHand != folded {
+		t.Errorf("fold-event --keep %d --drop %d wrote:\n%s\nrepeated-events --fold wrote:\n%s", keep, drop, byHand, folded)
 	}
 }
 

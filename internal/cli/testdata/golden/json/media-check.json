@@ -9,7 +9,7 @@
       "status": "ok"
     }
   ],
-  "crops": [
+  "crops_outside": [
     {
       "from": "@I1@",
       "media": "@O1@",
@@ -23,7 +23,8 @@
       "image": {
         "width": 50,
         "height": 50
-      }
+      },
+      "reason": null
     }
   ],
   "unchecked_crops": []

@@ -25,10 +25,10 @@ const (
 // which the sibling is reached, empty for a birth link.
 type kinRow struct {
 	indiRow
-	Relationship string `json:"relationship"`
-	Family       string `json:"family"`
-	Pedigree     string `json:"pedigree"`
-	ViaPedigree  string `json:"via_pedigree"`
+	Relationship string    `json:"relationship"`
+	Family       optString `json:"family"`
+	Pedigree     optString `json:"pedigree"`
+	ViaPedigree  optString `json:"via_pedigree"`
 }
 
 // relativesReport is one person's relatives, as JSON lists them.
@@ -43,7 +43,7 @@ type relativesPeople struct {
 }
 
 func (r kinRow) fields() []string {
-	return []string{r.Relationship, r.Family, r.XRef, r.Name, r.Birth, r.Death, r.Pedigree, r.ViaPedigree}
+	return []string{r.Relationship, string(r.Family), r.XRef, string(r.Name), string(r.Birth), string(r.Death), string(r.Pedigree), string(r.ViaPedigree)}
 }
 
 func newRelativesCmd() *cobra.Command {
@@ -82,9 +82,9 @@ by birth is not.
 
 --format json lists under "people" one object per person, whether one is
 given or several: "person", with the keys of 'gedcom list' indi (xref, name,
-birth, death), and "relatives", an array of objects with those keys plus
-relationship, family, pedigree and via_pedigree. The person is not repeated
-in "relatives".
+birth, death, living), and "relatives", an array of objects with those keys
+plus relationship, family, pedigree and via_pedigree. A field that is empty
+in text is null in JSON. The person is not repeated in "relatives".
 
 Several people may be given in one call, which reads the file once. An xref
 may be given without its @ delimiters. "-" reads more xrefs from stdin,
@@ -155,9 +155,9 @@ func relatives(doc *gedcom.Document, living map[*gedcom.Individual]bool, person 
 		rows = append(rows, kinRow{
 			indiRow:      indiRowOf(i, living[i]),
 			Relationship: relationship,
-			Family:       fam.XRef,
-			Pedigree:     pedigree,
-			ViaPedigree:  viaPedigree,
+			Family:       optString(fam.XRef),
+			Pedigree:     optString(pedigree),
+			ViaPedigree:  optString(viaPedigree),
 		})
 	}
 	for _, link := range person.ParentLinks(doc) {

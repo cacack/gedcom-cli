@@ -209,7 +209,7 @@ func familyLinks(links []gedcom.FamilyLink) []gedcom.FamilyLink {
 func redactFindings(all []finding, doc *gedcom.Document, hidden map[*gedcom.Record]bool) {
 	inHidden := hiddenLines(doc, hidden)
 	for i, f := range all {
-		if hidden[doc.GetRecord(f.XRef)] || hidden[doc.GetRecord(f.RelatedXRef)] || inHidden(f.Line) {
+		if hidden[doc.GetRecord(string(f.XRef))] || hidden[doc.GetRecord(string(f.RelatedXRef))] || inHidden(int(f.Line)) {
 			all[i].Message, all[i].Context = redactedValue, ""
 		}
 	}

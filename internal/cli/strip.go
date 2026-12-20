@@ -19,11 +19,11 @@ type removeReport struct {
 	Path string `json:"path"`
 	// Records is the xrefs the command line named; empty when
 	// every record of the path's type was searched.
-	Records []string `json:"records"`
+	Records []string `json:"xrefs"`
 	// Removed is the number of lines at Path removed; Substructures is the
 	// number of lines under them that went with them.
-	Removed        int            `json:"removed"`
-	Substructures  int            `json:"substructures"`
+	Removed        int            `json:"lines_removed"`
+	Substructures  int            `json:"substructures_removed"`
 	RecordsChanged int            `json:"records_changed"`
 	Counts         severityCounts `json:"counts"`
 	Findings       []finding      `json:"findings"`
@@ -60,7 +60,8 @@ is written byte-identical. Every other line is written exactly as it was
 read.
 
 The report gives the lines removed, the lines under them removed with them,
-and the records changed. With --redact-living, a finding about a
+and the records changed (JSON lines_removed, substructures_removed and
+records_changed), and the xrefs given (JSON "xrefs", [] when none were). With --redact-living, a finding about a
 presumed-living person reads Living; the file written is not redacted.
 
 -o is required and may not name file. An existing output file is replaced
@@ -69,7 +70,7 @@ and the report to stderr.`,
 		Example: `  gedcom list --vendor family.ged tags
   gedcom strip family.ged OBJE._OID -o out.ged
   gedcom strip family.ged OBJE._OID @O1@ @O2@ -o out.ged
-  gedcom strip --format json family.ged OBJE._UPD - -o out.ged < matched.txt | jq .removed`,
+  gedcom strip --format json family.ged OBJE._UPD - -o out.ged < matched.txt | jq .lines_removed`,
 		Args: minArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)

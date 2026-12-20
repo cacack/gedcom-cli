@@ -61,7 +61,7 @@ cannot tell, is reported, by line, and nothing is written.
 Text output is one tab-separated line per row: xref, action, FILE, title. The
 action is "set" (the record had no title), "replaced" (it had another) or
 "unchanged" (it already had this one). --format json lists the same under
-"objects", one object per row.
+"objects", one object per row, with object, file, title and action.
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media title family.ged @O1@ "Example portrait" -o out.ged

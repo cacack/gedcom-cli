@@ -111,10 +111,10 @@ func TestMergePeopleJSON(t *testing.T) {
 	if len(got.Deduplicated) != 3 || got.Deduplicated[1].Tag != "SEX" {
 		t.Errorf("deduplicated = %+v", got.Deduplicated)
 	}
-	if want := []mergeRef{{"@I6@", "INDI.ASSO"}, {"@F2@", "FAM.WIFE"}}; !reflect.DeepEqual(got.Repointed, want) {
+	if want := []pointer{{"@I6@", "INDI.ASSO", "@I1@"}, {"@F2@", "FAM.WIFE", "@I1@"}}; !reflect.DeepEqual(got.Repointed, want) {
 		t.Errorf("repointed = %+v, want %+v", got.Repointed, want)
 	}
-	if want := []mergeRef{{"@F3@", "FAM.CHIL"}}; !reflect.DeepEqual(got.Collapsed, want) {
+	if want := []pointer{{"@F3@", "FAM.CHIL", "@I1@"}}; !reflect.DeepEqual(got.Collapsed, want) {
 		t.Errorf("collapsed = %+v, want %+v", got.Collapsed, want)
 	}
 	if want := []familyCandidate{{Partner: "@I3@", Families: []string{"@F1@", "@F2@"}}}; got.Candidates == nil || !reflect.DeepEqual(*got.Candidates, want) {

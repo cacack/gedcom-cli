@@ -56,10 +56,10 @@ func TestRepeatedNamesReport(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := []repeatedGroup{{XRef: "@I3@", Tag: "NAME", Members: [][]string{
-		{"1 NAME Cleo /Sample/"},
-		{"1 NAME Cleo /Sample/", "2 NOTE Copied from the register"},
-		{"1 NAME CLEO /SAMPLE/"},
+	want := []repeatedGroup{{XRef: "@I3@", Tag: "NAME", Members: []repeatedMember{
+		{1, []string{"1 NAME Cleo /Sample/"}},
+		{2, []string{"1 NAME Cleo /Sample/", "2 NOTE Copied from the register"}},
+		{3, []string{"1 NAME CLEO /SAMPLE/"}},
 	}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("json = %+v, want %+v", got, want)

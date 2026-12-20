@@ -10,42 +10,42 @@
   "data_loss": [
     {
       "feature": "NO tags",
-      "reason": "Tag not supported in GEDCOM 5.5.1",
-      "records": [
+      "description": "Tag not supported in GEDCOM 5.5.1",
+      "xrefs": [
         "@I1@"
       ]
     },
     {
       "feature": "SCHMA schema definitions",
-      "reason": "SCHMA tag not supported in GEDCOM 5.5.1",
-      "records": []
+      "description": "SCHMA tag not supported in GEDCOM 5.5.1",
+      "xrefs": []
     },
     {
       "feature": "EXID tags",
-      "reason": "Tag not supported in GEDCOM 5.5.1",
-      "records": [
+      "description": "Tag not supported in GEDCOM 5.5.1",
+      "xrefs": [
         "@I1@"
       ]
     }
   ],
   "dropped": [
     {
-      "path": "Individual @I1@ \u003e NO",
+      "location": "Individual @I1@ \u003e NO",
       "original": "NO",
-      "result": "",
-      "reason": "Tag not supported in GEDCOM 5.5.1"
+      "result": null,
+      "description": "Tag not supported in GEDCOM 5.5.1"
     },
     {
-      "path": "Header \u003e SCHMA",
+      "location": "Header \u003e SCHMA",
       "original": "SCHMA",
-      "result": "",
-      "reason": "SCHMA tag not supported in GEDCOM 5.5.1"
+      "result": null,
+      "description": "SCHMA tag not supported in GEDCOM 5.5.1"
     },
     {
-      "path": "Individual @I1@ \u003e EXID",
+      "location": "Individual @I1@ \u003e EXID",
       "original": "EXID",
-      "result": "",
-      "reason": "Tag not supported in GEDCOM 5.5.1"
+      "result": null,
+      "description": "Tag not supported in GEDCOM 5.5.1"
     }
   ],
   "approximated": [],

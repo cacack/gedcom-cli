@@ -4,16 +4,22 @@
       "xref": "@F1@",
       "tag": "MARR",
       "members": [
-        [
-          "1 MARR",
-          "2 DATE 12 JUN 2000",
-          "2 PLAC Exampletown Chapel"
-        ],
-        [
-          "1 MARR",
-          "2 DATE 12 JUN 2000",
-          "2 SOUR @S1@"
-        ]
+        {
+          "position": 1,
+          "lines": [
+            "1 MARR",
+            "2 DATE 12 JUN 2000",
+            "2 PLAC Exampletown Chapel"
+          ]
+        },
+        {
+          "position": 2,
+          "lines": [
+            "1 MARR",
+            "2 DATE 12 JUN 2000",
+            "2 SOUR @S1@"
+          ]
+        }
       ]
     }
   ]

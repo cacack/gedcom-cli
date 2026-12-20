@@ -104,19 +104,19 @@ func TestDiffJSON(t *testing.T) {
 	want := diffReport{
 		Old:     diffOld,
 		New:     diffNew,
-		Added:   []diffRecord{{XRef: "@I4@", Type: "INDI"}},
-		Removed: []diffRecord{{XRef: "@I3@", Type: "INDI"}},
+		Added:   []recordRef{{XRef: "@I4@", Type: "INDI"}},
+		Removed: []recordRef{{XRef: "@I3@", Type: "INDI"}},
 		Changed: []diffChanged{
-			{diffRecord: diffRecord{XRef: "@I1@", Type: "INDI"}, Changes: []diffHunk{
-				{Path: []string{"BIRT"}, Removed: line(13, "2 DATE 3 MAR 1901"), Added: line(13, "2 DATE 4 MAR 1901")},
+			{recordRef: recordRef{XRef: "@I1@", Type: "INDI"}, Changes: []diffHunk{
+				{Path: "INDI.BIRT", Removed: line(13, "2 DATE 3 MAR 1901"), Added: line(13, "2 DATE 4 MAR 1901")},
 			}},
-			{diffRecord: diffRecord{XRef: "@F1@", Type: "FAM"}, Changes: []diffHunk{
-				{Path: []string{}, Removed: []diffLine{}, Added: line(26, "1 CHIL @I4@")},
+			{recordRef: recordRef{XRef: "@F1@", Type: "FAM"}, Changes: []diffHunk{
+				{Path: "FAM", Removed: []diffLine{}, Added: line(26, "1 CHIL @I4@")},
 			}},
 		},
-		Header: &diffChanged{diffRecord: diffRecord{Type: "HEAD"}, Changes: []diffHunk{
-			{Path: []string{}, Removed: line(3, "1 DATE 1 JAN 2026"), Added: line(3, "1 DATE 2 FEB 2026")},
-			{Path: []string{"DATE"}, Removed: line(4, "2 TIME 10:00:00"), Added: line(4, "2 TIME 11:30:00")},
+		Header: &diffChanged{recordRef: recordRef{Type: "HEAD"}, Changes: []diffHunk{
+			{Path: "HEAD", Removed: line(3, "1 DATE 1 JAN 2026"), Added: line(3, "1 DATE 2 FEB 2026")},
+			{Path: "HEAD.DATE", Removed: line(4, "2 TIME 10:00:00"), Added: line(4, "2 TIME 11:30:00")},
 		}},
 	}
 	if !reflect.DeepEqual(got, want) {

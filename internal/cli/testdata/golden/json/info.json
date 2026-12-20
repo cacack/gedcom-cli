@@ -3,7 +3,7 @@
   "version": "5.5.1",
   "encoding": "UTF-8",
   "source_system": "gedcom-cli-test",
-  "records": 4,
+  "record_count": 4,
   "record_types": {
     "FAM": 1,
     "INDI": 2,

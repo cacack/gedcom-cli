@@ -73,8 +73,8 @@ func TestDuplicatesGroupsJSON(t *testing.T) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	var got []struct {
-		A     []string        `json:"a"`
-		B     []string        `json:"b"`
+		A     []string        `json:"a_xrefs"`
+		B     []string        `json:"b_xrefs"`
 		Pairs []duplicatePair `json:"pairs"`
 	}
 	if err := unmarshalKey([]byte(stdout), "groups", &got); err != nil {
@@ -146,8 +146,15 @@ func TestDuplicatesJSON(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "pairs", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
+	// A date the record lacks is null.
+	opt := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
 	person := func(xref, name, birth, death string, living bool) map[string]any {
-		return map[string]any{"xref": xref, "name": name, "birth": birth, "death": death, "living": living}
+		return map[string]any{"xref": xref, "name": name, "birth": opt(birth), "death": opt(death), "living": living}
 	}
 	want := []map[string]any{
 		{"score": 0.9, "a": person("@I1@", "Cora /Sample/", "3 MAR 1901", "14 NOV 1978", false), "b": person("@I2@", "Cora /Sample/", "1901", "", false)},

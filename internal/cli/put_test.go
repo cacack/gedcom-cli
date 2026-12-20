@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -86,7 +87,7 @@ func TestPutAddsNewRecordsJSON(t *testing.T) {
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if !got.Written || strings.Join(got.Added, " ") != "@I9@" || strings.Join(got.Replaced, " ") != "@I1@" ||
+	if !got.Written || !reflect.DeepEqual(got.Added, []recordRef{{"@I9@", "INDI"}}) || !reflect.DeepEqual(got.Replaced, []recordRef{{"@I1@", "INDI"}}) ||
 		len(got.Unchanged) != 0 || len(got.Findings) != 0 || got.Output != out {
 		t.Errorf("report = %+v", got)
 	}

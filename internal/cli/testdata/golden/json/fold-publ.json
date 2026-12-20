@@ -4,25 +4,25 @@
   "written": true,
   "stamped": false,
   "stamped_from": null,
-  "records": [],
+  "xrefs": [],
   "folded": [
     {
       "xref": "@S1@",
       "line": 7,
-      "before": "Example Publishing, Inc",
-      "after": "Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010"
+      "old": "Example Publishing, Inc",
+      "new": "Springfield, Example County, Ohio, USA: Example Publishing, Inc, 2010"
     },
     {
       "xref": "@S2@",
       "line": 13,
-      "before": "Example Press",
-      "after": "Example Press, 1901"
+      "old": "Example Press",
+      "new": "Example Press, 1901"
     },
     {
       "xref": "@S3@",
       "line": 17,
-      "before": "Example Directory Company",
-      "after": "Shelbyville, Example County, Ohio, USA: Example Directory Company"
+      "old": "Example Directory Company",
+      "new": "Shelbyville, Example County, Ohio, USA: Example Directory Company"
     }
   ],
   "refused": [],

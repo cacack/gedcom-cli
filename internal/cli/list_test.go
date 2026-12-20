@@ -26,14 +26,14 @@ var listCases = []struct {
 		json: []map[string]any{
 			{"xref": "@I1@", "name": "Cora /Sample/", "birth": "3 MAR 1901", "death": "14 NOV 1978", "living": false},
 			{"xref": "@I2@", "name": "Dell /Sample/", "birth": "21 JUL 1899", "death": "2 FEB 1960", "living": false},
-			{"xref": "@I3@", "name": "Edie /Sample/", "birth": "9 SEP 1925", "death": "", "living": true},
+			{"xref": "@I3@", "name": "Edie /Sample/", "birth": "9 SEP 1925", "death": nil, "living": true},
 		},
 	},
 	{
 		kind: "fam",
 		text: "@F1@\t@I2@\t@I1@\t12 JUN 1923\t1\n",
 		json: []map[string]any{
-			{"xref": "@F1@", "husband": "@I2@", "wife": "@I1@", "marriage": "12 JUN 1923", "children": float64(1)},
+			{"xref": "@F1@", "husband": "@I2@", "wife": "@I1@", "marriage": "12 JUN 1923", "child_count": float64(1)},
 		},
 	},
 	{
@@ -225,11 +225,12 @@ func TestListSparseRecords(t *testing.T) {
 		}
 	}
 
-	// JSON keeps every key and the value as the library gives it.
+	// JSON keeps every key, the value as the library gives it, and null for
+	// a value the record lacks.
 	wantJSON := map[string]map[string]any{
-		"fam":  {"xref": "@F1@", "husband": "", "wife": "", "marriage": "", "children": float64(0)},
-		"sour": {"xref": "@S1@", "title": "Line one\nline two", "author": ""},
-		"obje": {"xref": "@O1@", "title": "", "file": "", "format": ""},
+		"fam":  {"xref": "@F1@", "husband": nil, "wife": nil, "marriage": nil, "child_count": float64(0)},
+		"sour": {"xref": "@S1@", "title": "Line one\nline two", "author": nil},
+		"obje": {"xref": "@O1@", "title": nil, "file": nil, "format": nil},
 	}
 	for kind, want := range wantJSON {
 		code, stdout, stderr := run(t, "list", "--format", "json", path, kind)
@@ -327,9 +328,9 @@ func TestListPlacJSON(t *testing.T) {
 	// Only the place with a MAP under a use of it has coordinates.
 	want := []map[string]any{
 		{"place": "Springfield, Example County, Ohio", "count": float64(3), "latitude": "N39.9", "longitude": "W83.8"},
-		{"place": "Ohio SPRINGFIELD", "count": float64(1)},
-		{"place": "Springfield,  Example,   Ohio", "count": float64(1)},
-		{"place": "springfield, example county, ohio", "count": float64(1)},
+		{"place": "Ohio SPRINGFIELD", "count": float64(1), "latitude": nil, "longitude": nil},
+		{"place": "Springfield,  Example,   Ohio", "count": float64(1), "latitude": nil, "longitude": nil},
+		{"place": "springfield, example county, ohio", "count": float64(1), "latitude": nil, "longitude": nil},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got  %v\nwant %v", got, want)
@@ -565,7 +566,7 @@ func TestListWith(t *testing.T) {
 	wantJSON := []map[string]any{
 		{"xref": "@O1@", "title": "Ada, 1920", "file": "ada.jpg", "format": "image/jpeg",
 			"with": map[string]any{"OBJE._OID": []any{"0001"}, "OBJE.NOTE": []any{}}},
-		{"xref": "@O2@", "title": "", "file": "ben.jpg", "format": "",
+		{"xref": "@O2@", "title": nil, "file": "ben.jpg", "format": nil,
 			"with": map[string]any{"OBJE._OID": []any{}, "OBJE.NOTE": []any{"First\nsecond line", "Other"}}},
 	}
 	if !reflect.DeepEqual(got, wantJSON) {
@@ -645,10 +646,10 @@ func TestListNames(t *testing.T) {
 	path := writeTemp(t, "named.ged", named)
 	// One row per NAME, in file order; an absent part is empty, not taken
 	// from the value.
-	const want = "@I1@\t1\tJohn /Sample/ Jr.\tJohn\tSample\tJr.\t\t\t1\t0\n" +
+	const want = "@I1@\t1\tJohn /Sample/ Jr.\tJohn\tSample\tJr.\t\t\t1\t\n" +
 		"@I1@\t2\tjohn  sample, jr\t\t\t\t\t\t2\t1\n" +
-		"@I1@\t3\tJack /Sample/\t\t\t\tJack\taka\t0\t0\n" +
-		"@I2@\t1\tAnn /Sample/\tAnne\t\t\t\t\t0\t0\n"
+		"@I1@\t3\tJack /Sample/\t\t\t\tJack\taka\t0\t\n" +
+		"@I2@\t1\tAnn /Sample/\tAnne\t\t\t\t\t0\t\n"
 	code, stdout, stderr := run(t, "list", path, "names")
 	if code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("exit = %d, stderr = %q, stdout:\n%s\nwant:\n%s", code, stderr, stdout, want)
@@ -662,9 +663,20 @@ func TestListNames(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "items", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	name := func(position float64, value, givn, surn, nsfx, nick, typ string, citations, sameAs float64) map[string]any {
-		return map[string]any{"xref": "@I1@", "position": position, "value": value, "givn": givn, "surn": surn,
-			"nsfx": nsfx, "nick": nick, "type": typ, "citations": citations, "same_as": sameAs}
+	// An absent part is null, and so is see on a name that repeats none.
+	opt := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
+	name := func(position float64, value, given, surname, suffix, nickname, typ string, citations, see float64) map[string]any {
+		r := map[string]any{"xref": "@I1@", "position": position, "value": value, "given": opt(given), "surname": opt(surname),
+			"suffix": opt(suffix), "nickname": opt(nickname), "type": opt(typ), "citation_count": citations, "see": nil}
+		if see != 0 {
+			r["see"] = map[string]any{"position": see}
+		}
+		return r
 	}
 	wantJSON := []map[string]any{
 		name(1, "John /Sample/ Jr.", "John", "Sample", "Jr.", "", "", 1, 0),
@@ -681,7 +693,7 @@ func TestListNamesEmptyValue(t *testing.T) {
 	// NAME line.
 	path := writeTemp(t, "empty.ged", "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"+
 		"0 @I1@ INDI\n1 NAME\n2 GIVN Ann\n1 NAME Bob /Sample/\n2 SURN Sample\n0 TRLR\n")
-	const want = "@I1@\t1\t\tAnn\t\t\t\t\t0\t0\n@I1@\t2\tBob /Sample/\t\tSample\t\t\t\t0\t0\n"
+	const want = "@I1@\t1\t\tAnn\t\t\t\t\t0\t\n@I1@\t2\tBob /Sample/\t\tSample\t\t\t\t0\t\n"
 	code, stdout, stderr := run(t, "list", path, "names")
 	if code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
@@ -723,7 +735,7 @@ func TestListNamesRedactLiving(t *testing.T) {
 	// lists one name, Living, and no name is repeated.
 	path := writeTemp(t, "named.ged", named)
 	code, stdout, stderr := run(t, "list", "--redact-living", path, "names")
-	if want := "@I1@\t1\tLiving\t\t\t\t\t\t0\t0\n@I2@\t1\tLiving\t\t\t\t\t\t0\t0\n"; code != ExitOK || stderr != "" || stdout != want {
+	if want := "@I1@\t1\tLiving\t\t\t\t\t\t0\t\n@I2@\t1\tLiving\t\t\t\t\t\t0\t\n"; code != ExitOK || stderr != "" || stdout != want {
 		t.Errorf("exit = %d, stderr = %q, stdout = %q, want %q", code, stderr, stdout, want)
 	}
 	code, stdout, stderr = run(t, "list", "--redact-living", "--repeated", path, "names")
@@ -790,7 +802,14 @@ func TestListLivingReason(t *testing.T) {
 		}
 		for i, ind := range inds {
 			d := ind.PresumedLivingDecision(doc, gedcom.LivingConfig{MaxAge: years, ReferenceYear: 2026})
-			want := map[string]any{"living": d.Living, "living_reason": string(d.Reason), "living_event": d.Tag, "living_date": d.Date, "living_event_of": d.XRef}
+			// A value gedcom-go leaves empty is null.
+			opt := func(s string) any {
+				if s == "" {
+					return nil
+				}
+				return s
+			}
+			want := map[string]any{"living": d.Living, "living_reason": string(d.Reason), "living_event": opt(d.Tag), "living_date": opt(d.Date), "living_event_of": opt(d.XRef)}
 			for key, value := range want {
 				if got[i][key] != value {
 					t.Errorf("years %d, %s: %s = %v, want %v", years, ind.XRef, key, got[i][key], value)
@@ -889,7 +908,7 @@ func TestListHelpHasExample(t *testing.T) {
 	}
 	for _, want := range []string{"gedcom list family.ged indi", "gedcom list family.ged plac", "plac   count, place",
 		"subm   xref, name", "snote  xref, text", "tags   count, path", "values count, value", "but SUBN",
-		"names  xref, position, value, givn, surn, nsfx, nick, type, citations", "same_as", samePersonalNameHelp, "repeated-names", "NAME_PART_MISMATCH", "gedcom list --repeated family.ged names",
+		"names  xref, position, value, given, surname, suffix, nickname, type,", "citation_count, see", samePersonalNameHelp, "repeated-names", "NAME_PART_MISMATCH", "gedcom list --repeated family.ged names",
 		"--with", "in the order the paths are given", "CONT lines folded in", `joined by " | "`, `"with" object`} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("help lacks %q:\n%s", want, stdout)

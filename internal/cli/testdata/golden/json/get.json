@@ -3,80 +3,121 @@
     {
       "type": "INDI",
       "xref": "@I1@",
+      "value": null,
       "line": 10,
-      "children": [
+      "substructures": [
         {
           "tag": "NAME",
+          "xref": null,
           "value": "Cora /Sample/",
-          "line": 11
+          "pointer": null,
+          "line": 11,
+          "substructures": []
         },
         {
           "tag": "SEX",
+          "xref": null,
           "value": "F",
-          "line": 12
+          "pointer": null,
+          "line": 12,
+          "substructures": []
         },
         {
           "tag": "BIRT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 13,
-          "children": [
+          "substructures": [
             {
               "tag": "DATE",
+              "xref": null,
               "value": "3 MAR 1901",
-              "line": 14
+              "pointer": null,
+              "line": 14,
+              "substructures": []
             },
             {
               "tag": "PLAC",
+              "xref": null,
               "value": "Springfield, Example County",
-              "line": 15
+              "pointer": null,
+              "line": 15,
+              "substructures": []
             }
           ]
         },
         {
           "tag": "DEAT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 16,
-          "children": [
+          "substructures": [
             {
               "tag": "DATE",
+              "xref": null,
               "value": "14 NOV 1978",
-              "line": 17
+              "pointer": null,
+              "line": 17,
+              "substructures": []
             }
           ]
         },
         {
           "tag": "FAMS",
+          "xref": null,
+          "value": null,
           "pointer": "@F1@",
-          "line": 18
+          "line": 18,
+          "substructures": []
         }
       ]
     },
     {
       "type": "FAM",
       "xref": "@F1@",
+      "value": null,
       "line": 33,
-      "children": [
+      "substructures": [
         {
           "tag": "HUSB",
+          "xref": null,
+          "value": null,
           "pointer": "@I2@",
-          "line": 34
+          "line": 34,
+          "substructures": []
         },
         {
           "tag": "WIFE",
+          "xref": null,
+          "value": null,
           "pointer": "@I1@",
-          "line": 35
+          "line": 35,
+          "substructures": []
         },
         {
           "tag": "CHIL",
+          "xref": null,
+          "value": null,
           "pointer": "@I3@",
-          "line": 36
+          "line": 36,
+          "substructures": []
         },
         {
           "tag": "MARR",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 37,
-          "children": [
+          "substructures": [
             {
               "tag": "DATE",
+              "xref": null,
               "value": "12 JUN 1923",
-              "line": 38
+              "pointer": null,
+              "line": 38,
+              "substructures": []
             }
           ]
         }

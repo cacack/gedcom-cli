@@ -7,7 +7,7 @@
   "objects": [
     {
       "object": "@O1@",
-      "path": "photos/ada.jpg",
+      "file": "photos/ada.jpg",
       "action": "set"
     }
   ]

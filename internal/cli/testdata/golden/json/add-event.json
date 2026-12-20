@@ -5,8 +5,8 @@
   "stamped": false,
   "stamped_from": null,
   "table": "TMP/009/events.tsv",
-  "added": 1,
-  "citations": 1,
+  "events_added": 1,
+  "citations_added": 1,
   "records_changed": 1,
   "events": [
     {
@@ -22,7 +22,8 @@
       "rows": [
         3
       ],
-      "existing": 0
+      "existing_line": null,
+      "existing_rows": []
     }
   ],
   "refused": [
@@ -39,7 +40,8 @@
       "rows": [
         2
       ],
-      "existing": 23
+      "existing_line": 23,
+      "existing_rows": []
     }
   ],
   "counts": {

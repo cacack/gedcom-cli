@@ -13,111 +13,111 @@
           "xref": "@I2@",
           "name": "Bert /Example/",
           "birth": "1890",
-          "death": "",
+          "death": null,
           "living": false,
           "relationship": "parent",
           "family": "@F1@",
           "pedigree": "birth",
-          "via_pedigree": ""
+          "via_pedigree": null
         },
         {
           "xref": "@I3@",
           "name": "Clara /Sample/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "parent",
           "family": "@F1@",
           "pedigree": "birth",
-          "via_pedigree": ""
+          "via_pedigree": null
         },
         {
           "xref": "@I5@",
           "name": "Earl /Placeholder/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "parent",
           "family": "@F2@",
           "pedigree": "adopted",
-          "via_pedigree": ""
+          "via_pedigree": null
         },
         {
           "xref": "@I6@",
           "name": "Faye /Placeholder/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "parent",
           "family": "@F2@",
           "pedigree": "adopted",
-          "via_pedigree": ""
+          "via_pedigree": null
         },
         {
           "xref": "@I4@",
           "name": "Dora /Example/",
           "birth": "1922",
-          "death": "",
+          "death": null,
           "living": true,
           "relationship": "sibling",
           "family": "@F1@",
-          "pedigree": "",
-          "via_pedigree": ""
+          "pedigree": null,
+          "via_pedigree": null
         },
         {
           "xref": "@I8@",
           "name": "Hal /Example/",
           "birth": "1930",
-          "death": "",
+          "death": null,
           "living": true,
           "relationship": "half-sibling",
           "family": "@F5@",
-          "pedigree": "",
-          "via_pedigree": ""
+          "pedigree": null,
+          "via_pedigree": null
         },
         {
           "xref": "@I9@",
           "name": "Ivan /Sample/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "spouse",
           "family": "@F3@",
-          "pedigree": "",
-          "via_pedigree": ""
+          "pedigree": null,
+          "via_pedigree": null
         },
         {
           "xref": "@I11@",
           "name": "Karl /Placeholder/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "spouse",
           "family": "@F4@",
-          "pedigree": "",
-          "via_pedigree": ""
+          "pedigree": null,
+          "via_pedigree": null
         },
         {
           "xref": "@I10@",
           "name": "Jill /Sample/",
           "birth": "1945",
-          "death": "",
+          "death": null,
           "living": true,
           "relationship": "child",
           "family": "@F3@",
           "pedigree": "birth",
-          "via_pedigree": ""
+          "via_pedigree": null
         },
         {
           "xref": "@I12@",
           "name": "Lena /Placeholder/",
-          "birth": "",
-          "death": "",
+          "birth": null,
+          "death": null,
           "living": true,
           "relationship": "child",
           "family": "@F4@",
           "pedigree": "foster",
-          "via_pedigree": ""
+          "via_pedigree": null
         }
       ]
     }

@@ -5,8 +5,8 @@
   "stamped": false,
   "stamped_from": null,
   "xref": "@I1@",
-  "name": 2,
-  "position": 1,
+  "position": 2,
+  "new_position": 1,
   "before": [
     "1 NAME Adaline /Sample/ Jr",
     "2 TYPE aka",

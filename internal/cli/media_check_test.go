@@ -180,9 +180,9 @@ func TestMediaCheckCropUnchecked(t *testing.T) {
 		"ok\t@O2@\tline 22\tphotos/notes.png\n" +
 		"url\t@O3@\tline 25\thttps://example.com/ada.png\n" +
 		"crop-unchecked\t@I1@\t@O1@\tphotos/gone.png\tleft 10 top 0\tmissing\n" +
-		"crop-unchecked\t@I1@\t@O2@\tphotos/notes.png\tleft 0 top 5\tnot an image\n" +
+		"crop-unchecked\t@I1@\t@O2@\tphotos/notes.png\tleft 0 top 5\tnot-an-image\n" +
 		"crop-unchecked\t@S1@\t@O3@\thttps://example.com/ada.png\tleft 0 top 0\turl\n" +
-		"crop-unchecked\t@S1@\t@O9@\t\tleft 0 top 0\tno media record\n"
+		"crop-unchecked\t@S1@\t@O9@\t\tleft 0 top 0\tno-media-record\n"
 	if stdout != want {
 		t.Errorf("stdout =\n%s\nwant\n%s", stdout, want)
 	}
@@ -197,9 +197,9 @@ func TestMediaCheckCropUnchecked(t *testing.T) {
 		if crop.Image != nil {
 			t.Errorf("unchecked crop %+v has an image size", crop)
 		}
-		reasons = append(reasons, crop.Reason)
+		reasons = append(reasons, string(crop.Reason))
 	}
-	if got := strings.Join(reasons, ","); got != "missing,not an image,url,no media record" {
+	if got := strings.Join(reasons, ","); got != "missing,not-an-image,url,no-media-record" {
 		t.Errorf("reasons = %s", got)
 	}
 }

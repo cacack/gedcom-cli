@@ -4,12 +4,18 @@
   "written": true,
   "stamped": false,
   "stamped_from": null,
-  "records": "TMP/006/records.ged",
+  "fragment": "TMP/006/records.ged",
   "replaced": [
-    "@I1@"
+    {
+      "xref": "@I1@",
+      "type": "INDI"
+    }
   ],
   "added": [
-    "@I9@"
+    {
+      "xref": "@I9@",
+      "type": "INDI"
+    }
   ],
   "unchanged": [],
   "counts": {

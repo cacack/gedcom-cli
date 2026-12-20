@@ -41,15 +41,16 @@ type fanReport struct {
 
 // fanSegment is one segment of a fan chart, numbered as in an Ahnentafel: the
 // person is 1, the father of n is 2n and the mother 2n+1. An empty segment,
-// one whose ancestor is not in the file, has no xref.
+// one whose ancestor is not in the file, has no xref and no person, and is
+// drawn but not in JSON.
 type fanSegment struct {
-	No         int    `json:"no"`
-	Generation int    `json:"generation"`
-	XRef       string `json:"xref"`
-	Name       string `json:"name"`
-	Birth      string `json:"birth"`
-	Death      string `json:"death"`
-	Living     bool   `json:"living"`
+	No         int       `json:"number"`
+	Generation int       `json:"generation"`
+	XRef       string    `json:"xref"`
+	Name       optString `json:"name"`
+	Birth      optString `json:"birth"`
+	Death      optString `json:"death"`
+	Living     bool      `json:"living"`
 	person     *gedcom.Individual
 }
 
@@ -94,9 +95,10 @@ not drawn. When a person has more than one birth family, the first in FAMC
 order is drawn.
 
 --format json writes the segments instead of SVG, under "segments", in
-number order, empty ones included: each has no, generation (0 for the person), xref, name,
-birth and death (dates as written) and living. An empty segment's xref and
-name are "".
+number order: each has number, generation (0 for the person), xref, name,
+birth and death (dates as written, null when absent) and living. An empty
+segment is left out, as chart pedigree leaves out an unknown ancestor, so a
+gap in the numbers is a gap in the research.
 
 With --redact-living a presumed-living person's segment reads Living, with
 no dates.
@@ -106,7 +108,7 @@ no dates.
   gedcom chart fan family.ged I1 | rsvg-convert -f pdf -o fan.pdf
   gedcom chart fan --generations 6 --arc 360 --color line family.ged I1 -o fan.svg
   gedcom --redact-living chart fan family.ged I1 -o fan.svg
-  gedcom chart fan --format json family.ged I1 | jq '[.segments[] | select(.xref == "") | .no]'`,
+  gedcom chart fan --format json family.ged I1 | jq '[.segments[] | select(.living | not) | .number]'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -149,7 +151,8 @@ no dates.
 			rings := generations + 1 // the person's disk, then a ring per generation
 			segments := fanSegments(doc, person, rings, living)
 			if format == formatJSON {
-				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, fanReport{Segments: segments}) })
+				known := slices.DeleteFunc(slices.Clone(segments), func(s *fanSegment) bool { return s.person == nil })
+				return writeChart(cmd, args[0], func(w io.Writer) error { return writeJSON(w, fanReport{Segments: known}) })
 			}
 			layout := newFanLayout(float64(arc), rings)
 			return writeChart(cmd, args[0], func(w io.Writer) error { return layout.writeSVG(w, segments, color) })
@@ -182,7 +185,7 @@ func fanSegments(doc *gedcom.Document, person *gedcom.Individual, rings int, liv
 			}
 		}
 		if i := s.person; i != nil {
-			s.XRef, s.Name, s.Living = i.XRef, i.FullName(), living[i]
+			s.XRef, s.Name, s.Living = i.XRef, optString(i.FullName()), living[i]
 			s.Birth, s.Death = eventDate(i.BirthEvent()), eventDate(i.DeathEvent())
 		}
 	}
@@ -292,7 +295,7 @@ type fanText struct {
 
 // text is the lines segment s is labeled with, each fitted to the segment.
 func (l fanLayout) text(s *fanSegment) []fanText {
-	name := s.Name
+	name := string(s.Name)
 	if name == "" {
 		name = s.XRef
 	}
@@ -444,7 +447,7 @@ func (l fanLayout) writeSVG(w io.Writer, segments []*fanSegment, color string) e
 `, num(l.width), num(l.height))
 	title := "Fan chart"
 	if name := segments[0].Name; name != "" {
-		title += " · " + name
+		title += " · " + string(name)
 	}
 	fmt.Fprintf(&s, "<title>%s</title>\n", svgText(title))
 	s.WriteString("<rect width=\"100%\" height=\"100%\" fill=\"#ffffff\"/>\n")

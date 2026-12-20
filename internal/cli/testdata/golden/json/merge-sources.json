@@ -13,19 +13,22 @@
           "tag": "PUBL",
           "lines": [
             "1 PUBL Example Press"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "REPO",
           "lines": [
             "1 REPO @R2@"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "NOTE",
           "lines": [
             "1 NOTE Indexed copy"
-          ]
+          ],
+          "conflict": false
         }
       ],
       "folded": [],
@@ -34,33 +37,39 @@
           "tag": "TITL",
           "lines": [
             "1 TITL Example parish register"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "AUTH",
           "lines": [
             "1 AUTH Example Parish"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "_APID",
           "lines": [
             "1 _APID 1,1234::0"
-          ]
+          ],
+          "conflict": false
         }
       ],
       "repointed": [
         {
-          "xref": "@I1@",
-          "path": "INDI.BIRT.SOUR"
+          "from": "@I1@",
+          "path": "INDI.BIRT.SOUR",
+          "to": "@S1@"
         },
         {
-          "xref": "@I2@",
-          "path": "INDI.SOUR"
+          "from": "@I2@",
+          "path": "INDI.SOUR",
+          "to": "@S1@"
         },
         {
-          "xref": "@N1@",
-          "path": "NOTE.SOUR"
+          "from": "@N1@",
+          "path": "NOTE.SOUR",
+          "to": "@S1@"
         }
       ],
       "collapsed": [],

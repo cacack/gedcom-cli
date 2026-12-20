@@ -22,8 +22,8 @@ type nameReport struct {
 	XRef string `json:"xref"`
 	// Name is the position addressed; Position is the name's position in
 	// the output.
-	Name     int            `json:"name"`
-	Position int            `json:"position"`
+	Name     int            `json:"position"`
+	Position int            `json:"new_position"`
 	Before   []string       `json:"before"`
 	After    []string       `json:"after"`
 	Counts   severityCounts `json:"counts"`
@@ -77,7 +77,8 @@ IMMIGRANT, MAIDEN, MARRIED, PROFESSIONAL or OTHER; 5.5.1 takes any text),
 writes nothing and exits 1, with those findings reported.
 
 The report gives the name's lines before and after the edit, joined with
-" | ". An xref that is not an individual, or a position the person has no
+" | " (JSON "before" and "after", with the name's position as given and its
+new_position after --move-to). An xref that is not an individual, or a position the person has no
 name at, is an error and nothing is written. With --redact-living, the lines
 of a presumed-living person read Living; the file written is not redacted.
 

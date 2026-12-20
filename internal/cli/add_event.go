@@ -32,8 +32,8 @@ type addEventReport struct {
 	Table string `json:"table"`
 	// Added is the number of events added, Citations the SOUR lines under
 	// them.
-	Added          int          `json:"added"`
-	Citations      int          `json:"citations"`
+	Added          int          `json:"events_added"`
+	Citations      int          `json:"citations_added"`
 	RecordsChanged int          `json:"records_changed"`
 	Events         []tableEvent `json:"events"`
 	// Refused is each event not added because its record has an event of
@@ -53,17 +53,19 @@ type tableEvent struct {
 	// Rows are the table lines of the event's rows.
 	Rows []int `json:"rows"`
 	// Existing, for a refused event, is the input line of the record's
-	// first event of that tag, or 0 when an earlier event of the table
-	// added it. It is 0 for an added event.
-	Existing int `json:"existing"`
+	// first event of that tag, or 0 (null in JSON) when it is not in the
+	// input; ExistingRows are then the table lines of the earlier event of
+	// the table that added it. Both are empty for an added event.
+	Existing     optInt `json:"existing_line"`
+	ExistingRows []int  `json:"existing_rows"`
 
 	record *gedcom.Record
 }
 
 // eventCitation is a SOUR line under an added event, and its PAGE.
 type eventCitation struct {
-	Source string `json:"source"`
-	Page   string `json:"page,omitempty"`
+	Source string    `json:"source"`
+	Page   optString `json:"page"`
 }
 
 func newAddEventCmd() *cobra.Command {
@@ -107,8 +109,9 @@ long page is continued on CONC lines in a 5.x file.
 
 An event is refused when its record already has a level-1 line of that tag,
 in the input or added by an earlier event of the table: the report names it
-and the input line of the event already there, and the other events are
-still added. --repeat adds it anyway, as a second event of that tag.
+and the input line of the event already there (JSON existing_line), or the
+table rows of the earlier event (JSON existing_rows), and the other events
+are still added. --repeat adds it anyway, as a second event of that tag.
 
 The command decides nothing: whether a tag is an event the record can hold
 is gedcom-go's grammar check to say. Before writing, the output is validated
@@ -119,8 +122,11 @@ line is written exactly as it was read, so a table with no rows writes the
 file byte-identical.
 
 The report gives the events added, the citations under them and the records
-changed, then one line per event: added or refused, the record, tag, date,
-number of citations and table rows. With --redact-living, the date and pages
+changed (JSON events_added, citations_added and records_changed), then one
+line per event: added or refused, the record, tag, date, number of citations
+and table rows (JSON "events" and "refused", each with xref, tag, date,
+citations, each a source and page, null when none, rows, existing_line and
+existing_rows). With --redact-living, the date and pages
 of an event of a presumed-living person read Living, as does a finding about
 one; the file written is not redacted.
 
@@ -299,23 +305,28 @@ func addEvents(in, tableName string, table []eventRow, repeat bool, opts livingO
 	before := validationKeys(doc)
 	report := &addEventReport{Events: []tableEvent{}, Refused: []tableEvent{}, Findings: []finding{}}
 
-	// added is, per record, the tags an earlier event of the table added.
-	added := map[*gedcom.Record]map[string]bool{}
+	// added is, per record, the tags an earlier event of the table added,
+	// each with that event's table lines.
+	added := map[*gedcom.Record]map[string][]int{}
 	changed := map[*gedcom.Record]bool{}
 	for _, e := range events {
 		existing := e.record.Find(e.Tag)
-		if !repeat && (existing != nil || added[e.record][e.Tag]) {
-			if existing != nil {
-				e.Existing = existing.LineNumber
+		rows, byTable := added[e.record][e.Tag]
+		if !repeat && (existing != nil || byTable) {
+			// An event the table added is found too, with no line number.
+			if byTable {
+				e.ExistingRows = rows
+			} else {
+				e.Existing = optInt(existing.LineNumber)
 			}
 			report.Refused = append(report.Refused, e)
 			continue
 		}
 		addEvent(e, version)
 		if added[e.record] == nil {
-			added[e.record] = map[string]bool{}
+			added[e.record] = map[string][]int{}
 		}
-		added[e.record][e.Tag] = true
+		added[e.record][e.Tag] = e.Rows
 		changed[e.record] = true
 		report.Events = append(report.Events, e)
 		report.Citations += len(e.Citations)
@@ -364,7 +375,7 @@ func groupEvents(doc *gedcom.Document, tableName string, table []eventRow, versi
 			fail("%v", err)
 			continue
 		}
-		cite := eventCitation{Page: row.page}
+		cite := eventCitation{Page: optString(row.page)}
 		if row.source != "" {
 			sources, err := findRecords(doc, []string{row.source})
 			if err != nil {
@@ -382,7 +393,7 @@ func groupEvents(doc *gedcom.Document, tableName string, table []eventRow, versi
 		if !ok {
 			i = len(events)
 			index[k] = i
-			events = append(events, tableEvent{XRef: k.record.XRef, Tag: k.tag, Date: k.date, Citations: []eventCitation{}, record: k.record})
+			events = append(events, tableEvent{XRef: k.record.XRef, Tag: k.tag, Date: k.date, Citations: []eventCitation{}, ExistingRows: []int{}, record: k.record})
 		}
 		e := &events[i]
 		e.Rows = append(e.Rows, row.line)
@@ -412,7 +423,7 @@ func addEvent(e tableEvent, version gedcom.Version) {
 		sour := &gedcom.Tag{Level: 2, Tag: "SOUR", Value: c.Source}
 		record.Tags = append(record.Tags, sour)
 		if c.Page != "" {
-			record.SetChild(sour, "PAGE", c.Page, version)
+			record.SetChild(sour, "PAGE", string(c.Page), version)
 		}
 	}
 }

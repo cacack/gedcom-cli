@@ -181,7 +181,7 @@ func TestChartPedigreeJSON(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "charts", &charts); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(charts) != 1 || charts[0].From != nil {
+	if len(charts) != 1 || charts[0].Continues != nil {
 		t.Fatalf("charts = %+v, want chart 1 only", charts)
 	}
 	byNo := map[int]*pedigreeBox{}

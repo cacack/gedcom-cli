@@ -6,10 +6,12 @@
   "stamped_from": null,
   "objects": [
     {
-      "to": "@F1@",
+      "from": "@F1@",
       "object": "@O1@",
-      "path": "photos/ada.jpg",
-      "action": "linked"
+      "file": "photos/ada.jpg",
+      "action": "linked",
+      "source": null,
+      "citation": null
     }
   ]
 }

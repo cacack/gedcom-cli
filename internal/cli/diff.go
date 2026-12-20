@@ -15,31 +15,34 @@ import (
 // xrefs, types and GEDCOM lines. Every list is non-nil, so that none is [] in
 // JSON.
 type diffReport struct {
-	Old     string        `json:"old"`
-	New     string        `json:"new"`
-	Added   []diffRecord  `json:"added"`
-	Removed []diffRecord  `json:"removed"`
+	Old     string        `json:"old_file"`
+	New     string        `json:"new_file"`
+	Added   []recordRef   `json:"added"`
+	Removed []recordRef   `json:"removed"`
 	Changed []diffChanged `json:"changed"`
 	Header  *diffChanged  `json:"header"`
 }
 
-type diffRecord struct {
-	XRef string `json:"xref"`
-	Type string `json:"type"`
+// recordRef names a record by its xref and type: "" (null in JSON) and HEAD
+// for the header.
+type recordRef struct {
+	XRef optString `json:"xref"`
+	Type string    `json:"type"`
 }
 
 // diffChanged is a record both files have whose meaning differs, or the
 // header. Redacted is set, and Changes empty, when --redact-living hides it.
 type diffChanged struct {
-	diffRecord
+	recordRef
 	Redacted bool       `json:"redacted"`
 	Changes  []diffHunk `json:"changes"`
 }
 
-// diffHunk is one library LineChange: the lines under one parent structure
-// that only the old file has, and those only the new file has.
+// diffHunk is one library LineChange: the lines under one parent structure,
+// named by its tag path from the record's type, that only the old file has,
+// and those only the new file has.
 type diffHunk struct {
-	Path    []string   `json:"path"`
+	Path    string     `json:"path"`
 	Removed []diffLine `json:"removed"`
 	Added   []diffLine `json:"added"`
 }
@@ -90,11 +93,11 @@ structure whose own value changed; one with only removals or additions is
 whole structures with every line under them. Files with no difference print
 "no differences".
 
---format json prints one object with old, new, added, removed, changed and
-header (null when not compared or equal; its xref is ""). Each change has
-path, removed and added, and each line has line and text. path is the tags
-below the record, without its type: ["BIRT"] is printed "in INDI > BIRT", and
-[] is the record's own lines.
+--format json prints one object with old_file, new_file, added, removed,
+changed and header (null when not compared or equal; its xref is null). Each
+change has path, removed and added, and each line has line and text. path is
+the tag path of the structure, as 'gedcom list <file> tags' prints it:
+INDI.BIRT is printed "in INDI > BIRT", and INDI is the record's own lines.
 
 Differences are not a failure: diff exits 0 whether or not it finds any. With
 --redact-living, a changed record that is hidden in either file is listed with
@@ -165,15 +168,15 @@ func newDiffReport(oldPath, newPath string, d *gedcom.DocumentDiff, hidden func(
 	report := diffReport{
 		Old:     inputName(oldPath),
 		New:     inputName(newPath),
-		Added:   make([]diffRecord, 0, len(d.Added)),
-		Removed: make([]diffRecord, 0, len(d.Removed)),
+		Added:   make([]recordRef, 0, len(d.Added)),
+		Removed: make([]recordRef, 0, len(d.Removed)),
 		Changed: make([]diffChanged, 0, len(d.Modified)),
 	}
 	for _, r := range d.Added {
-		report.Added = append(report.Added, diffRecord{XRef: r.XRef, Type: string(r.Type)})
+		report.Added = append(report.Added, recordRef{XRef: optString(r.XRef), Type: string(r.Type)})
 	}
 	for _, r := range d.Removed {
-		report.Removed = append(report.Removed, diffRecord{XRef: r.XRef, Type: string(r.Type)})
+		report.Removed = append(report.Removed, recordRef{XRef: optString(r.XRef), Type: string(r.Type)})
 	}
 	for _, m := range d.Modified {
 		report.Changed = append(report.Changed, newDiffChanged(m, hidden(m.Old) || hidden(m.New)))
@@ -186,13 +189,13 @@ func newDiffReport(oldPath, newPath string, d *gedcom.DocumentDiff, hidden func(
 }
 
 func newDiffChanged(m *gedcom.RecordDiff, redacted bool) diffChanged {
-	c := diffChanged{diffRecord: diffRecord{XRef: m.XRef, Type: string(m.Type)}, Redacted: redacted, Changes: []diffHunk{}}
+	c := diffChanged{recordRef: recordRef{XRef: optString(m.XRef), Type: string(m.Type)}, Redacted: redacted, Changes: []diffHunk{}}
 	if redacted {
 		return c
 	}
 	for _, change := range m.Changes {
 		c.Changes = append(c.Changes, diffHunk{
-			Path:    append([]string{}, change.Path...),
+			Path:    strings.Join(append([]string{string(m.Type)}, change.Path...), "."),
 			Removed: diffLines(change.Removed),
 			Added:   diffLines(change.Added),
 		})
@@ -248,7 +251,7 @@ func writeDiffText(w io.Writer, report diffReport) error {
 			printf("  %s\n", redactedValue)
 		}
 		for _, h := range c.Changes {
-			printf("  in %s\n", strings.Join(append([]string{c.Type}, h.Path...), " > "))
+			printf("  in %s\n", strings.ReplaceAll(h.Path, ".", " > "))
 			for _, l := range h.Removed {
 				printf("  - line %d: %s\n", l.Line, l.Text)
 			}

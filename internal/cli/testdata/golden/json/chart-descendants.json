@@ -1,7 +1,7 @@
 {
   "boxes": [
     {
-      "no": "1",
+      "daboville": "1",
       "generation": 0,
       "xref": "@I1@",
       "name": "Hal /Example/",
@@ -21,14 +21,14 @@
             "see": null
           },
           "children": [
-            "1.1",
-            "1.2"
+            "@I3@",
+            "@I4@"
           ]
         }
       ]
     },
     {
-      "no": "1.1",
+      "daboville": "1.1",
       "generation": 1,
       "xref": "@I3@",
       "name": "Dan /Example/",
@@ -48,13 +48,13 @@
             "see": null
           },
           "children": [
-            "1.1.1"
+            "@I7@"
           ]
         }
       ]
     },
     {
-      "no": "1.1.1",
+      "daboville": "1.1.1",
       "generation": 2,
       "xref": "@I7@",
       "name": "Bob /Example/",
@@ -68,30 +68,32 @@
           "spouse": {
             "xref": "@I8@",
             "name": "Cora /Sample/",
-            "birth": "",
-            "death": "",
+            "birth": null,
+            "death": null,
             "living": false,
-            "see": "1.2.1"
+            "see": {
+              "daboville": "1.2.1"
+            }
           },
           "children": [
-            "1.1.1.1"
+            "@I9@"
           ]
         }
       ]
     },
     {
-      "no": "1.1.1.1",
+      "daboville": "1.1.1.1",
       "generation": 3,
       "xref": "@I9@",
       "name": "Ann /Example/",
       "birth": "1990",
-      "death": "",
+      "death": null,
       "living": true,
       "see": null,
       "families": []
     },
     {
-      "no": "1.2",
+      "daboville": "1.2",
       "generation": 1,
       "xref": "@I4@",
       "name": "Gina /Example/",
@@ -111,13 +113,13 @@
             "see": null
           },
           "children": [
-            "1.2.1"
+            "@I8@"
           ]
         }
       ]
     },
     {
-      "no": "1.2.1",
+      "daboville": "1.2.1",
       "generation": 2,
       "xref": "@I8@",
       "name": "Cora /Sample/",
@@ -131,26 +133,30 @@
           "spouse": {
             "xref": "@I7@",
             "name": "Bob /Example/",
-            "birth": "",
-            "death": "",
+            "birth": null,
+            "death": null,
             "living": false,
-            "see": "1.1.1"
+            "see": {
+              "daboville": "1.1.1"
+            }
           },
           "children": [
-            "1.2.1.1"
+            "@I9@"
           ]
         }
       ]
     },
     {
-      "no": "1.2.1.1",
+      "daboville": "1.2.1.1",
       "generation": 3,
       "xref": "@I9@",
       "name": "Ann /Example/",
-      "birth": "",
-      "death": "",
+      "birth": null,
+      "death": null,
       "living": true,
-      "see": "1.1.1.1",
+      "see": {
+        "daboville": "1.1.1.1"
+      },
       "families": []
     }
   ]

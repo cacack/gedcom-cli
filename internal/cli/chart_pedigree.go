@@ -24,9 +24,9 @@ const minPedigreeGenerations, maxPedigreeGenerations = 1, 9
 // pedigreeChart is one numbered chart of chart pedigree: its boxes in
 // Ahnentafel order, and the box of an earlier chart it continues.
 type pedigreeChart struct {
-	Chart int            `json:"chart"`
-	From  *pedigreeRef   `json:"from"`
-	Boxes []*pedigreeBox `json:"boxes"`
+	Chart     int            `json:"chart"`
+	Continues *pedigreeRef   `json:"continues"`
+	Boxes     []*pedigreeBox `json:"boxes"`
 }
 
 // pedigreeReport is chart pedigree's JSON.
@@ -37,22 +37,22 @@ type pedigreeReport struct {
 // pedigreeRef names a box: its chart and its number on that chart.
 type pedigreeRef struct {
 	Chart int `json:"chart"`
-	No    int `json:"no"`
+	No    int `json:"number"`
 }
 
 // pedigreeBox is one box of a chart, numbered as in an Ahnentafel: the person
 // is 1, the father of n is 2n and the mother 2n+1. A repeated ancestor's box
 // has only its xref, name and See.
 type pedigreeBox struct {
-	No            int          `json:"no"`
+	No            int          `json:"number"`
 	XRef          string       `json:"xref"`
-	Name          string       `json:"name"`
-	Birth         string       `json:"birth"`
-	BirthPlace    string       `json:"birth_place"`
-	Death         string       `json:"death"`
-	DeathPlace    string       `json:"death_place"`
-	Marriage      string       `json:"marriage"`
-	MarriagePlace string       `json:"marriage_place"`
+	Name          optString    `json:"name"`
+	Birth         optString    `json:"birth"`
+	BirthPlace    optString    `json:"birth_place"`
+	Death         optString    `json:"death"`
+	DeathPlace    optString    `json:"death_place"`
+	Marriage      optString    `json:"marriage"`
+	MarriagePlace optString    `json:"marriage_place"`
 	Living        bool         `json:"living"`
 	ContinuedOn   *int         `json:"continued_on"`
 	See           *pedigreeRef `json:"see"`
@@ -102,10 +102,12 @@ not drawn. When a person has more than one birth family, the first in FAMC
 order is drawn.
 
 --format json writes the charts' data instead of SVG: "charts", a list of
-charts, each with chart, from (null or chart and no) and boxes; each box has no,
-xref, name, birth, birth_place, death, death_place, marriage,
-marriage_place, living, continued_on (null or a chart) and see (null or
-chart and no). Without --continuations only chart 1 is written, to stdout or -o.
+charts, each with chart, continues (null, or the chart and number of the box
+it continues) and boxes; each box has number, xref, name, birth, birth_place,
+death, death_place, marriage, marriage_place (as written, null when absent),
+living, continued_on (null or a chart) and see (null, or the chart and number
+of the full box). An unknown ancestor has no box. Without --continuations only
+chart 1 is written, to stdout or -o.
 
 With --redact-living a presumed-living person's box reads Living, with no
 dates or places.
@@ -115,7 +117,7 @@ dates or places.
   gedcom chart pedigree family.ged I1 | rsvg-convert -f pdf -o chart.pdf
   gedcom chart pedigree --generations 4 --continuations family.ged I1 -o charts/
   gedcom --redact-living chart pedigree family.ged I1 -o chart.svg
-  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.charts[].from'`,
+  gedcom chart pedigree --format json --continuations family.ged I1 | jq '.charts[].continues'`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -224,14 +226,14 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, columns int
 				}
 				people[no] = parent
 				if ref, ok := seen[parent]; ok {
-					c.Boxes = append(c.Boxes, &pedigreeBox{No: no, XRef: parent.XRef, Name: parent.FullName(), Living: living[parent], See: &ref, sex: parent.Sex})
+					c.Boxes = append(c.Boxes, &pedigreeBox{No: no, XRef: parent.XRef, Name: optString(parent.FullName()), Living: living[parent], See: &ref, sex: parent.Sex})
 					continue
 				}
 				seen[parent] = pedigreeRef{Chart: c.Chart, No: no}
 				parentBox := pedigreeBoxOf(no, parent, living)
 				if !married {
 					marriage := fam.MarriageEvent()
-					parentBox.Marriage, parentBox.MarriagePlace = eventDate(marriage), marriage.PlaceName()
+					parentBox.Marriage, parentBox.MarriagePlace = eventDate(marriage), optString(marriage.PlaceName())
 					married = true
 				}
 				c.Boxes = append(c.Boxes, parentBox)
@@ -251,7 +253,7 @@ func pedigreeCharts(doc *gedcom.Document, person *gedcom.Individual, columns int
 			root := *box
 			from := &pedigreeRef{Chart: c.Chart, No: box.No}
 			root.No, root.ContinuedOn, root.from = 1, nil, from
-			queue = append(queue, pending{&pedigreeChart{Chart: next, From: from}, &root, people[box.No]})
+			queue = append(queue, pending{&pedigreeChart{Chart: next, Continues: from}, &root, people[box.No]})
 		}
 	}
 	return charts
@@ -262,11 +264,11 @@ func pedigreeBoxOf(no int, i *gedcom.Individual, living map[*gedcom.Individual]b
 	return &pedigreeBox{
 		No:         no,
 		XRef:       i.XRef,
-		Name:       i.FullName(),
+		Name:       optString(i.FullName()),
 		Birth:      eventDate(i.BirthEvent()),
-		BirthPlace: i.BirthPlace(),
+		BirthPlace: optString(i.BirthPlace()),
 		Death:      eventDate(i.DeathEvent()),
-		DeathPlace: i.DeathPlace(),
+		DeathPlace: optString(i.DeathPlace()),
 		Living:     living[i],
 		sex:        i.Sex,
 	}
@@ -320,22 +322,22 @@ const (
 // pedigreeLines are a box's lines of text: name, then birth, death and
 // marriage as the file holds them, then a note naming another box or chart.
 func (b *pedigreeBox) lines() (name string, facts []string, note string) {
-	name = b.Name
+	name = string(b.Name)
 	if name == "" {
 		name = b.XRef
 	}
 	if b.See != nil {
 		return name, nil, fmt.Sprintf("see chart %d, no. %d", b.See.Chart, b.See.No)
 	}
-	for _, f := range [][3]string{{"b.", b.Birth, b.BirthPlace}, {"d.", b.Death, b.DeathPlace}, {"m.", b.Marriage, b.MarriagePlace}} {
+	for _, f := range [][3]optString{{"b.", b.Birth, b.BirthPlace}, {"d.", b.Death, b.DeathPlace}, {"m.", b.Marriage, b.MarriagePlace}} {
 		var parts []string
 		for _, s := range f[1:] {
 			if s != "" {
-				parts = append(parts, s)
+				parts = append(parts, string(s))
 			}
 		}
 		if len(parts) > 0 {
-			facts = append(facts, f[0]+" "+strings.Join(parts, ", "))
+			facts = append(facts, string(f[0])+" "+strings.Join(parts, ", "))
 		}
 	}
 	switch {
@@ -385,8 +387,8 @@ func writePedigreeSVG(w io.Writer, c *pedigreeChart, columns int) error {
 <svg xmlns="http://www.w3.org/2000/svg" width="%[1]g" height="%[2]g" viewBox="0 0 %[1]g %[2]g" font-family="Helvetica, Arial, sans-serif" font-size="10">
 `, totalW, totalH)
 	title := "Pedigree chart " + strconv.Itoa(c.Chart)
-	if c.From != nil {
-		title += fmt.Sprintf(" · from chart %d, no. %d", c.From.Chart, c.From.No)
+	if c.Continues != nil {
+		title += fmt.Sprintf(" · from chart %d, no. %d", c.Continues.Chart, c.Continues.No)
 	}
 	fmt.Fprintf(&s, "<title>%s</title>\n", svgText(title))
 	fmt.Fprintf(&s, "<rect width=\"100%%\" height=\"100%%\" fill=\"#ffffff\"/>\n")

@@ -22,38 +22,11 @@ const (
 	glossaryHeading = "## JSON keys"
 )
 
-// glossaryExceptions are the keys that have more than one type today, each
+// glossaryExceptions are keys that have more than one type for now, each
 // with the issue that gives it one. Their glossary rows describe every type
 // they have; the test checks that they are there, and fails once one has a
-// single type that fits its row.
-var glossaryExceptions = map[string]string{
-	// #195: one name and one type per key.
-	"a":         "#195", // an individual in duplicates' pairs, xrefs in its groups
-	"added":     "#195", // xrefs, a count or diff's records
-	"after":     "#195", // a line in fold-publ, lines in edit-name
-	"b":         "#195", // as a
-	"before":    "#195", // as after
-	"children":  "#195", // a count, xrefs, numbers or lines
-	"citations": "#195", // a count, or add-event's citations of an event
-	"drop":      "#195", // an xref in the merge commands, a position in fold-event
-	"dropped":   "#195", // a count, pointers, lines or a header value
-	"families":  "#195", // a count, xrefs or families
-	"from":      "#195", // an xref, or a box in chart pedigree
-	"header":    "#195", // a path in put-header, a change in diff
-	"keep":      "#195", // as drop
-	"kept":      "#195", // lines, a CHAN or a header value
-	"lines":     "#195", // text lines or line numbers
-	"moved":     "#195", // a count or substructures
-	"name":      "#195", // a name, or a position in edit-name
-	"no":        "#195", // a number in chart pedigree and fan, a string in chart descendants
-	"path":      "#195", // a dotted tag path, or its tags in diff
-	"records":   "#195", // a count, a path, xrefs or get's records
-	"removed":   "#195", // a count, lines or diff's records
-	"replaced":  "#195", // xrefs in put, a flag in put-header
-	"rows":      "#195", // row numbers in add-event, rows in move-value
-	"see":       "#195", // a box in chart pedigree, a number in chart descendants
-	"unmatched": "#195", // places in places apply, table lines in move-value
-}
+// single type that fits its row. It is empty: every key has one type.
+var glossaryExceptions = map[string]string{}
 
 // glossaryEntry is one key's row: its type, and the line it is on.
 type glossaryEntry struct {

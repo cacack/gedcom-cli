@@ -50,7 +50,7 @@ type mergedPart struct {
 	// repeat: it flags one fact stated two ways (two BIRT) and two facts
 	// (two OCCU) alike, for the user to tell apart. It is deliberately not
 	// narrowed to tags GEDCOM allows once, which would leave out BIRT.
-	Conflict bool `json:"conflict,omitempty"`
+	Conflict bool `json:"conflict"`
 }
 
 // mergedFold is one substructure of the dropped record folded into the kept
@@ -73,17 +73,11 @@ type mergedConflict struct {
 	Kept  []string `json:"kept"`
 }
 
-// mergeRef is one pointer that named the dropped record.
-type mergeRef struct {
-	XRef string `json:"xref"`
-	Path string `json:"path"`
-}
-
 // familyCandidate is a set of families the kept person is a spouse in with
 // the same partner: candidates for merge families, not merged.
 type familyCandidate struct {
 	Partner  string   `json:"partner"`
-	Families []string `json:"families"`
+	Families []string `json:"xrefs"`
 }
 
 type mergeReport struct {
@@ -92,8 +86,8 @@ type mergeReport struct {
 	Moved        []mergedPart `json:"moved"`
 	Folded       []mergedFold `json:"folded"`
 	Deduplicated []mergedPart `json:"deduplicated"`
-	Repointed    []mergeRef   `json:"repointed"`
-	Collapsed    []mergeRef   `json:"collapsed"`
+	Repointed    []pointer    `json:"repointed"`
+	Collapsed    []pointer    `json:"collapsed"`
 	// Candidates is set by merge people only.
 	Candidates *[]familyCandidate `json:"candidates,omitempty"`
 	// Dropped is set by merge sources, merge repositories and merge media
@@ -209,6 +203,7 @@ The report lists, one per line and tab-separated:
   candidate     partner, families
                               families keep is now a spouse in with the same
                               partner: candidates for merge families, not merged
+                              (JSON "candidates", each with partner and xrefs)
 
 A substructure's lines are joined with " | ". With --redact-living, those of a
 merge involving a presumed-living person read Living; the file written is not
@@ -427,7 +422,11 @@ twice) is reported, by argument or by line, and nothing is written.
 
 The report then lists each pair's lines in turn, each line starting with the
 pair's keep and drop. --format json gives one object for the file written,
-whose "merges" holds a report per pair, for a single pair too.
+whose "merges" holds a report per pair, for a single pair too: keep, drop,
+and a list for each kind of line, moved (each with tag, lines and conflict,
+true or false), folded (tag, lines and into), deduplicated, repointed and
+collapsed (pointers, each with from, path and to, as 'gedcom delete' lists
+them), and the lists of the command's own.
 
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
@@ -758,8 +757,8 @@ func newMergeReport(doc *gedcom.Document, kind mergeKind, keep *gedcom.Record, r
 		Moved:        make([]mergedPart, 0, len(r.Moved)),
 		Folded:       make([]mergedFold, 0, len(r.Folded)),
 		Deduplicated: make([]mergedPart, 0, len(r.Deduplicated)),
-		Repointed:    mergeRefs(r.Repointed),
-		Collapsed:    mergeRefs(r.Collapsed),
+		Repointed:    mergePointers(r.Repointed, r.Keep),
+		Collapsed:    mergePointers(r.Collapsed, r.Keep),
 	}
 	for _, s := range r.Moved {
 		part := newMergedPart(s, redact)
@@ -815,10 +814,12 @@ func newMergedPart(s merge.Substructure, redact bool) mergedPart {
 	return part
 }
 
-func mergeRefs(refs []gedcom.Reference) []mergeRef {
-	out := make([]mergeRef, 0, len(refs))
+// mergePointers are refs, the pointers that named the dropped record, as
+// pointers to keep.
+func mergePointers(refs []gedcom.Reference, keep string) []pointer {
+	out := make([]pointer, 0, len(refs))
 	for _, ref := range refs {
-		out = append(out, mergeRef{XRef: ref.XRef, Path: strings.Join(ref.Path, ".")})
+		out = append(out, pointer{From: optString(ref.XRef), Path: strings.Join(ref.Path, "."), To: keep})
 	}
 	return out
 }
@@ -891,10 +892,10 @@ func writeMergeText(w io.Writer, written writeReport, r *mergeReport, prefix str
 		}
 	}
 	for _, ref := range r.Repointed {
-		lines = append(lines, "repointed\t"+ref.XRef+"\t"+ref.Path)
+		lines = append(lines, "repointed\t"+string(ref.From)+"\t"+ref.Path)
 	}
 	for _, ref := range r.Collapsed {
-		lines = append(lines, "collapsed\t"+ref.XRef+"\t"+ref.Path)
+		lines = append(lines, "collapsed\t"+string(ref.From)+"\t"+ref.Path)
 	}
 	if r.Candidates != nil {
 		for _, c := range *r.Candidates {

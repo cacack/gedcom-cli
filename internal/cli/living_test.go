@@ -119,7 +119,7 @@ func TestRedactLiving(t *testing.T) {
 		{"list indi", []string{"list", living, "indi"}, ExitOK, []string{"@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
 		{"list fam", []string{"list", living, "fam"}, ExitOK, []string{"@F2@\t@I4@\t@I3@\t\t1", "1 JUN 1925"}},
 		{"list json", []string{"list", "--format", "json", living, "indi"}, ExitOK, []string{`"name": "Living"`, "Ann /Example/"}},
-		{"list names", []string{"list", living, "names"}, ExitOK, []string{"@I3@\t1\tLiving\t\t\t\t\t\t0\t0\n", "@I1@\t1\tAnn /Example/\t"}},
+		{"list names", []string{"list", living, "names"}, ExitOK, []string{"@I3@\t1\tLiving\t\t\t\t\t\t0\t\n", "@I1@\t1\tAnn /Example/\t"}},
 		{"list names json", []string{"list", "--format", "json", living, "names"}, ExitOK, []string{`"value": "Living"`, "Ann /Example/"}},
 		{"list names repeated", []string{"list", "--repeated", living, "names"}, ExitOK, nil},
 		{"list plac", []string{"list", living, "plac"}, ExitOK, []string{"2\tOldtown, Example County\n"}},
@@ -211,7 +211,7 @@ func TestRedactLiving(t *testing.T) {
 		// The decode finding is on Dirk's line, the note is Cleo's and the
 		// validation issue is about Esme's birth date.
 		{"convert", []string{"convert", living, "--to", "7.0", "-o", out}, ExitOK, []string{"5.5.1 -> 7.0", "INVALID_LEVEL\tline 40\tLiving", "Note @N1@\tLiving\tLiving\tLiving", "validation (1)\n  warning\t@I5@ line 46\tINVALID_DATE\tLiving\tvalidate\n", "VERSION_UPGRADE"}},
-		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"path": "Note @N1@"`, "\"code\": \"INVALID_DATE\",\n      \"message\": \"Living\""}},
+		{"convert json", []string{"convert", "--format", "json", living, "--to", "7.0", "-o", out}, ExitOK, []string{`"code": "INVALID_LEVEL"`, `"location": "Note @N1@"`, "\"code\": \"INVALID_DATE\",\n      \"message\": \"Living\""}},
 	}
 	covered := map[string]bool{}
 	for _, tt := range tests {

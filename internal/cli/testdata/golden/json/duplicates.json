@@ -13,7 +13,7 @@
         "xref": "@I2@",
         "name": "Cora /Sample/",
         "birth": "1901",
-        "death": "",
+        "death": null,
         "living": false
       }
     },
@@ -23,7 +23,7 @@
         "xref": "@I2@",
         "name": "Ansel /Example/",
         "birth": "1880",
-        "death": "",
+        "death": null,
         "living": false
       },
       "b": {
@@ -40,14 +40,14 @@
         "xref": "@I3@",
         "name": "Dell /Sample/",
         "birth": "21 JUL 1899",
-        "death": "",
+        "death": null,
         "living": false
       },
       "b": {
         "xref": "@I3@",
         "name": "Dell /Sample/",
-        "birth": "",
-        "death": "",
+        "birth": null,
+        "death": null,
         "living": true
       }
     }

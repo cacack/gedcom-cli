@@ -100,7 +100,7 @@ func TestPutHeaderJSON(t *testing.T) {
 	if !got.Written || !got.Replaced || got.Output != out || got.Input != headerFixture || len(got.Findings) != 0 {
 		t.Errorf("report = %+v", got)
 	}
-	for _, key := range []string{`"replaced": true`, `"written": true`, `"findings": []`} {
+	for _, key := range []string{`"header_replaced": true`, `"written": true`, `"findings": []`} {
 		if !strings.Contains(stdout, key) {
 			t.Errorf("stdout lacks %s:\n%s", key, stdout)
 		}

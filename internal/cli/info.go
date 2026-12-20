@@ -14,10 +14,10 @@ import (
 // machine-readable output.
 type fileInfo struct {
 	File         string         `json:"file"`
-	Version      string         `json:"version"`
-	Encoding     string         `json:"encoding"`
-	SourceSystem string         `json:"source_system,omitempty"`
-	Records      int            `json:"records"`
+	Version      optString      `json:"version"`
+	Encoding     optString      `json:"encoding"`
+	SourceSystem optString      `json:"source_system"`
+	Records      int            `json:"record_count"`
 	RecordTypes  map[string]int `json:"record_types"`
 }
 
@@ -53,9 +53,9 @@ func readInfo(path string, doc *gedcom.Document) *fileInfo {
 		RecordTypes: make(map[string]int),
 	}
 	if doc.Header != nil {
-		info.Version = string(doc.Header.Version)
-		info.Encoding = string(doc.Header.Encoding)
-		info.SourceSystem = doc.Header.SourceSystem
+		info.Version = optString(doc.Header.Version)
+		info.Encoding = optString(doc.Header.Encoding)
+		info.SourceSystem = optString(doc.Header.SourceSystem)
 	}
 	for _, record := range doc.Records {
 		info.RecordTypes[string(record.Type)]++

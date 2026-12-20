@@ -2,100 +2,146 @@
   "records": [
     {
       "type": "HEAD",
+      "xref": null,
+      "value": null,
       "line": 1,
-      "children": [
+      "substructures": [
         {
           "tag": "GEDC",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 2,
-          "children": [
+          "substructures": [
             {
               "tag": "VERS",
+              "xref": null,
               "value": "7.0",
-              "line": 3
+              "pointer": null,
+              "line": 3,
+              "substructures": []
             }
           ]
         },
         {
           "tag": "SOUR",
+          "xref": null,
           "value": "gedcom-cli-test",
+          "pointer": null,
           "line": 4,
-          "children": [
+          "substructures": [
             {
               "tag": "NAME",
+              "xref": null,
               "value": "Example Program",
-              "line": 5
+              "pointer": null,
+              "line": 5,
+              "substructures": []
             }
           ]
         },
         {
           "tag": "SUBM",
+          "xref": null,
+          "value": null,
           "pointer": "@U1@",
-          "line": 6
+          "line": 6,
+          "substructures": []
         }
       ]
     },
     {
       "type": "SUBM",
       "xref": "@U1@",
+      "value": null,
       "line": 7,
-      "children": [
+      "substructures": [
         {
           "tag": "NAME",
+          "xref": null,
           "value": "Test Submitter",
-          "line": 8
+          "pointer": null,
+          "line": 8,
+          "substructures": []
         }
       ]
     },
     {
       "type": "INDI",
       "xref": "@I1@",
+      "value": null,
       "line": 9,
-      "children": [
+      "substructures": [
         {
           "tag": "NAME",
+          "xref": null,
           "value": "Wren /Example/",
+          "pointer": null,
           "line": 10,
-          "children": [
+          "substructures": [
             {
               "tag": "GIVN",
+              "xref": null,
               "value": "Wren",
-              "line": 11
+              "pointer": null,
+              "line": 11,
+              "substructures": []
             },
             {
               "tag": "SURN",
+              "xref": null,
               "value": "Example",
-              "line": 12
+              "pointer": null,
+              "line": 12,
+              "substructures": []
             }
           ]
         },
         {
           "tag": "SEX",
+          "xref": null,
           "value": "F",
-          "line": 13
+          "pointer": null,
+          "line": 13,
+          "substructures": []
         },
         {
           "tag": "BIRT",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 14,
-          "children": [
+          "substructures": [
             {
               "tag": "DATE",
+              "xref": null,
               "value": "4 APR 1910",
-              "line": 15
+              "pointer": null,
+              "line": 15,
+              "substructures": []
             },
             {
               "tag": "PLAC",
+              "xref": null,
               "value": "Exampleton",
-              "line": 16
+              "pointer": null,
+              "line": 16,
+              "substructures": []
             },
             {
               "tag": "SOUR",
+              "xref": null,
+              "value": null,
               "pointer": "@S1@",
               "line": 17,
-              "children": [
+              "substructures": [
                 {
                   "tag": "PAGE",
+                  "xref": null,
                   "value": "p. 12",
-                  "line": 18
+                  "pointer": null,
+                  "line": 18,
+                  "substructures": []
                 }
               ]
             }
@@ -103,66 +149,98 @@
         },
         {
           "tag": "FAMS",
+          "xref": null,
+          "value": null,
           "pointer": "@F1@",
-          "line": 19
+          "line": 19,
+          "substructures": []
         },
         {
           "tag": "NOTE",
+          "xref": null,
+          "value": null,
           "pointer": "@N1@",
-          "line": 20
+          "line": 20,
+          "substructures": []
         },
         {
           "tag": "SNOTE",
+          "xref": null,
+          "value": null,
           "pointer": "@N2@",
-          "line": 21
+          "line": 21,
+          "substructures": []
         },
         {
           "tag": "_FLAG",
+          "xref": null,
           "value": "invented",
-          "line": 22
+          "pointer": null,
+          "line": 22,
+          "substructures": []
         }
       ]
     },
     {
       "type": "INDI",
       "xref": "@I2@",
+      "value": null,
       "line": 23,
-      "children": [
+      "substructures": [
         {
           "tag": "NAME",
+          "xref": null,
           "value": "Ash /Example/",
-          "line": 24
+          "pointer": null,
+          "line": 24,
+          "substructures": []
         },
         {
           "tag": "FAMS",
+          "xref": null,
+          "value": null,
           "pointer": "@F1@",
-          "line": 25
+          "line": 25,
+          "substructures": []
         }
       ]
     },
     {
       "type": "FAM",
       "xref": "@F1@",
+      "value": null,
       "line": 26,
-      "children": [
+      "substructures": [
         {
           "tag": "HUSB",
+          "xref": null,
+          "value": null,
           "pointer": "@I2@",
-          "line": 27
+          "line": 27,
+          "substructures": []
         },
         {
           "tag": "WIFE",
+          "xref": null,
+          "value": null,
           "pointer": "@I1@",
-          "line": 28
+          "line": 28,
+          "substructures": []
         },
         {
           "tag": "MARR",
+          "xref": null,
+          "value": null,
+          "pointer": null,
           "line": 29,
-          "children": [
+          "substructures": [
             {
               "tag": "DATE",
+              "xref": null,
               "value": "1 MAY 1930",
-              "line": 30
+              "pointer": null,
+              "line": 30,
+              "substructures": []
             }
           ]
         }
@@ -171,46 +249,63 @@
     {
       "type": "SOUR",
       "xref": "@S1@",
+      "value": null,
       "line": 31,
-      "children": [
+      "substructures": [
         {
           "tag": "TITL",
+          "xref": null,
           "value": "Example Parish Register",
-          "line": 32
+          "pointer": null,
+          "line": 32,
+          "substructures": []
         },
         {
           "tag": "REPO",
+          "xref": null,
+          "value": null,
           "pointer": "@R1@",
-          "line": 33
+          "line": 33,
+          "substructures": []
         }
       ]
     },
     {
       "type": "REPO",
       "xref": "@R1@",
+      "value": null,
       "line": 34,
-      "children": [
+      "substructures": [
         {
           "tag": "NAME",
+          "xref": null,
           "value": "Example Archive",
-          "line": 35
+          "pointer": null,
+          "line": 35,
+          "substructures": []
         }
       ]
     },
     {
       "type": "OBJE",
       "xref": "@O1@",
+      "value": null,
       "line": 36,
-      "children": [
+      "substructures": [
         {
           "tag": "FILE",
+          "xref": null,
           "value": "photos/wren.jpg",
+          "pointer": null,
           "line": 37,
-          "children": [
+          "substructures": [
             {
               "tag": "FORM",
+              "xref": null,
               "value": "image/jpeg",
-              "line": 38
+              "pointer": null,
+              "line": 38,
+              "substructures": []
             }
           ]
         }
@@ -221,11 +316,14 @@
       "xref": "@N1@",
       "value": "A note record",
       "line": 39,
-      "children": [
+      "substructures": [
         {
           "tag": "CONT",
+          "xref": null,
           "value": "on two lines",
-          "line": 40
+          "pointer": null,
+          "line": 40,
+          "substructures": []
         }
       ]
     },
@@ -234,11 +332,14 @@
       "xref": "@N2@",
       "value": "A shared note",
       "line": 41,
-      "children": [
+      "substructures": [
         {
           "tag": "CONT",
+          "xref": null,
           "value": "with a second line",
-          "line": 42
+          "pointer": null,
+          "line": 42,
+          "substructures": []
         }
       ]
     }

@@ -23,19 +23,22 @@
           "lines": [
             "1 DEAT",
             "2 DATE 14 NOV 1878"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "FAMS",
           "lines": [
             "1 FAMS @F2@"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "NOTE",
           "lines": [
             "1 NOTE Recorded twice in the parish register"
-          ]
+          ],
+          "conflict": false
         }
       ],
       "folded": [],
@@ -44,41 +47,47 @@
           "tag": "NAME",
           "lines": [
             "1 NAME Ada /Example/"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "SEX",
           "lines": [
             "1 SEX F"
-          ]
+          ],
+          "conflict": false
         },
         {
           "tag": "FAMC",
           "lines": [
             "1 FAMC @F3@"
-          ]
+          ],
+          "conflict": false
         }
       ],
       "repointed": [
         {
-          "xref": "@I6@",
-          "path": "INDI.ASSO"
+          "from": "@I6@",
+          "path": "INDI.ASSO",
+          "to": "@I1@"
         },
         {
-          "xref": "@F2@",
-          "path": "FAM.WIFE"
+          "from": "@F2@",
+          "path": "FAM.WIFE",
+          "to": "@I1@"
         }
       ],
       "collapsed": [
         {
-          "xref": "@F3@",
-          "path": "FAM.CHIL"
+          "from": "@F3@",
+          "path": "FAM.CHIL",
+          "to": "@I1@"
         }
       ],
       "candidates": [
         {
           "partner": "@I3@",
-          "families": [
+          "xrefs": [
             "@F1@",
             "@F2@"
           ]

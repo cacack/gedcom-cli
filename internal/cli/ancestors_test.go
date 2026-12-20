@@ -76,11 +76,11 @@ func TestWalkJSON(t *testing.T) {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
 	want := []map[string]any{
-		{"generation": float64(1), "xref": "@I4@", "name": "Dan /Example/", "birth": "", "death": "", "living": true},
-		{"generation": float64(1), "xref": "@I6@", "name": "Faye /Example/", "birth": "", "death": "", "living": true},
+		{"generation": float64(1), "xref": "@I4@", "name": "Dan /Example/", "birth": nil, "death": nil, "living": true},
+		{"generation": float64(1), "xref": "@I6@", "name": "Faye /Example/", "birth": nil, "death": nil, "living": true},
 		{"generation": float64(2), "xref": "@I2@", "name": "Bert /Example/", "birth": "1920", "death": "1990", "living": false},
-		{"generation": float64(2), "xref": "@I3@", "name": "Cleo /Sample/", "birth": "", "death": "", "living": true},
-		{"generation": float64(3), "xref": "@I1@", "name": "Ann /Example/", "birth": "1950", "death": "", "living": true},
+		{"generation": float64(2), "xref": "@I3@", "name": "Cleo /Sample/", "birth": nil, "death": nil, "living": true},
+		{"generation": float64(3), "xref": "@I1@", "name": "Ann /Example/", "birth": "1950", "death": nil, "living": true},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
@@ -374,19 +374,19 @@ func TestAncestorsAhnentafel(t *testing.T) {
 	}
 	for k, r := range got {
 		fields := strings.Split(strings.TrimSuffix(lines[k], "\n"), "\t")
-		if no := fmt.Sprint(r["ahnentafel"]); no != fields[0] || r["xref"] != fields[2] {
-			t.Errorf("json row %d = %v, want ahnentafel %s, xref %s", k, r, fields[0], fields[2])
+		if no := fmt.Sprint(r["number"]); no != fields[0] || r["xref"] != fields[2] {
+			t.Errorf("json row %d = %v, want number %s, xref %s", k, r, fields[0], fields[2])
 		}
 		want := any(nil)
 		if see, ok := strings.CutPrefix(fields[7], "see "); ok {
 			n, _ := strconv.Atoi(see)
-			want = float64(n)
+			want = map[string]any{"number": float64(n)}
 		}
-		if r["same_as"] != want {
-			t.Errorf("json row %d same_as = %v, want %v", k, r["same_as"], want)
+		if !reflect.DeepEqual(r["see"], want) {
+			t.Errorf("json row %d see = %v, want %v", k, r["see"], want)
 		}
 	}
-	if want := (map[string]any{"ahnentafel": float64(14), "generation": float64(3), "xref": "@I8@", "name": "Hal /Example/", "birth": "", "death": "", "living": false, "same_as": float64(8)}); !reflect.DeepEqual(got[9], want) {
+	if want := (map[string]any{"number": float64(14), "generation": float64(3), "xref": "@I8@", "name": "Hal /Example/", "birth": nil, "death": nil, "living": false, "see": map[string]any{"number": float64(8)}}); !reflect.DeepEqual(got[9], want) {
 		t.Errorf("json row 9 = %v, want %v", got[9], want)
 	}
 
@@ -517,15 +517,17 @@ func TestAncestorsEvidenceCollapse(t *testing.T) {
 	rows := map[float64]map[string]any{}
 	citations := 0.0
 	for _, r := range got {
-		rows[r["ahnentafel"].(float64)] = r
-		citations += r["citations"].(float64)
+		rows[r["number"].(float64)] = r
+		if n, ok := r["citation_count"].(float64); ok {
+			citations += n
+		}
 	}
-	if r := rows[8]; r["xref"] != "@I8@" || r["citations"] != float64(1) || r["famc"] != "@F5@" {
-		t.Errorf("Hal's full row = %v, want 1 citation and famc @F5@", r)
+	if r := rows[8]; r["xref"] != "@I8@" || r["citation_count"] != float64(1) || r["family"] != "@F5@" {
+		t.Errorf("Hal's full row = %v, want 1 citation and family @F5@", r)
 	}
-	want := map[string]any{"citations": float64(0), "rated_citations": float64(0), "famc": "", "pedi": "", "stat": ""}
+	want := map[string]any{"citation_count": nil, "rated_citation_count": nil, "family": nil, "pedigree": nil, "link_status": nil}
 	r := rows[14]
-	if r["xref"] != "@I8@" || r["same_as"] != float64(8) {
+	if r["xref"] != "@I8@" || !reflect.DeepEqual(r["see"], map[string]any{"number": float64(8)}) {
 		t.Fatalf("row 14 = %v, want Hal's see 8 row", r)
 	}
 	for k, v := range want {
@@ -547,13 +549,13 @@ func TestAncestorsEvidenceJSON(t *testing.T) {
 		want map[string]any
 	}{
 		{"walk", []string{"--evidence"},
-			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false,
-				"citations": float64(2), "rated_citations": float64(1), "famc": "@F2@", "pedi": "birth", "stat": "proven"}},
+			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": nil, "living": false,
+				"citation_count": float64(2), "rated_citation_count": float64(1), "family": "@F2@", "pedigree": "birth", "link_status": "proven"}},
 		{"ahnentafel", []string{"--evidence", "--number", "ahnentafel"},
-			map[string]any{"ahnentafel": float64(2), "generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false, "same_as": nil,
-				"citations": float64(2), "rated_citations": float64(1), "famc": "@F2@", "pedi": "birth", "stat": "proven"}},
+			map[string]any{"number": float64(2), "generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": nil, "living": false, "see": nil,
+				"citation_count": float64(2), "rated_citation_count": float64(1), "family": "@F2@", "pedigree": "birth", "link_status": "proven"}},
 		{"no evidence", nil,
-			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": "", "living": false}},
+			map[string]any{"generation": float64(1), "xref": "@I2@", "name": "John /Example/", "birth": "1900", "death": nil, "living": false}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -583,7 +585,7 @@ func TestAncestorsEvidenceJSON(t *testing.T) {
 // generations beyond the person, said in the same words in each help.
 func TestGenerationsBeyondThePerson(t *testing.T) {
 	generation := regexp.MustCompile(`"generation": (\d+)`)
-	box := regexp.MustCompile(`"no": (\d+)`)
+	box := regexp.MustCompile(`"number": (\d+)`)
 	for _, args := range [][]string{
 		{"ancestors", chartPedigree, "@I1@"},
 		{"descendants", lineage, "@I8@"},

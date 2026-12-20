@@ -322,6 +322,30 @@ func writeJSON(w io.Writer, v any) error {
 	return enc.Encode(v)
 }
 
+// optString is a string that is null in JSON when it is empty: a value the
+// file does not have, or that does not apply. A report never gives "" for
+// "none" (CONTRIBUTING.md, "JSON keys"); text output prints it empty.
+type optString string
+
+func (s optString) MarshalJSON() ([]byte, error) {
+	if s == "" {
+		return []byte("null"), nil
+	}
+	return json.Marshal(string(s))
+}
+
+// optInt is a line number or a position, counted from 1, that is null in JSON
+// when it is 0: one that is not known or does not apply. A count is a plain
+// int, whose 0 is a value.
+type optInt int
+
+func (n optInt) MarshalJSON() ([]byte, error) {
+	if n == 0 {
+		return []byte("null"), nil
+	}
+	return json.Marshal(int(n))
+}
+
 // buildVersion is set by GoReleaser through -ldflags for release binaries.
 var buildVersion string
 

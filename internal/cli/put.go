@@ -18,10 +18,10 @@ import (
 // were, and what the decoder could not read cleanly in the fragment.
 type putReport struct {
 	writeReport
-	Records   string         `json:"records"`
-	Replaced  []string       `json:"replaced"`
-	Added     []string       `json:"added"`
-	Unchanged []string       `json:"unchanged"`
+	Records   string         `json:"fragment"`
+	Replaced  []recordRef    `json:"replaced"`
+	Added     []recordRef    `json:"added"`
+	Unchanged []recordRef    `json:"unchanged"`
 	Counts    severityCounts `json:"counts"`
 	Findings  []finding      `json:"findings"`
 }
@@ -51,6 +51,11 @@ the file does not define, or replace a record with one of another type. Run
 A failure before the report exists (an unreadable file, a record in
 records.ged without an xref) prints no report, only the error on stderr.
 
+Text output is a summary line, then one line per record put: replaced,
+added or unchanged, and its xref. --format json gives fragment (the file
+read), replaced, added and unchanged, each record with xref and type, as
+'gedcom diff' lists records, then counts and findings.
+
 The header is written as read, since the file is edited in place of its
 author. --stamp stamps it instead: only the header's SOUR structure then
 differs. With an empty records.ged (/dev/null), put --stamp
@@ -68,7 +73,7 @@ stdout and the report to stderr.
   git diff --no-index family.ged family-edited.ged
 
   gedcom get family.ged @I1@ | sed 's/Exmaple/Example/' | gedcom put family.ged - -o fixed.ged
-  gedcom put --format json family.ged new-people.ged -o family-edited.ged | jq .added
+  gedcom put --format json family.ged new-people.ged -o family-edited.ged | jq '.added[].xref'
   gedcom put --stamp family.ged /dev/null -o stamped.ged`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -119,9 +124,9 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 	report := &putReport{
 		writeReport: newWriteReport(in, out),
 		Records:     records,
-		Replaced:    []string{},
-		Added:       []string{},
-		Unchanged:   []string{},
+		Replaced:    []recordRef{},
+		Added:       []recordRef{},
+		Unchanged:   []recordRef{},
 		Counts:      countSeverities(findings),
 		Findings:    findings,
 	}
@@ -137,15 +142,16 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 		}
 
 		old := doc.GetRecord(record.XRef)
+		ref := recordRef{XRef: optString(record.XRef), Type: string(record.Type)}
 		switch {
 		case old == nil:
 			err = doc.AddRecord(record)
-			report.Added = append(report.Added, record.XRef)
+			report.Added = append(report.Added, ref)
 		case sameLines(doc, old, record):
-			report.Unchanged = append(report.Unchanged, record.XRef)
+			report.Unchanged = append(report.Unchanged, ref)
 		default:
 			err = doc.ReplaceRecord(record)
-			report.Replaced = append(report.Replaced, record.XRef)
+			report.Replaced = append(report.Replaced, ref)
 		}
 		if err != nil {
 			return nil, err
@@ -210,11 +216,11 @@ func writePutText(w io.Writer, r *putReport) error {
 		fmt.Fprintf(&b, "%s not written\n", outputName(r.Output))
 	}
 	for _, group := range []struct {
-		name  string
-		xrefs []string
+		name    string
+		records []recordRef
 	}{{"replaced", r.Replaced}, {"added", r.Added}, {"unchanged", r.Unchanged}} {
-		for _, xref := range group.xrefs {
-			fmt.Fprintf(&b, "  %s\t%s\n", group.name, oneLine(xref))
+		for _, record := range group.records {
+			fmt.Fprintf(&b, "  %s\t%s\n", group.name, oneLine(string(record.XRef)))
 		}
 	}
 	if _, err := io.WriteString(w, b.String()); err != nil {

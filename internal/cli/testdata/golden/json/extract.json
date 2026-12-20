@@ -4,28 +4,28 @@
   "written": true,
   "stamped": true,
   "stamped_from": "gedcom-cli-test",
-  "records": 9,
-  "individuals": 2,
-  "families": 2,
+  "record_count": 9,
+  "individual_count": 2,
+  "family_count": 2,
   "dropped": [
     {
-      "xref": "@F1@",
-      "tag": "HUSB",
-      "target": "@I2@",
+      "from": "@F1@",
+      "path": "FAM.HUSB",
+      "to": "@I2@",
       "restorable": true,
       "position": 1
     },
     {
-      "xref": "@F1@",
-      "tag": "WIFE",
-      "target": "@I3@",
+      "from": "@F1@",
+      "path": "FAM.WIFE",
+      "to": "@I3@",
       "restorable": true,
       "position": 2
     },
     {
-      "xref": "@F2@",
-      "tag": "HUSB",
-      "target": "@I4@",
+      "from": "@F2@",
+      "path": "FAM.HUSB",
+      "to": "@I4@",
       "restorable": true,
       "position": 1
     }

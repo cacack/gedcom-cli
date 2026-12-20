@@ -7,7 +7,7 @@ import (
 )
 
 // samePersonalNameHelp is the rule for two NAME values that are the same
-// name, gedcom-go's SamePersonalName: list names' same_as uses it, and
+// name, gedcom-go's SamePersonalName: list names' see uses it, and
 // repeated-names starts from it.
 const samePersonalNameHelp = `Two NAME values are equal, as gedcom-go decides it, when they hold the same
 words in the same order, case ignored: a word is a run of letters, digits

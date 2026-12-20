@@ -91,19 +91,19 @@
       "xref": "@I2@",
       "line": 18,
       "value": "7 June 1882",
-      "reason": "not a date"
+      "reason": "not-a-date"
     },
     {
       "xref": "@I2@",
       "line": 20,
       "value": "about 1923",
-      "reason": "not a date"
+      "reason": "not-a-date"
     },
     {
       "xref": "@I2@",
       "line": 40,
       "value": "(after the harvest)",
-      "reason": "date phrase"
+      "reason": "phrase"
     }
   ]
 }

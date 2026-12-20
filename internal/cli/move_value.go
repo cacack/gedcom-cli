@@ -72,12 +72,12 @@ type moveValueReport struct {
 	Table string `json:"table"`
 	// Moved is the number of lines whose value moved; MapsRemoved the MAP
 	// structures removed from a PLAC a value was prepended to.
-	Moved          int            `json:"moved"`
+	Moved          int            `json:"values_moved"`
 	MapsRemoved    int            `json:"maps_removed"`
 	RecordsChanged int            `json:"records_changed"`
-	Rows           []moveRowStats `json:"rows"`
+	Rows           []moveRowStats `json:"moves"`
 	// Unmatched is the table line of each row that matched no line.
-	Unmatched []int `json:"unmatched"`
+	Unmatched []int `json:"unmatched_rows"`
 	// Refused is each matched line the row's action cannot be applied to,
 	// which stopped the write.
 	Refused  []moveRefusal  `json:"refused"`
@@ -85,24 +85,25 @@ type moveValueReport struct {
 	Findings []finding      `json:"findings"`
 }
 
-// moveRowStats is what one table row did.
+// moveRowStats is what one table row did. Line is its table line, and
+// Action its action cell as written.
 type moveRowStats struct {
-	Line           int    `json:"line"`
-	Path           string `json:"path"`
-	Value          string `json:"value"`
-	Action         string `json:"action"`
-	Prefix         string `json:"prefix,omitempty"`
-	Matched        int    `json:"matched"`
-	Moved          int    `json:"moved"`
-	MapsRemoved    int    `json:"maps_removed"`
-	RecordsChanged int    `json:"records_changed"`
+	Line           int       `json:"row"`
+	Path           string    `json:"path"`
+	Value          string    `json:"value"`
+	Action         string    `json:"move"`
+	Prefix         optString `json:"prefix"`
+	Matched        int       `json:"matched"`
+	Moved          int       `json:"values_moved"`
+	MapsRemoved    int       `json:"maps_removed"`
+	RecordsChanged int       `json:"records_changed"`
 }
 
 // moveRefusal is a matched line the action of row cannot be applied to.
 type moveRefusal struct {
 	XRef string `json:"xref"`
 	// Line is the matched line's input line, and Tag its tag.
-	Line int    `json:"line,omitempty"`
+	Line optInt `json:"line"`
 	Tag  string `json:"tag"`
 	Row  int    `json:"row"`
 	// Reason is "occupied" (the event already has the line the action
@@ -110,9 +111,10 @@ type moveRefusal struct {
 	// prepend to), "conflict" (the PLAC is itself moved, or takes another
 	// line too), "described" (the PLAC has a FORM or TRAN, named by Target,
 	// that describes its old value) or "substructures" (the line has lines
-	// under it, the first named by Target).
-	Reason string `json:"reason"`
-	Target string `json:"target"`
+	// under it, the first named by Target). Target is "" (null in JSON)
+	// for missing and conflict.
+	Reason string    `json:"reason"`
+	Target optString `json:"target"`
 }
 
 // moveMatch is a line a row matched, and the event it stands under.
@@ -186,7 +188,13 @@ line is written exactly as it was read, so a table with no rows writes the
 file byte-identical.
 
 The report gives the lines moved, the MAP structures removed and the records
-changed, per row and in total, and the rows that matched nothing. With
+changed, per row and in total, and the rows that matched nothing. In JSON
+the totals are values_moved, maps_removed and records_changed; "moves" has
+one entry per table row, with its row (its table line), path, value, move
+(its action as written), prefix (null when none), matched, values_moved,
+maps_removed and records_changed; "unmatched_rows" holds the table lines of
+the rows that matched nothing; and "refused" each line refused, with xref,
+line, tag, row, reason and target (the line in the way, or null). With
 --redact-living, the value of a row that matched a line of a presumed-living
 person reads Living, as does a finding about one; the file written is not
 redacted.
@@ -197,7 +205,7 @@ to stdout and the report to stderr.`,
 		Example: `  gedcom list --format json family.ged values INDI.BIRT.ADDR
   printf 'path\tvalue\taction\tprefix\nINDI.BIRT.ADDR\tExample General Hospital\tprepend PLAC\t\n*.PLAC\tat home\tto NOTE\tPlace given as: \n' > moves.tsv
   gedcom move-value family.ged moves.tsv -o out.ged
-  gedcom move-value --format json family.ged moves.tsv -o out.ged | jq .unmatched`,
+  gedcom move-value --format json family.ged moves.tsv -o out.ged | jq .unmatched_rows`,
 		Args: exactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -376,7 +384,7 @@ func moveValues(in string, table []moveRow, opts livingOptions, write func(*gedc
 	before := validationKeys(doc)
 	report := &moveValueReport{Rows: make([]moveRowStats, len(table)), Unmatched: []int{}, Refused: []moveRefusal{}, Findings: []finding{}}
 	for i, row := range table {
-		report.Rows[i] = moveRowStats{Line: row.line, Path: strings.Join(row.path, "."), Value: row.value, Action: row.action, Prefix: row.prefix}
+		report.Rows[i] = moveRowStats{Line: row.line, Path: strings.Join(row.path, "."), Value: row.value, Action: row.action, Prefix: optString(row.prefix)}
 	}
 
 	matches := findMoveMatches(doc, table)
@@ -488,7 +496,7 @@ func refuseMoves(matches []moveMatch, table []moveRow) ([]moveRefusal, map[int]b
 		target := moveActions[row.action]
 		refuse := func(reason, detail string) {
 			indexes[j] = true
-			refused = append(refused, moveRefusal{XRef: m.record.XRef, Line: m.line.LineNumber, Tag: m.line.Tag, Row: row.line, Reason: reason, Target: detail})
+			refused = append(refused, moveRefusal{XRef: m.record.XRef, Line: optInt(m.line.LineNumber), Tag: m.line.Tag, Row: row.line, Reason: reason, Target: optString(detail)})
 		}
 		if sub := firstSubstructure(m.record, m.line); sub != nil {
 			refuse(moveSubstructures, sub.Tag)
@@ -603,7 +611,7 @@ func writeMoveValueText(w io.Writer, r *moveValueReport) error {
 		}
 	}
 	for _, f := range r.Refused {
-		fmt.Fprintf(&b, "  %s\t%s\tline %d\t%s\trow %d\n", moveRefusalText[f.Reason](f.Target), oneLine(f.XRef), f.Line, f.Tag, f.Row)
+		fmt.Fprintf(&b, "  %s\t%s\tline %d\t%s\trow %d\n", moveRefusalText[f.Reason](string(f.Target)), oneLine(f.XRef), f.Line, f.Tag, f.Row)
 	}
 	if _, err := io.WriteString(w, b.String()); err != nil {
 		return err

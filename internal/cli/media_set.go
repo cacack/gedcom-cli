@@ -28,7 +28,7 @@ type mediaSetRow struct {
 // mediaSetResult is what media set did for one row.
 type mediaSetResult struct {
 	Object string `json:"object"`
-	Path   string `json:"path"`
+	File   string `json:"file"`
 	Action string `json:"action"`
 }
 
@@ -71,7 +71,8 @@ is "set" (an empty FILE now holds the path), "replaced" (with --replace) or
 covers a FILE that already held the path but whose FORM --form changed. The
 path reported is the one FILE holds: a FILE that already named the path, such
 as photos\ada.jpg for photos/ada.jpg, keeps how it spells it. --format json
-lists the same under "objects", one object per row.
+lists the same under "objects", one object per row, with object, file and
+action.
 
 Records not involved are written exactly as they were read.`,
 		Example: `  gedcom media set family.ged @O1@ photos/ada.jpg -o out.ged
@@ -136,7 +137,7 @@ Records not involved are written exactly as they were read.`,
 				return writeJSON(w, report)
 			}
 			for _, r := range results {
-				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.Path)); err != nil {
+				if _, err := fmt.Fprintf(w, "%s\t%s\t%s\n", r.Object, r.Action, oneLine(r.File)); err != nil {
 					return err
 				}
 			}
@@ -237,7 +238,7 @@ func setMedia(doc *gedcom.Document, rows []mediaSetRow, root string, replace boo
 		if t.action != actionUnchanged && row.form != "" {
 			setMediaForm(t.object, t.file, row.form)
 		}
-		results = append(results, mediaSetResult{Object: t.object.XRef, Path: t.file.FileRef, Action: t.action})
+		results = append(results, mediaSetResult{Object: t.object.XRef, File: t.file.FileRef, Action: t.action})
 	}
 	return results, nil
 }

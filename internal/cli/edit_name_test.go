@@ -294,10 +294,10 @@ func TestNameValidates(t *testing.T) {
 				}
 				had := map[string]bool{}
 				for _, f := range validateFindings(t, in) {
-					had[f.Code+"\t"+f.XRef+"\t"+f.Message] = true
+					had[f.Code+"\t"+string(f.XRef)+"\t"+f.Message] = true
 				}
 				for _, f := range validateFindings(t, out) {
-					if !had[f.Code+"\t"+f.XRef+"\t"+f.Message] {
+					if !had[f.Code+"\t"+string(f.XRef)+"\t"+f.Message] {
 						t.Errorf("output has a new finding: %+v", f)
 					}
 				}

@@ -325,7 +325,7 @@ func TestMediaAddReusesObject(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	if len(got) != 1 || got[0] != (mediaAdded{To: "@F1@", Object: "@O1@", Path: "photos/ada.jpg", Action: "linked"}) {
+	if len(got) != 1 || got[0] != (mediaAdded{From: "@F1@", Object: "@O1@", File: "photos/ada.jpg", Action: "linked"}) {
 		t.Errorf("result = %+v", got)
 	}
 	if added := addedLines(t, readFile(t, out), mediaGED); len(added) != 1 || added[0] != "1 OBJE @O1@" {
@@ -717,7 +717,7 @@ func TestMediaAddCitationRecordLevel(t *testing.T) {
 	if err := unmarshalKey([]byte(stdout), "objects", &got); err != nil {
 		t.Fatalf("stdout is not JSON: %v\n%s", err, stdout)
 	}
-	want := mediaAdded{To: "@I1@", Object: "@O9@", Path: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}
+	want := mediaAdded{From: "@I1@", Object: "@O9@", File: "scans/entry3.jpg", Action: "linked", Source: "@S1@", Citation: "INDI.SOUR:1"}
 	if len(got) != 1 || got[0] != want {
 		t.Errorf("result = %+v, want %+v", got, want)
 	}

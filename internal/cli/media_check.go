@@ -30,10 +30,10 @@ const (
 
 // mediaRef is one FILE reference and what it resolved to.
 type mediaRef struct {
-	XRef   string `json:"xref"`
-	Line   int    `json:"line,omitempty"`
-	File   string `json:"file"`
-	Status string `json:"status"`
+	XRef   string    `json:"xref"`
+	Line   optInt    `json:"line"`
+	File   optString `json:"file"`
+	Status string    `json:"status"`
 }
 
 type mediaCheckReport struct {
@@ -43,7 +43,7 @@ type mediaCheckReport struct {
 	// Unreferenced is set only with --unreferenced.
 	Unreferenced *[]string `json:"unreferenced,omitempty"`
 	// Crops are the crops that lie outside their image.
-	Crops []cropRef `json:"crops"`
+	Crops []cropRef `json:"crops_outside"`
 	// UncheckedCrops are the crops whose image could not be read.
 	UncheckedCrops []cropRef `json:"unchecked_crops"`
 }
@@ -78,22 +78,25 @@ default to 0, and a WIDTH or HEIGHT not given runs from LEFT or TOP to the
 image's edge, as the specification reads it. A crop that does not lie wholly
 inside its image is reported. A crop whose file does not resolve, or is not a
 PNG, JPEG or GIF image this tool can read, is reported as not checked, with
-the reason: the FILE's status above, "no media record", "no file" or "not an
-image". Links nested deeper, on an event or citation, are not checked.
+the reason: the FILE's status above, no-media-record (the link names no OBJE
+record), no-file (the record has no FILE) or not-an-image. Links nested deeper, on an event or citation, are not checked.
 
 Text output is tab-separated with no header: status, xref, line, file. An
 unreferenced file is a line with status "unreferenced" and no xref or line.
 A crop is a line with status "crop": the linking record, the OBJE record,
 the file, the crop and the image's size. A crop not checked is a line with
 status "crop-unchecked": the linking record, the OBJE record, the file, the
-crop and the reason. --format json lists them under "crops" and
-"unchecked_crops".
+crop and the reason. --format json lists them under "crops_outside" and
+"unchecked_crops", each with from, media, file (null when not known), crop
+(left, top, and width and height, null when not given), image (the image's
+width and height, null for a crop not checked) and reason (null for a crop
+checked).
 
 Exit 1 when any reference is missing or any crop lies outside its image.`,
 		Example: `  gedcom media check --root media family.ged
   gedcom media check --root media --unreferenced family.ged
   gedcom media check --root media --format json family.ged | jq '.references[] | select(.status == "missing")'
-  gedcom media check --root media --format json family.ged | jq '.crops[]'`,
+  gedcom media check --root media --format json family.ged | jq '.crops_outside[]'`,
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			format, err := outputFormat(cmd)
@@ -176,7 +179,7 @@ func checkMedia(doc *gedcom.Document, file, root string, withUnreferenced bool) 
 			if info != nil {
 				referenced.bySize[info.Size()] = append(referenced.bySize[info.Size()], info)
 			}
-			report.References = append(report.References, mediaRef{XRef: record.XRef, Line: tag.LineNumber, File: tag.Value, Status: status})
+			report.References = append(report.References, mediaRef{XRef: record.XRef, Line: optInt(tag.LineNumber), File: optString(tag.Value), Status: status})
 		}
 	}
 	report.Crops, report.UncheckedCrops = checkCrops(doc, root)
@@ -286,7 +289,7 @@ func unreferencedFiles(root string, referenced *referencedFiles) ([]string, erro
 
 func writeMediaCheckText(w io.Writer, report *mediaCheckReport) error {
 	for _, ref := range report.References {
-		if _, err := fmt.Fprintf(w, "%s\t%s\tline %d\t%s\n", ref.Status, ref.XRef, ref.Line, oneLine(ref.File)); err != nil {
+		if _, err := fmt.Fprintf(w, "%s\t%s\tline %d\t%s\n", ref.Status, ref.XRef, ref.Line, oneLine(string(ref.File))); err != nil {
 			return err
 		}
 	}
@@ -298,12 +301,12 @@ func writeMediaCheckText(w io.Writer, report *mediaCheckReport) error {
 		}
 	}
 	for _, crop := range report.Crops {
-		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\timage %dx%d\n", statusCrop, crop.From, crop.Media, oneLine(crop.File), crop.Crop, crop.Image.Width, crop.Image.Height); err != nil {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\timage %dx%d\n", statusCrop, crop.From, crop.Media, oneLine(string(crop.File)), crop.Crop, crop.Image.Width, crop.Image.Height); err != nil {
 			return err
 		}
 	}
 	for _, crop := range report.UncheckedCrops {
-		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", statusCropUnchecked, crop.From, crop.Media, oneLine(crop.File), crop.Crop, crop.Reason); err != nil {
+		if _, err := fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n", statusCropUnchecked, crop.From, crop.Media, oneLine(string(crop.File)), crop.Crop, crop.Reason); err != nil {
 			return err
 		}
 	}
@@ -321,30 +324,30 @@ const (
 // statusURL, statusAbsolute, statusOutside), so renaming one of those changes
 // the reason media check reports.
 const (
-	reasonNoMediaRecord = "no media record"
-	reasonNoFile        = "no file"
-	reasonNotImage      = "not an image"
+	reasonNoMediaRecord = "no-media-record"
+	reasonNoFile        = "no-file"
+	reasonNotImage      = "not-an-image"
 )
 
 // cropRef is a CROP on a record's media link and the file it applies to.
 type cropRef struct {
 	From  string     `json:"from"`
-	Media string     `json:"media,omitempty"`
-	File  string     `json:"file,omitempty"`
+	Media optString  `json:"media"`
+	File  optString  `json:"file"`
 	Crop  cropRegion `json:"crop"`
 	// Image is set on a crop that was checked.
-	Image *imageSize `json:"image,omitempty"`
+	Image *imageSize `json:"image"`
 	// Reason is set on a crop that was not checked: a reason* constant or
 	// the status of a FILE that does not resolve.
-	Reason string `json:"reason,omitempty"`
+	Reason optString `json:"reason"`
 }
 
 // cropRegion is a CROP's values; a width or height of 0 was not given.
 type cropRegion struct {
-	Left   int `json:"left"`
-	Top    int `json:"top"`
-	Width  int `json:"width,omitempty"`
-	Height int `json:"height,omitempty"`
+	Left   int    `json:"left"`
+	Top    int    `json:"top"`
+	Width  optInt `json:"width"`
+	Height optInt `json:"height"`
 }
 
 type imageSize struct {
@@ -364,8 +367,8 @@ func checkCrops(doc *gedcom.Document, root string) (outside, unchecked []cropRef
 			if link == nil || link.Crop == nil {
 				continue
 			}
-			crop := cropRegion{Left: link.Crop.Left, Top: link.Crop.Top, Width: link.Crop.Width, Height: link.Crop.Height}
-			ref := cropRef{From: record.XRef, Media: link.MediaXRef, Crop: crop}
+			crop := cropRegion{Left: link.Crop.Left, Top: link.Crop.Top, Width: optInt(link.Crop.Width), Height: optInt(link.Crop.Height)}
+			ref := cropRef{From: record.XRef, Media: optString(link.MediaXRef), Crop: crop}
 			files := link.Files
 			if link.MediaXRef != "" {
 				object := doc.GetMediaObject(link.MediaXRef)
@@ -381,10 +384,10 @@ func checkCrops(doc *gedcom.Document, root string) (outside, unchecked []cropRef
 				unchecked = append(unchecked, ref)
 				continue
 			}
-			ref.File = files[0].FileRef
-			status, rel, _ := resolveMediaFile(root, ref.File)
+			ref.File = optString(files[0].FileRef)
+			status, rel, _ := resolveMediaFile(root, files[0].FileRef)
 			if status != statusOK {
-				ref.Reason = status
+				ref.Reason = optString(status)
 				unchecked = append(unchecked, ref)
 				continue
 			}
@@ -406,7 +409,7 @@ func checkCrops(doc *gedcom.Document, root string) (outside, unchecked []cropRef
 // within reports whether c lies inside an image of the given size. A width
 // or height not given runs to the image's edge from LEFT or TOP.
 func (c cropRegion) within(size imageSize) bool {
-	width, height := c.Width, c.Height
+	width, height := int(c.Width), int(c.Height)
 	if width == 0 {
 		width = size.Width - c.Left
 	}
