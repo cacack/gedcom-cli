@@ -226,7 +226,7 @@ func remove(in string, path, xrefs []string, opts livingOptions, write func(*ged
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

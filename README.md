@@ -151,7 +151,7 @@ gedcom list --format json family.ged obje | jq -r '.[].xref' | gedcom refs famil
 ```
 
 A record nothing points at lists nothing and exits `0`; an xref the file does
-not define exits `1`. `-` reads xrefs from stdin as for `get`. With
+not define exits `3`. `-` reads xrefs from stdin as for `get`. With
 `--format json` each pointer has the keys `delete` reports: `from`, `path`,
 `to`. The output is xrefs and tag paths only, so without `--media`,
 `--redact-living` does not change it.
@@ -173,7 +173,7 @@ gedcom refs --media family.ged @S1@
 ```
 
 A source cited with no `OBJE` under its citations lists nothing; an inline
-media link is not listed; an xref that is not a source exits `1`. With
+media link is not listed; an xref that is not a source exits `3`. With
 `--format json` each link has the keys `from`, `path`, `source`, `media`,
 `page`. With `--redact-living`, the `PAGE` of a citation a living person or
 their family holds reads `Living`.
@@ -1440,9 +1440,31 @@ These hold for every command, so scripts and agents can rely on them:
   JSON; `header stamped (SOUR was ...)` in a summary line, a `stamped HEAD`
   line in a merge report). [docs/spec-references.md](docs/spec-references.md)
   quotes the specification text this rule follows.
-- **Exit codes:** `0` success, `1` the command failed (unreadable file, decode
-  error), `validate` found errors or `combine` found conflicts, `2` the command
-  line was wrong.
+- **Exit codes** say whether there is a report to read:
+
+  | Code | Meaning |
+  | --- | --- |
+  | `0` | The command succeeded. |
+  | `1` | The command ran and its report says no: a check found a problem, or an edit was refused and nothing was written. The report is on stdout (on stderr with `-o -`), in the format asked for. |
+  | `2` | The command line was wrong. |
+  | `3` | The command could not run: an unreadable file, a decode error, no such record, a malformed table. Stderr says why; there is no report. |
+
+  What makes each command exit `1`:
+
+  | Command | Exits `1` when |
+  | --- | --- |
+  | `validate` | the file has an error-severity finding |
+  | `media check` | a reference is missing, or a crop lies outside its image |
+  | `combine` | the files conflict on a record |
+  | `convert --fail-on-loss` | the conversion would lose data |
+  | `delete` | other records still point at a record to delete |
+  | `put`, `put-header` | the records or header given hold an error |
+  | `name`, `retag`, `remove`, `hoist`, `move-value`, `fold-publ`, `fold-event`, `add-event` | the edit would add a `validate` finding the input did not have |
+  | `retag --add` | a structure already has a line `--add` would add |
+  | `move-value`, `fold-publ` | a line cannot take the edit |
+  | `fold-event` | the events conflict and no `--note-prefix` is given |
+
+  `diff` and `duplicates` report what they find and exit `0`.
 - **Input files are never modified.** A command that writes a file takes it
   as `-o`, which may not name an input, and replaces an existing file only
   once the whole output is written, keeping that file's permissions. A

@@ -42,7 +42,7 @@ lines, without the old header's indentation or blank lines.
 
 The header declares how the rest of the file is read. A header whose GEDC.VERS
 or CHAR differs from the file's header as 'gedcom get' prints it, or adds or
-removes either line, is refused: nothing is written and the exit code is 1.
+removes either line, is refused: nothing is written and the exit code is 3.
 Use 'gedcom convert' to change the version or the character set. The file is
 written in UTF-8, so for a file in ANSEL or ASCII 'gedcom get' prints CHAR
 UTF-8, and that is the CHAR to give.
@@ -125,7 +125,7 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 		Findings: findings,
 	}
 	if n := report.Counts.Error; n > 0 {
-		return report, fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(header), outputName(out))
+		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(header), outputName(out)))
 	}
 
 	old := doc.Header

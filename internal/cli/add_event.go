@@ -90,7 +90,7 @@ Other columns are ignored. Cells are not quoted. Rows with the same xref,
 tag and date are one event, with a citation for each row that names a
 source, in table order. A row with no xref, tag or date, a tag that is not a
 tag, a date gedcom-go does not parse, a page with no source, or a row that
-repeats an earlier one is reported with its line, the exit code is 1 and
+repeats an earlier one is reported with its line, the exit code is 3 and
 nothing is written. So is a row whose xref names no record in the file, or
 whose source names no SOUR record.
 
@@ -336,7 +336,7 @@ func addEvents(in, tableName string, table []eventRow, repeat bool, opts livingO
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

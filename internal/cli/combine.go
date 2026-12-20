@@ -102,7 +102,7 @@ merged: a person in two unrelated files stays two people.
             second file's @I1@ becomes @B_I1@. The first file's xrefs are
             kept. Give one prefix per file after the first, each its own,
             with no "@" or whitespace. A prefixed xref that an earlier file
-            already holds is an error: the command exits 1, and nothing is
+            already holds is an error: the command exits 3, and nothing is
             written. A record whose xref is malformed (not @...@) keeps it,
             and is not listed as renamed.
   renumber  The files are unrelated trees. Only the colliding xrefs of a
@@ -231,7 +231,7 @@ read. --redact-living applies to the output file, not only to the report.
 				for i, c := range report.Conflicts {
 					xrefs[i] = c.XRef
 				}
-				return fmt.Errorf("%s conflict, nothing written: %s", plural(len(xrefs), "record", "records"), strings.Join(xrefs, ", "))
+				return found(fmt.Errorf("%s conflict, nothing written: %s", plural(len(xrefs), "record", "records"), strings.Join(xrefs, ", ")))
 			}
 
 			if living.redact {

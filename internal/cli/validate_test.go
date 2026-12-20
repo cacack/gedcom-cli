@@ -71,8 +71,8 @@ func TestValidateCleanJSON(t *testing.T) {
 
 func TestValidateProblemsText(t *testing.T) {
 	code, stdout, stderr := run(t, "validate", problems)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	if want := "gedcom: 3 errors in " + problems + "\n"; stderr != want {
 		t.Errorf("stderr = %q, want %q", stderr, want)
@@ -101,7 +101,7 @@ func TestValidateProblemsText(t *testing.T) {
 
 func TestValidateProblemsJSON(t *testing.T) {
 	code, report, _, stderr := validateJSON(t, "--min-severity", "info", problems)
-	if code != ExitError || !strings.Contains(stderr, "3 errors in "+problems) {
+	if code != ExitFound || !strings.Contains(stderr, "3 errors in "+problems) {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	if report.File != problems || report.Counts != (severityCounts{Error: 3, Warning: 1, Info: 1}) {
@@ -134,7 +134,7 @@ func TestValidateProblemsJSON(t *testing.T) {
 func TestValidateDecodeFindingXRef(t *testing.T) {
 	const fixture = "testdata/decode-xref.ged"
 	code, report, stdout, _ := validateJSON(t, fixture)
-	if code != ExitError || len(report.Findings) != 4 {
+	if code != ExitFound || len(report.Findings) != 4 {
 		t.Fatalf("exit = %d, findings = %+v", code, report.Findings)
 	}
 	header, record := report.Findings[0], report.Findings[1]
@@ -150,7 +150,7 @@ func TestValidateDecodeFindingXRef(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "validate", fixture)
-	if code != ExitError {
+	if code != ExitFound {
 		t.Fatalf("exit = %d", code)
 	}
 	for _, want := range []string{"\n  line 7\tINVALID_LEVEL\t", "\n  @I1@ line 15\tINVALID_VALUE\t", "\n  @F1@ line 19\tINVALID_DATE\t"} {
@@ -179,8 +179,8 @@ func TestValidateMinSeverity(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.min, func(t *testing.T) {
 			code, report, _, stderr := validateJSON(t, "--min-severity", tt.min, problems)
-			if code != ExitError || stderr == "" {
-				t.Errorf("exit = %d, stderr = %q: want %d with a summary", code, stderr, ExitError)
+			if code != ExitFound || stderr == "" {
+				t.Errorf("exit = %d, stderr = %q: want %d with a summary", code, stderr, ExitFound)
 			}
 			if report.Counts != tt.counts {
 				t.Errorf("counts = %+v, want %+v", report.Counts, tt.counts)
@@ -303,7 +303,7 @@ func TestValidateCardinality(t *testing.T) {
 	path := writeTemp(t, "sex.ged", "0 HEAD\n1 GEDC\n2 VERS 7.0\n"+
 		"0 @I1@ INDI\n1 NAME Ann /Example/\n1 NAME Ann /Exampel/\n1 SEX F\n1 SEX F\n0 TRLR\n")
 	code, stdout, _ := run(t, "validate", "--min-severity", "error", path)
-	if want := "error (1)\n  @I1@ line 8\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitError || stdout != want {
+	if want := "error (1)\n  @I1@ line 8\tCARDINALITY_EXCEEDED\tSEX appears more than 1 time(s) under INDI\tvalidate\n"; code != ExitFound || stdout != want {
 		t.Errorf("exit = %d, stdout = %q, want %q", code, stdout, want)
 	}
 }
@@ -316,8 +316,8 @@ func TestValidateSingleErrorSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	code, _, stderr := run(t, "validate", path)
-	if want := "gedcom: 1 error in " + path + "\n"; code != ExitError || stderr != want {
-		t.Errorf("exit = %d, stderr = %q, want %d and %q", code, stderr, ExitError, want)
+	if want := "gedcom: 1 error in " + path + "\n"; code != ExitFound || stderr != want {
+		t.Errorf("exit = %d, stderr = %q, want %d and %q", code, stderr, ExitFound, want)
 	}
 }
 
@@ -480,8 +480,8 @@ func TestValidateStyleKeepsExitCode(t *testing.T) {
 	file := writeTemp(t, "style-errors.ged", strings.Replace(string(b), "0 TRLR\n", "0 @I99@ INDI\n1 NAME Zed /EXAMPLE/\n0 TRLR\n", 1))
 	_, _, plainErr := run(t, "validate", file)
 	code, stdout, stderr := run(t, "validate", "--style", "all", file)
-	if code != ExitError || stderr != plainErr {
-		t.Errorf("exit = %d, stderr = %q, want %d and %q", code, stderr, ExitError, plainErr)
+	if code != ExitFound || stderr != plainErr {
+		t.Errorf("exit = %d, stderr = %q, want %d and %q", code, stderr, ExitFound, plainErr)
 	}
 	if !strings.Contains(stdout, "\tNAME_ALL_CAPS\t") {
 		t.Errorf("stdout lacks the style finding:\n%s", stdout)
@@ -614,8 +614,8 @@ func TestValidateDateExactSlotExitCode(t *testing.T) {
 0 TRLR
 `)
 	code, report, _, _ := validateJSON(t, "--min-severity", "info", path)
-	if code != ExitError {
-		t.Errorf("exit = %d, want %d: an exact date not in capitals is an error", code, ExitError)
+	if code != ExitFound {
+		t.Errorf("exit = %d, want %d: an exact date not in capitals is an error", code, ExitFound)
 	}
 	var codes []string
 	for _, f := range report.Findings {

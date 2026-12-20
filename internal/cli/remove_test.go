@@ -87,7 +87,7 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 func TestRemoveAddedFindings(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, stderr := run(t, "remove", "--format", "json", removeGED, "OBJE.FILE", "--records", "@O2@", "-o", out)
-	if code != ExitError || !strings.Contains(stderr, "the edit adds 1 finding") {
+	if code != ExitFound || !strings.Contains(stderr, "the edit adds 1 finding") {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -102,7 +102,7 @@ func TestRemoveAddedFindings(t *testing.T) {
 		t.Errorf("report = %+v", report)
 	}
 	code, _, stdout = runRemove(t, "OBJE.FILE")
-	if code != ExitError || !strings.Contains(stdout, "not written: 3 lines OBJE.FILE removed") {
+	if code != ExitFound || !strings.Contains(stdout, "not written: 3 lines OBJE.FILE removed") {
 		t.Errorf("text: exit = %d, stdout = %q", code, stdout)
 	}
 }

@@ -360,8 +360,8 @@ func TestCombineZipConflict(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "tree.ged")
 
 	code, stdout, stderr := run(t, "combine", "--strategy", "zip", sample, other, "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d, stderr = %q", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d, stderr = %q", code, ExitFound, stderr)
 	}
 	if want := other + "\t@I1@\tconflict\tlines\n" + other + "\t@F1@\tconflict\tlines\n"; stdout != want {
 		t.Errorf("stdout = %q, want %q", stdout, want)
@@ -374,8 +374,8 @@ func TestCombineZipConflict(t *testing.T) {
 	}
 
 	code, stdout, _ = run(t, "combine", "--format", "json", "--strategy", "zip", sample, other, "-o", out)
-	if code != ExitError {
-		t.Fatalf("json: exit = %d, want %d", code, ExitError)
+	if code != ExitFound {
+		t.Fatalf("json: exit = %d, want %d", code, ExitFound)
 	}
 	var got combineReport
 	if err := json.Unmarshal([]byte(stdout), &got); err != nil {

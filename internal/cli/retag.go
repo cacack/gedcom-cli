@@ -234,7 +234,7 @@ func retag(in string, path []string, tag string, add []retagLine, opts livingOpt
 		}
 	}
 	if len(report.Occupied) > 0 {
-		return report, fmt.Errorf("%s --add would add", plural(len(report.Occupied), "structure already has a line", "structures already have a line"))
+		return report, found(fmt.Errorf("%s --add would add", plural(len(report.Occupied), "structure already has a line", "structures already have a line")))
 	}
 
 	decoder.SyncEntities(doc)
@@ -244,7 +244,7 @@ func retag(in string, path []string, tag string, add []retagLine, opts livingOpt
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the edit adds %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err

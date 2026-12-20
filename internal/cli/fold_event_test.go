@@ -72,8 +72,8 @@ func TestFoldEventChangesOnlyTheFoldedEvents(t *testing.T) {
 func TestFoldEventConflictWithoutPrefix(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, stderr := run(t, "fold-event", foldEventGED, "@I1@", "BIRT", "--keep", "2", "--drop", "1", "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d, stderr = %q", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d, stderr = %q", code, ExitFound, stderr)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
 		t.Errorf("%s was written", out)
@@ -212,7 +212,7 @@ func TestFoldEventBatch(t *testing.T) {
 		{"a drop dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t1\t2\n", ExitUsage, "line 2: RESI 2 of @I1@ was dropped by "},
 		{"a keep dropped before", "@I1@\tRESI\t1\t2\n@I1@\tRESI\t2\t1\n", ExitUsage, "line 2: RESI 2 of @I1@ was dropped by "},
 		{"no rows", "# nothing\n", ExitUsage, "has no folds"},
-		{"a conflict", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t2\t1\n", ExitError, "1 conflict and no --note-prefix"},
+		{"a conflict", "@I1@\tRESI\t1\t2\n@I1@\tBIRT\t2\t1\n", ExitFound, "1 conflict and no --note-prefix"},
 	}
 	for _, tt := range bad {
 		t.Run(tt.name, func(t *testing.T) {

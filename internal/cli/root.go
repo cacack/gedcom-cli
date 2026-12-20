@@ -19,8 +19,9 @@ import (
 // Exit codes. They are part of the command's contract with scripts and agents.
 const (
 	ExitOK    = 0 // the command succeeded
-	ExitError = 1 // the command ran and failed (unreadable file, decode error, validate found errors)
+	ExitFound = 1 // the command ran and its report says no: validate found errors, an edit was refused and nothing written
 	ExitUsage = 2 // the command line was wrong (unknown flag, missing argument)
+	ExitError = 3 // the command could not run (unreadable file, decode error, no such record); stderr says why
 )
 
 const (
@@ -32,6 +33,17 @@ const (
 type usageError struct{ err error }
 
 func (e usageError) Error() string { return e.err.Error() }
+
+// foundError marks what a command found, as against a failure to run: the
+// command read its input and wrote a report, and the report says no.
+type foundError struct{ err error }
+
+func (e foundError) Error() string { return e.err.Error() }
+func (e foundError) Unwrap() error { return e.err }
+
+// found marks err as the summary of a report the command wrote. Use it only
+// where the report is written: ExitFound promises a caller one to read.
+func found(err error) error { return foundError{err} }
 
 // Run executes the gedcom command with args (without the program name) and
 // returns the process exit code. Results go to stdout, diagnostics to stderr.
@@ -63,6 +75,10 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	var ue usageError
 	if errors.As(err, &ue) {
 		return ExitUsage
+	}
+	var fe foundError
+	if errors.As(err, &fe) {
+		return ExitFound
 	}
 	return ExitError
 }

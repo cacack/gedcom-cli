@@ -102,8 +102,8 @@ func TestMoveValueRefused(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			code, got, stdout := runMoveValue(t, tt.rows)
-			if code != ExitError {
-				t.Fatalf("exit = %d, want %d, stdout = %q", code, ExitError, stdout)
+			if code != ExitFound {
+				t.Fatalf("exit = %d, want %d, stdout = %q", code, ExitFound, stdout)
 			}
 			if got != "" {
 				t.Errorf("a file was written:\n%s", got)
@@ -123,7 +123,7 @@ func TestMoveValueTwoLinesToOneLine(t *testing.T) {
 	table := writeTemp(t, "moves.tsv", "path\tvalue\taction\nINDI.RESI.NOTE\tExample Hall\tto PLAC\nINDI.RESI.NOTE\tExample Lodge\tto PLAC\n")
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, _ := run(t, "move-value", in, table, "-o", out)
-	if code != ExitError || !strings.Contains(stdout, "  event has PLAC\t@I1@\tline 9\tNOTE\trow 3\n") {
+	if code != ExitFound || !strings.Contains(stdout, "  event has PLAC\t@I1@\tline 9\tNOTE\trow 3\n") {
 		t.Errorf("exit = %d, stdout = %q", code, stdout)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -149,13 +149,13 @@ func TestMoveValuePrependEdges(t *testing.T) {
 			"INDI.BIRT.ADDR\tExample Hospital\tprepend PLAC\n", ExitOK,
 			head + "2 PLAC Example Hospital\n0 TRLR\n", ": 1 line moved, "},
 		{"prepended to twice", head + "2 PLAC Springfield\n2 ADDR Example Hall\n2 ADDR Example Lodge\n0 TRLR\n",
-			"INDI.BIRT.ADDR\tExample Hall\tprepend PLAC\nINDI.BIRT.ADDR\tExample Lodge\tprepend PLAC\n", ExitError,
+			"INDI.BIRT.ADDR\tExample Hall\tprepend PLAC\nINDI.BIRT.ADDR\tExample Lodge\tprepend PLAC\n", ExitFound,
 			"", "  event's PLAC is moved, or prepended to twice\t@I1@\tline 10\tADDR\trow 3\n"},
 		{"PLAC with a FORM", head + "2 PLAC Springfield, Ohio\n3 FORM City, State\n2 ADDR Example Hospital\n0 TRLR\n",
-			"INDI.BIRT.ADDR\tExample Hospital\tprepend PLAC\n", ExitError,
+			"INDI.BIRT.ADDR\tExample Hospital\tprepend PLAC\n", ExitFound,
 			"", "  event's PLAC has FORM under it\t@I1@\tline 10\tADDR\trow 2\n"},
 		{"PLAC with a TRAN", head70 + "2 PLAC Springfield\n3 TRAN Springfeld\n4 LANG de\n2 ADDR Example Hospital\n0 TRLR\n",
-			"INDI.BIRT.ADDR\tExample Hospital\tprepend PLAC\n", ExitError,
+			"INDI.BIRT.ADDR\tExample Hospital\tprepend PLAC\n", ExitFound,
 			"", "  event's PLAC has TRAN under it\t@I1@\tline 9\tADDR\trow 2\n"},
 	}
 	for _, tt := range tests {
@@ -186,7 +186,7 @@ func TestMoveValueFindings(t *testing.T) {
 	table := writeTemp(t, "moves.tsv", "path\tvalue\taction\nSOUR.PUBL.NOTE\tExample Press\tto ADDR\n")
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, _ := run(t, "move-value", in, table, "-o", out)
-	if code != ExitError || !strings.Contains(stdout, "not written: 1 line moved") || !strings.Contains(stdout, "UNEXPECTED_SUBSTRUCTURE") {
+	if code != ExitFound || !strings.Contains(stdout, "not written: 1 line moved") || !strings.Contains(stdout, "UNEXPECTED_SUBSTRUCTURE") {
 		t.Errorf("exit = %d, stdout = %q", code, stdout)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -215,7 +215,7 @@ func TestMoveValueJSON(t *testing.T) {
 	}
 
 	code, _, stdout = runMoveValue(t, "INDI.BURI.ADDR\tExample Chapel\tprepend PLAC\t\n", "--format", "json")
-	if code != ExitError {
+	if code != ExitFound {
 		t.Fatalf("exit = %d, stdout = %q", code, stdout)
 	}
 	got = moveValueReport{}

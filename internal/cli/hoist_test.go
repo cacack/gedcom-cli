@@ -88,7 +88,7 @@ func TestHoistChangesOnlyThePath(t *testing.T) {
 func TestHoistAddedFindings(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, stderr := run(t, "hoist", "--format", "json", hoistGED, "INDI.BIRT.DATE", "-o", out)
-	if code != ExitError || !strings.Contains(stderr, "the edit adds 1 finding") {
+	if code != ExitFound || !strings.Contains(stderr, "the edit adds 1 finding") {
 		t.Fatalf("exit = %d, stderr = %q", code, stderr)
 	}
 	if _, err := os.Stat(out); !os.IsNotExist(err) {
@@ -103,7 +103,7 @@ func TestHoistAddedFindings(t *testing.T) {
 		t.Errorf("report = %+v", report)
 	}
 	code, _, stdout = runHoist(t, "INDI.BIRT.DATE")
-	if code != ExitError || !strings.Contains(stdout, "not written: 1 line INDI.BIRT.DATE moved") {
+	if code != ExitFound || !strings.Contains(stdout, "not written: 1 line INDI.BIRT.DATE moved") {
 		t.Errorf("text: exit = %d, stdout = %q", code, stdout)
 	}
 }

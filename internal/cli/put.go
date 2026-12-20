@@ -132,7 +132,7 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 		Findings:  findings,
 	}
 	if n := report.Counts.Error; n > 0 {
-		return report, fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(records), outputName(out))
+		return report, found(fmt.Errorf("%s in %s; %s not written", plural(n, "error", "errors"), inputName(records), outputName(out)))
 	}
 
 	// The decoder reports an xref the fragment defines twice as an error, so

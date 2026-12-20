@@ -136,7 +136,7 @@ func TestNameType(t *testing.T) {
 // allow is refused, with the finding reported and nothing written.
 func TestNameTypeInvalidForVersion(t *testing.T) {
 	code, got, stdout := runName(t, names7, "@I1@", "2", "--type", "married")
-	if code != ExitError || got != "" {
+	if code != ExitFound || got != "" {
 		t.Fatalf("exit = %d, output %q; want 1 and nothing written", code, got)
 	}
 	for _, want := range []string{"not written", "INVALID_ENUM_VALUE"} {

@@ -131,7 +131,7 @@ func TestRedactLiving(t *testing.T) {
 		{"list note json", []string{"list", "--format", "json", living, "note"}, ExitOK, []string{`"xref": "@N1@"`, `"text": "Living"`}},
 		{"extract", []string{"extract", living, "I1", "I3", "I5", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living", "1 CHIL @I5@", "Ann /Example/", "1 JUN 1925"}},
 		{"extract json", []string{"extract", "--format", "json", living, "I3", "-o", "-"}, ExitOK, []string{"0 @I3@ INDI", "1 NAME Living"}},
-		{"validate", []string{"validate", "--min-severity", "info", living}, ExitError, []string{"INVALID_LEVEL\tLiving", "@I5@ line 46\tINVALID_DATE\tLiving"}},
+		{"validate", []string{"validate", "--min-severity", "info", living}, ExitFound, []string{"INVALID_LEVEL\tLiving", "@I5@ line 46\tINVALID_DATE\tLiving"}},
 		{"merge-people", []string{"merge-people", living, "@I3@", "@I5@", "-o", out}, ExitOK, []string{"conflict\tBIRT\tLiving", "repointed\t@F2@\tFAM.CHIL"}},
 		{"merge-people json", []string{"merge-people", "--format", "json", living, "@I1@", "@I3@", "-o", out}, ExitOK, []string{"\"lines\": [\n          \"Living\""}},
 		// Each pair is redacted by its own records: Bob's lines show, Cleo's
@@ -154,9 +154,9 @@ func TestRedactLiving(t *testing.T) {
 		{"diff living in old only", []string{"diff", living, "testdata/living-died.ged"}, ExitOK, []string{"changed\t@I3@\tINDI\n  Living\n", annDeathHunk}},
 		{"diff living in new only", []string{"diff", "testdata/living-died.ged", living}, ExitOK, []string{"changed\t@I3@\tINDI\n  Living\n", "  in INDI > DEAT\n  - line 17: 2 DATE 9 OCT 1978\n"}},
 		// Cleo's (@I3@) style finding is hidden; Ann's (@I1@) is not.
-		{"validate style", []string{"validate", "--style", "NAME_VENDOR_TAG", livingWithStyle(t)}, ExitError, []string{"@I1@ line 11\tNAME_VENDOR_TAG\tName style:", "@I3@ line 27\tNAME_VENDOR_TAG\tLiving\t"}},
-		{"validate style json", []string{"validate", "--format", "json", "--style", "NAME_VENDOR_TAG", livingWithStyle(t)}, ExitError, []string{"\"code\": \"NAME_VENDOR_TAG\",\n      \"message\": \"Living\""}},
-		{"validate json", []string{"validate", "--format", "json", "--min-severity", "info", living}, ExitError, []string{`"code": "INVALID_DATE"`, `"message": "Living"`}},
+		{"validate style", []string{"validate", "--style", "NAME_VENDOR_TAG", livingWithStyle(t)}, ExitFound, []string{"@I1@ line 11\tNAME_VENDOR_TAG\tName style:", "@I3@ line 27\tNAME_VENDOR_TAG\tLiving\t"}},
+		{"validate style json", []string{"validate", "--format", "json", "--style", "NAME_VENDOR_TAG", livingWithStyle(t)}, ExitFound, []string{"\"code\": \"NAME_VENDOR_TAG\",\n      \"message\": \"Living\""}},
+		{"validate json", []string{"validate", "--format", "json", "--min-severity", "info", living}, ExitFound, []string{`"code": "INVALID_DATE"`, `"message": "Living"`}},
 		// TestCombineRedactLiving checks the file written.
 		{"combine", []string{"combine", "--strategy", "zip", living, living, "-o", filepath.Join(t.TempDir(), "out.ged")}, ExitOK, []string{"5 individuals"}},
 		{"ancestors", []string{"ancestors", living, "@I5@"}, ExitOK, []string{"1\t@I3@\tLiving\t\t\ttrue", "Ann /Example/"}},
@@ -184,13 +184,13 @@ func TestRedactLiving(t *testing.T) {
 		{"name json", []string{"name", "--format", "json", living, "@I1@", "1", "--type", "birth", "-o", out}, ExitOK, []string{`"2 TYPE birth"`, "Ann /Example/"}},
 		// retag reports counts; a finding the edit adds about Cleo is hidden.
 		{"retag", []string{"retag", living, "INDI.RESI", "PROP", "-o", out}, ExitOK, []string{"1 line INDI.RESI renamed PROP"}},
-		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitError, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
+		{"retag findings", []string{"retag", living, "INDI.RESI.ADDR", "HUSB", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
 		// remove reports counts; a finding the edit adds about Cleo is hidden.
 		{"remove", []string{"remove", living, "INDI.SEX", "-o", out}, ExitOK, []string{"5 lines INDI.SEX removed"}},
-		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitError, []string{"MISSING_NAME\tLiving"}},
+		{"remove findings", []string{"remove", living, "INDI.NAME", "--records", "@I3@", "-o", out}, ExitFound, []string{"MISSING_NAME\tLiving"}},
 		// hoist reports xrefs and counts; a finding the edit adds about Cleo is hidden.
 		{"hoist", []string{"hoist", living, "INDI.BIRT._NONE", "-o", out}, ExitOK, []string{"0 lines INDI.BIRT._NONE moved"}},
-		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "--records", "@I3@", "-o", out}, ExitError, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
+		{"hoist findings", []string{"hoist", living, "INDI.BIRT.DATE", "--records", "@I3@", "-o", out}, ExitFound, []string{"UNEXPECTED_SUBSTRUCTURE\tLiving"}},
 		// move-value hides the value of a row that matched Cleo's address.
 		{"move-value", []string{"move-value", living, livingMoves(t), "-o", out}, ExitOK, []string{"1 line moved", "row 2\tINDI.RESI.ADDR\tLiving\tto PLAC\t", "unmatched\trow 3\t*.PLAC\tNowhere"}},
 		// Cleo's (@I3@) CHAN dates and note are hidden; Ann's (@I1@) are not.
@@ -276,7 +276,7 @@ func TestConvertRedactLivingRenamedXRef(t *testing.T) {
 		code int
 	}{
 		{"written", nil, ExitOK},
-		{"fail on loss", []string{"--fail-on-loss"}, ExitError},
+		{"fail on loss", []string{"--fail-on-loss"}, ExitFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")

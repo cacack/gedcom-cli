@@ -83,8 +83,8 @@ func TestDeleteText(t *testing.T) {
 func TestDeleteRefusesWhileReferenced(t *testing.T) {
 	out := filepath.Join(t.TempDir(), "out.ged")
 	code, stdout, stderr := run(t, "delete", recordsFixture, "@I2@", "-o", out)
-	if code != ExitError {
-		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitError, stderr)
+	if code != ExitFound {
+		t.Fatalf("exit = %d, want %d (stderr %q)", code, ExitFound, stderr)
 	}
 	want := out + " not written: pointers left to @I2@\n" +
 		"references (1)\n" +
@@ -182,7 +182,7 @@ func TestDeleteExitCodes(t *testing.T) {
 		{"no xref", []string{"delete", recordsFixture, "-o", out}, ExitUsage},
 		{"no such record", []string{"delete", recordsFixture, "O9", "-o", out}, ExitError},
 		{"missing file", []string{"delete", "testdata/does-not-exist.ged", "O1", "-o", out}, ExitError},
-		{"referenced", []string{"delete", recordsFixture, "R1", "-o", out}, ExitError},
+		{"referenced", []string{"delete", recordsFixture, "R1", "-o", out}, ExitFound},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

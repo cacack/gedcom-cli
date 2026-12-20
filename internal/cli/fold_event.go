@@ -412,7 +412,7 @@ func foldEvents(doc *gedcom.Document, rows []foldEventRow, prefix string, opts l
 		for _, f := range report.Refused {
 			n += len(f.Noted)
 		}
-		return report, fmt.Errorf("%s and no --note-prefix", plural(n, "conflict", "conflicts"))
+		return report, found(fmt.Errorf("%s and no --note-prefix", plural(n, "conflict", "conflicts")))
 	}
 
 	report.Findings = addedFindings(doc, before)
@@ -421,7 +421,7 @@ func foldEvents(doc *gedcom.Document, rows []foldEventRow, prefix string, opts l
 	}
 	report.Counts = countSeverities(report.Findings)
 	if len(report.Findings) > 0 {
-		return report, fmt.Errorf("the folds add %s", plural(len(report.Findings), "finding", "findings"))
+		return report, found(fmt.Errorf("the folds add %s", plural(len(report.Findings), "finding", "findings")))
 	}
 	if err := write(doc); err != nil {
 		return nil, err
