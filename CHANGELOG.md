@@ -1,5 +1,36 @@
 # Changelog
 
+## [0.14.0](https://github.com/cacack/gedcom-cli/compare/v0.13.1...v0.14.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* `--records` and `--records-from` are removed from `remove`, `hoist`, `fold-publ` and `keep-latest-chan`: give the xrefs after the command's other arguments, or "-" to read them from stdin. `list --tag <path> <file> values` is now `list <file> values <path>`.
+* `media add` no longer takes --to and --path, and `media set` no longer takes --obje and --path: give the xref and the path as arguments after the file. --batch files are unchanged.
+* a command that cannot run (unreadable file, decode error, no such record, malformed table) exits 3, not 1. Exit 1 is kept for a command that ran and reported a problem; README "Conventions" lists what makes each command exit 1.
+* `relatives --format json` with one xref, and `merge-people`, `merge-families`, `merge-sources`, `merge-repositories` and `merge-media --format json` with one pair, write an array holding the one object they wrote before. Read `.[0]` or `.[]` where a script read the object.
+
+### Features
+
+* exit 1 for a report that says no, 3 for a command that could not run ([5da6955](https://github.com/cacack/gedcom-cli/commit/5da69555d85261556d26043e8621aa77a1a3939d))
+* media add and media set take the record and the path as arguments ([070c0de](https://github.com/cacack/gedcom-cli/commit/070c0de542f108c2d9377b73fa9e4ecd5aa88ffc))
+* **merge-people:** add --links-only to take only drop's family links ([8664d53](https://github.com/cacack/gedcom-cli/commit/8664d53f5c5c506f7fa585b09fa73cffcdf92891))
+* skip comment lines in xrefs read from stdin ([720e93f](https://github.com/cacack/gedcom-cli/commit/720e93f23bcde5192f54d9a582335897ed7e8224))
+* take record filters and list values' tag path as arguments ([3ba9c8d](https://github.com/cacack/gedcom-cli/commit/3ba9c8d19f4928164cbb877c8e116748a1a6acbc))
+* write one JSON shape from relatives and the merge commands ([f3f0922](https://github.com/cacack/gedcom-cli/commit/f3f0922f516a3ba1ec0e4335542f041811488cf7))
+
+
+### Bug Fixes
+
+* **deps:** build with Go 1.27.5 for GO-2026-7038 ([3416577](https://github.com/cacack/gedcom-cli/commit/3416577601b0661ca05e5470244ceacf31accc27))
+* escape a file's control characters when writing to a terminal ([be642dd](https://github.com/cacack/gedcom-cli/commit/be642dd5174175d6e8ebbbeabd2bff0fc01a7ce1))
+* remove the temporary file when a write is interrupted ([4429beb](https://github.com/cacack/gedcom-cli/commit/4429beb32d7cefa63e98bdecc8e6ac9c6a34e939))
+
+
+### Performance
+
+* buffer the file a write command writes ([3194936](https://github.com/cacack/gedcom-cli/commit/31949361a00db982db750730096211618f794d2f))
+
 ## [0.13.1](https://github.com/cacack/gedcom-cli/compare/v0.13.0...v0.13.1) (2026-12-06)
 
 
