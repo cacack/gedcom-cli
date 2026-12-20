@@ -163,8 +163,8 @@ func diffOptions(cmd *cobra.Command, ignore []string) (*gedcom.DiffOptions, erro
 // --redact-living hides a record.
 func newDiffReport(oldPath, newPath string, d *gedcom.DocumentDiff, hidden func(*gedcom.Record) bool) diffReport {
 	report := diffReport{
-		Old:     oldPath,
-		New:     newPath,
+		Old:     inputName(oldPath),
+		New:     inputName(newPath),
 		Added:   make([]diffRecord, 0, len(d.Added)),
 		Removed: make([]diffRecord, 0, len(d.Removed)),
 		Changed: make([]diffChanged, 0, len(d.Modified)),

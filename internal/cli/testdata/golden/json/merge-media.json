@@ -1,0 +1,37 @@
+[
+  {
+    "keep": "@O1@",
+    "drop": "@O3@",
+    "moved": [
+      {
+        "tag": "FILE",
+        "lines": [
+          "1 FILE scans/register-p12.tif",
+          "2 FORM image/tiff"
+        ],
+        "conflict": true
+      }
+    ],
+    "folded": [],
+    "deduplicated": [],
+    "repointed": [
+      {
+        "xref": "@S1@",
+        "path": "SOUR.OBJE"
+      }
+    ],
+    "collapsed": [],
+    "stamped": false,
+    "dropped": [
+      {
+        "tag": "RESN",
+        "lines": [
+          "1 RESN CONFIDENTIAL"
+        ],
+        "kept": [
+          "1 RESN PRIVACY"
+        ]
+      }
+    ]
+  }
+]

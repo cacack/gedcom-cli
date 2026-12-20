@@ -6,8 +6,8 @@ GEDCOM genealogy files. It is a thin wrapper over
 terminal and by AI coding agents. See [CONSTITUTION.md](CONSTITUTION.md) for
 what it is and is not trying to be.
 
-**Status: early.** The commands so far are `info`, `get`, `list`,
-`ancestors`, `descendants`, `relatives`, `media`, `places`, `validate`, `duplicates`, `extract`, `put`, `put-header`, `delete`, `name`, `retag`, `remove`, `hoist`, `rewrite-dates`, `convert`, `merge-people`, `merge-families`, `merge-sources`, `merge-repositories`, `merge-media`, `repeated-events`, `repeated-names`, `fold-event`, `fold-publ`, `keep-latest-chan`, `diff` and `combine`. Flags and JSON output may change until v1.0.
+From v1.0 a breaking change to the command line or the JSON output comes only
+in a new major version; [Compatibility](#compatibility) says what that covers.
 
 ## Install
 
@@ -38,6 +38,16 @@ go install github.com/cacack/gedcom-cli/cmd/gedcom@latest
 ```
 
 `gedcom --version` reports the release either way.
+
+**Shell completion.** `gedcom completion` writes a completion script for bash,
+zsh, fish or PowerShell. For bash:
+
+```sh
+source <(gedcom completion bash)   # add to ~/.bashrc to keep it
+```
+
+`gedcom completion --help` lists the shells, and `gedcom completion <shell>
+--help` shows how to install each one for every session.
 
 ## Usage
 
@@ -127,10 +137,44 @@ gedcom list --format json family.ged fam | jq -r '.[].xref' | gedcom get family.
 
 `-` reads more xrefs from stdin, as for [`extract`](#extract), printed where
 `-` stands among the arguments; the file is read once however many there are.
-With `--format json` each record is gedcom-go's own shape for it, plus a
-`Type` key holding its level-0 tag (`INDI`, `FAM`, `SUBM`, and `HEAD` for the
-header). `put` takes records back; [`put-header`](#put-header) takes the
-header back.
+`put` takes records back; [`put-header`](#put-header) takes the header back.
+
+With `--format json` each record is a tree of its lines, one array element per
+argument (abridged):
+
+```json
+[
+  {
+    "type": "INDI",
+    "xref": "@I1@",
+    "line": 9,
+    "children": [
+      {
+        "tag": "NAME",
+        "value": "Wren /Example/",
+        "line": 10,
+        "children": [
+          { "tag": "GIVN", "value": "Wren", "line": 11 }
+        ]
+      },
+      { "tag": "FAMS", "pointer": "@F1@", "line": 19 }
+    ]
+  }
+]
+```
+
+| Key | Holds |
+| --- | --- |
+| `type` | The record's level-0 tag (`INDI`, `FAM`, `SNOTE`, `_CUSTOM`), or `HEAD` for the header |
+| `xref` | The record's xref; on a line beneath it, only a malformed one the decoder recovered |
+| `tag` | A line's tag |
+| `value` | The line's value as the file writes it (`@@` escapes kept), or the level-0 value of a `NOTE` or `SNOTE` |
+| `pointer` | The xref a line points at, in place of `value` |
+| `line` | The line's number in the file; absent on a line `--redact-living` wrote |
+| `children` | The lines beneath it, `CONT` and `CONC` included |
+
+A key with nothing to hold is left out. The tree is generic: every record type
+has the same keys, and every line the text output prints is in it.
 
 ### refs
 
@@ -311,6 +355,16 @@ number; each higher number is a row with no dates and a last field `see N` (JSON
 `same_as`). It follows birth links only, so it cannot be given with
 `--all-links`.
 
+`ancestors --evidence` shows where the pedigree is weakest. Each row gains,
+at its end, the number of source citations on the person's record itself
+(level-1 `SOUR`, not those under an event or name; JSON `citations`), how
+many of those carry all of `_SOURCE_QUALITY`, `_INFORMANT_TYPE` and
+`_EVIDENCE_TYPE` (`rated_citations`), and the person's own parent link: the
+first `FAMC` the walk follows, with its `PEDI` and `STAT` as written (`famc`,
+`pedi`, `stat`). It counts only; scoring is left to the reader. It works with
+`--all-links` and `--number ahnentafel`, where a "see N" row repeats none of
+it (counts `0`, link empty), so a sum over the rows counts each person once.
+
 `descendants --number register` or `--number ngsq` makes a numbered
 descendant report. The person given is listed first as 1, then each numbered
 person's children in number order, family by family, each child with a
@@ -334,6 +388,7 @@ gedcom descendants --number register family.ged @I1@
 gedcom ancestors --all-links family.ged @I1@
 gedcom descendants --all-links family.ged @I1@
 gedcom ancestors --format json family.ged @I1@ | jq '.[] | select(.generation == 3)'
+gedcom ancestors --evidence --format json family.ged @I1@ | jq '.[] | select(.rated_citations == 0)'
 ```
 
 ```text
@@ -1154,7 +1209,7 @@ and encoding of the rest of a working set:
 ```sh
 gedcom convert legacy.ged --to 5.5.1 -o legacy-utf8.ged
 gedcom convert --fail-on-loss legacy.ged --to 7.0 -o legacy-v7.ged
-gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .dataLoss
+gedcom convert --format json legacy.ged --to 5.5.1 -o out.ged | jq .data_loss
 ```
 
 ```text
@@ -1500,6 +1555,22 @@ These hold for every command, so scripts and agents can rely on them:
   once the whole output is written, keeping that file's permissions. A
   `chart` command's `-o` is optional: its chart goes to stdout without it,
   except under `chart pedigree --all`, which writes one file per chart.
+- **`-` reads the GEDCOM file from stdin**, for every command that takes
+  one, so edits chain without a temporary file:
+
+  ```sh
+  gedcom remove family.ged OBJE._OID -o - | gedcom validate -
+  gedcom retag family.ged INDI._MILT EVEN -o - | gedcom rewrite-dates - -o out.ged
+  ```
+
+  Messages and reports name that input `stdin`, and an output given as
+  `-o -` `stdout`. Besides the GEDCOM file, `-` reads from stdin only where a
+  command says so in its help: the xrefs of `get`, `extract` and the other
+  commands that take a list of them, the records of `put` and the header of
+  `put-header`. A table (`<table.tsv>`, `--batch`) is always read from a
+  path. Stdin is read once, so `-` may stand for one of those arguments
+  only: given for both the file and the xrefs of `get`, the records of `put`
+  or the second file of `diff`, it is a usage error (exit `2`) naming both.
 - **`--redact-living`** replaces what the output says about a person presumed
   living with `Living`: name, dates, places, notes, addresses, and in `get`
   and the merge reports their raw lines. The xref, sex and family links stay,
@@ -1523,6 +1594,28 @@ These hold for every command, so scripts and agents can rely on them:
   `--reference-year` (default `0`, the current year). A person with no dates
   at all is presumed living. Fix `--reference-year` for reproducible output.
 
+## Compatibility
+
+From v1.0, a change that breaks any of these comes only in a new major
+version:
+
+- command and subcommand names;
+- flag names and what they mean;
+- JSON keys, their types and the shape of each command's `--format json`
+  output;
+- exit codes and their meaning, as listed in [Conventions](#conventions);
+- the content of a file a command writes, given the same input and flags;
+  gedcom-go encodes the file, so a library release that fixes its encoding
+  may still change how a line is written.
+
+These may change in any release:
+
+- the wording of text output, and of error messages on stderr (errors are
+  text even with `--format json`);
+- new keys added to a JSON object;
+- new commands and new flags;
+- new `validate` finding codes.
+
 ## Development
 
 ```sh
@@ -1538,8 +1631,9 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 Releases are cut by release-please from the commits on `main`: `feat` and `fix`
 (including Dependabot's `fix(deps)`) and `perf` open or update a release PR,
 and merging it tags the release and publishes the binaries. Other types, such
-as `docs`, `ci` and `chore`, do not release on their own. Until v1.0 a breaking
-change bumps the minor version.
+as `docs`, `ci` and `chore`, do not release on their own. A breaking change
+(`!` or a `BREAKING CHANGE:` footer) bumps the major version; see
+[Compatibility](#compatibility) for what counts as one.
 
 Link issues from the pull request description (`Closes #N`, or `Refs #N` for
 partial work), not from commit messages. release-please writes any issue a

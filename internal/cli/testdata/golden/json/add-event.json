@@ -1,0 +1,49 @@
+{
+  "input": "testdata/add-event.ged",
+  "table": "TMP/009/events.tsv",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "added": 1,
+  "citations": 1,
+  "records_changed": 1,
+  "events": [
+    {
+      "xref": "@F12@",
+      "tag": "MARR",
+      "date": "3 MAY 1901",
+      "citations": [
+        {
+          "source": "@S4@",
+          "page": "Ledger, row 17"
+        }
+      ],
+      "rows": [
+        3
+      ],
+      "existing": 0
+    }
+  ],
+  "refused": [
+    {
+      "xref": "@F30@",
+      "tag": "MARR",
+      "date": "JUN 1922",
+      "citations": [
+        {
+          "source": "@S4@",
+          "page": "Ledger, rows 40 and 41"
+        }
+      ],
+      "rows": [
+        2
+      ],
+      "existing": 23
+    }
+  ],
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": []
+}

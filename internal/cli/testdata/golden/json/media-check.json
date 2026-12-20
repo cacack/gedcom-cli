@@ -1,0 +1,30 @@
+{
+  "file": "TMP/002/family.ged",
+  "root": "TMP/002/media",
+  "references": [
+    {
+      "xref": "@O1@",
+      "line": 13,
+      "file": "photos/ada.png",
+      "status": "ok"
+    }
+  ],
+  "crops": [
+    {
+      "from": "@I1@",
+      "media": "@O1@",
+      "file": "photos/ada.png",
+      "crop": {
+        "left": 10,
+        "top": 10,
+        "width": 100,
+        "height": 100
+      },
+      "image": {
+        "width": 50,
+        "height": 50
+      }
+    }
+  ],
+  "unchecked_crops": []
+}

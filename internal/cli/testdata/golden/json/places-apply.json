@@ -1,0 +1,16 @@
+{
+  "input": "testdata/places.ged",
+  "table": "testdata/places.tsv",
+  "output": "TMP/001/out.ged",
+  "places_rewritten": 5,
+  "maps_added": 3,
+  "maps_updated": 1,
+  "maps_not_permitted": [
+    48,
+    51
+  ],
+  "records_changed": 3,
+  "unmatched": [
+    "Nowhere, Example County"
+  ]
+}

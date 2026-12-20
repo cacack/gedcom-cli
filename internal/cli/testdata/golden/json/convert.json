@@ -1,0 +1,91 @@
+{
+  "input": "testdata/convert-lossy.ged",
+  "output": "TMP/001/out.ged",
+  "written": true,
+  "source_version": "7.0",
+  "target_version": "5.5.1",
+  "decode": [],
+  "data_loss": [
+    {
+      "feature": "NO tags",
+      "reason": "Tag not supported in GEDCOM 5.5.1",
+      "records": [
+        "@I1@"
+      ]
+    },
+    {
+      "feature": "SCHMA schema definitions",
+      "reason": "SCHMA tag not supported in GEDCOM 5.5.1",
+      "records": []
+    },
+    {
+      "feature": "EXID tags",
+      "reason": "Tag not supported in GEDCOM 5.5.1",
+      "records": [
+        "@I1@"
+      ]
+    }
+  ],
+  "dropped": [
+    {
+      "path": "Individual @I1@ \u003e NO",
+      "original": "NO",
+      "result": "",
+      "reason": "Tag not supported in GEDCOM 5.5.1"
+    },
+    {
+      "path": "Header \u003e SCHMA",
+      "original": "SCHMA",
+      "result": "",
+      "reason": "SCHMA tag not supported in GEDCOM 5.5.1"
+    },
+    {
+      "path": "Individual @I1@ \u003e EXID",
+      "original": "EXID",
+      "result": "",
+      "reason": "Tag not supported in GEDCOM 5.5.1"
+    }
+  ],
+  "approximated": [],
+  "normalized": [],
+  "preserved": [],
+  "transformations": [
+    {
+      "type": "HEAD_SOUR_ADDED",
+      "description": "Added HEAD.SOUR gedcom-go (required by GEDCOM 5.5.1)",
+      "count": 1,
+      "details": []
+    },
+    {
+      "type": "SUBM_RECORD_ADDED",
+      "description": "Added SUBM record @SUBM1@ (NAME Unknown) for HEAD.SUBM to point at (required by GEDCOM 5.5.1)",
+      "count": 1,
+      "details": []
+    },
+    {
+      "type": "HEAD_SUBM_ADDED",
+      "description": "Added HEAD.SUBM @SUBM1@ (required by GEDCOM 5.5.1)",
+      "count": 1,
+      "details": []
+    },
+    {
+      "type": "SCHMA_REMOVED",
+      "description": "Removed SCHMA tag (not supported in GEDCOM 5.x)",
+      "count": 1,
+      "details": []
+    },
+    {
+      "type": "GEDC_FORM_ADDED",
+      "description": "Added GEDC.FORM LINEAGE-LINKED (required by GEDCOM 5.5.1)",
+      "count": 1,
+      "details": []
+    },
+    {
+      "type": "VERSION_DOWNGRADE",
+      "description": "Downgraded from GEDCOM 7.0 to 5.5.1",
+      "count": 1,
+      "details": []
+    }
+  ],
+  "validation_issues": []
+}

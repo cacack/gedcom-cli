@@ -118,9 +118,9 @@ func putHeader(cmd *cobra.Command, in, header, out string) (*putHeaderReport, er
 
 	findings := decodeFindings(diags)
 	report := &putHeaderReport{
-		Input:    in,
+		Input:    inputName(in),
 		Header:   header,
-		Output:   out,
+		Output:   outputName(out),
 		Counts:   countSeverities(findings),
 		Findings: findings,
 	}

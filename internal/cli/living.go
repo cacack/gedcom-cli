@@ -171,6 +171,8 @@ func redactDocument(hidden map[*gedcom.Record]bool) error {
 		default:
 			return fmt.Errorf("--redact-living cannot redact %s, a %s record", record.XRef, record.Type)
 		}
+		// get --format json (newRecordJSON, get.go) relies on this: it writes
+		// a record with no tags from its entity, and one with tags from them.
 		record.Tags, record.Value = nil, ""
 	}
 	return nil

@@ -1,0 +1,62 @@
+0 HEAD
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR UTF-8
+0 @I1@ INDI
+1 NAME Ann /Example/
+1 FAMC @F1@
+0 @I2@ INDI
+1 NAME John /Example/
+1 BIRT
+2 DATE 1900
+2 SOUR @S1@
+1 SOUR @S1@
+2 PAGE Entry 1
+2 _SOURCE_QUALITY original
+2 _INFORMANT_TYPE primary
+2 _EVIDENCE_TYPE direct
+1 SOUR @S1@
+2 PAGE Entry 2
+2 _SOURCE_QUALITY derivative
+1 FAMS @F1@
+1 FAMC @F2@
+2 PEDI birth
+2 STAT proven
+0 @I3@ INDI
+1 NAME Mary /Sample/
+1 SOUR @S1@
+2 _RATING
+3 _SOURCE_QUALITY original
+3 _INFORMANT_TYPE primary
+3 _EVIDENCE_TYPE direct
+1 FAMS @F1@
+1 FAMC @F3@
+2 PEDI adopted
+2 STAT challenged
+1 FAMC @F4@
+0 @I4@ INDI
+1 NAME Adam /Example/
+1 FAMS @F2@
+0 @I5@ INDI
+1 NAME Sam /Step/
+1 FAMS @F3@
+0 @I6@ INDI
+1 NAME Rose /Sample/
+1 FAMS @F4@
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I3@
+1 CHIL @I1@
+0 @F2@ FAM
+1 HUSB @I4@
+1 CHIL @I2@
+0 @F3@ FAM
+1 HUSB @I5@
+1 CHIL @I3@
+0 @F4@ FAM
+1 WIFE @I6@
+1 CHIL @I3@
+0 @S1@ SOUR
+1 TITL Parish register
+0 TRLR

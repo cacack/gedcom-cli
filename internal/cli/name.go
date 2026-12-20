@@ -232,8 +232,8 @@ func editName(in, xref string, pos int, edit nameEdit, out string, opts livingOp
 	}
 	name := blocks[names[pos-1]]
 	report := &nameReport{
-		Input:    in,
-		Output:   out,
+		Input:    inputName(in),
+		Output:   outputName(out),
 		XRef:     old.XRef,
 		Name:     pos,
 		Position: pos,

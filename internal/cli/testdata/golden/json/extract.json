@@ -1,0 +1,31 @@
+{
+  "output": "TMP/001/out.ged",
+  "records": 9,
+  "individuals": 2,
+  "families": 2,
+  "stamped": true,
+  "stamped_from": "gedcom-cli-test",
+  "dropped": [
+    {
+      "xref": "@F1@",
+      "tag": "HUSB",
+      "target": "@I2@",
+      "restorable": true,
+      "position": 1
+    },
+    {
+      "xref": "@F1@",
+      "tag": "WIFE",
+      "target": "@I3@",
+      "restorable": true,
+      "position": 2
+    },
+    {
+      "xref": "@F2@",
+      "tag": "HUSB",
+      "target": "@I4@",
+      "restorable": true,
+      "position": 1
+    }
+  ]
+}

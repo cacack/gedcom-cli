@@ -24,7 +24,7 @@ type retagReport struct {
 	// number of lines put under them.
 	Renamed        int `json:"renamed"`
 	Added          int `json:"added"`
-	RecordsChanged int `json:"recordsChanged"`
+	RecordsChanged int `json:"records_changed"`
 	// Occupied is each structure at Path that already has a line --add would
 	// add, which stopped the write.
 	Occupied []retagOccupied `json:"occupied"`
@@ -130,7 +130,7 @@ and the report to stderr.`,
 			if report == nil {
 				return editErr
 			}
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if editErr != nil {
 				editErr = fmt.Errorf("%w; %s not written", editErr, outputName(out))
 			}

@@ -1,0 +1,90 @@
+{
+  "old": "testdata/diff-old.ged",
+  "new": "testdata/diff-new.ged",
+  "added": [
+    {
+      "xref": "@I4@",
+      "type": "INDI"
+    }
+  ],
+  "removed": [
+    {
+      "xref": "@I3@",
+      "type": "INDI"
+    }
+  ],
+  "changed": [
+    {
+      "xref": "@I1@",
+      "type": "INDI",
+      "redacted": false,
+      "changes": [
+        {
+          "path": [
+            "BIRT"
+          ],
+          "removed": [
+            {
+              "line": 13,
+              "text": "2 DATE 3 MAR 1901"
+            }
+          ],
+          "added": [
+            {
+              "line": 13,
+              "text": "2 DATE 4 MAR 1901"
+            }
+          ]
+        },
+        {
+          "path": [],
+          "removed": [
+            {
+              "line": 15,
+              "text": "1 _HPID token-a"
+            }
+          ],
+          "added": [
+            {
+              "line": 15,
+              "text": "1 _HPID token-b"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "xref": "@F1@",
+      "type": "FAM",
+      "redacted": false,
+      "changes": [
+        {
+          "path": [],
+          "removed": [
+            {
+              "line": 29,
+              "text": "1 _USER token-1"
+            }
+          ],
+          "added": [
+            {
+              "line": 27,
+              "text": "1 _USER token-2"
+            }
+          ]
+        },
+        {
+          "path": [],
+          "removed": [],
+          "added": [
+            {
+              "line": 26,
+              "text": "1 CHIL @I4@"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "header": null
+}

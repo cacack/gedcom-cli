@@ -186,7 +186,7 @@ and the report to stderr.`,
 			if report == nil {
 				return foldErr
 			}
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if foldErr != nil {
 				if _, ok := foldErr.(usageError); ok {
 					return foldErr

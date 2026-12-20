@@ -30,7 +30,7 @@ type finding struct {
 	Message     string `json:"message"`
 	Line        int    `json:"line,omitempty"`
 	XRef        string `json:"xref,omitempty"`
-	RelatedXRef string `json:"relatedXref,omitempty"`
+	RelatedXRef string `json:"related_xref,omitempty"`
 	Context     string `json:"context,omitempty"`
 }
 
@@ -43,7 +43,7 @@ type severityCounts struct {
 type validateReport struct {
 	File string `json:"file"`
 	// MinSeverity is the filter Counts and Findings were limited by.
-	MinSeverity string         `json:"minSeverity"`
+	MinSeverity string         `json:"min_severity"`
 	Counts      severityCounts `json:"counts"`
 	Findings    []finding      `json:"findings"`
 }
@@ -64,7 +64,7 @@ depend on it: 1 when the file has any error-severity finding, otherwise 0.
 A file that could not be read at all exits 3, with nothing on stdout.
 
 Each JSON finding has source, severity, code and message, and when known
-line, xref, relatedXref and context. xref is the record a validate finding is
+line, xref, related_xref and context. xref is the record a validate finding is
 about, or the record a decode finding's line is in, for 'gedcom get' and
 'gedcom put'; a decode finding in the header or outside any record has none.
 The text format starts each line with the xref and the line number.
@@ -157,9 +157,9 @@ individual and that line. Give codes, comma-separated or repeated, or "all";
 			if errs := countSeverities(slices.DeleteFunc(slices.Clone(all), func(f finding) bool {
 				return f.Source == sourceValidate && slices.Contains(style, f.Code)
 			})).Error; errs == 1 {
-				return found(fmt.Errorf("1 error in %s", args[0]))
+				return found(fmt.Errorf("1 error in %s", inputName(args[0])))
 			} else if errs > 1 {
-				return found(fmt.Errorf("%d errors in %s", errs, args[0]))
+				return found(fmt.Errorf("%d errors in %s", errs, inputName(args[0])))
 			}
 			return nil
 		},
@@ -301,7 +301,7 @@ func newValidateReport(path string, all []finding, minSeverity string) validateR
 			shown = append(shown, f)
 		}
 	}
-	return validateReport{File: path, MinSeverity: minSeverity, Counts: countSeverities(shown), Findings: shown}
+	return validateReport{File: inputName(path), MinSeverity: minSeverity, Counts: countSeverities(shown), Findings: shown}
 }
 
 func countSeverities(findings []finding) severityCounts {

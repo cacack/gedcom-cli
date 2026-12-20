@@ -1,0 +1,31 @@
+{
+  "input": "testdata/hoist.ged",
+  "output": "TMP/001/out.ged",
+  "written": false,
+  "path": "INDI.BIRT.DATE",
+  "records": [],
+  "moved": 1,
+  "dropped": 0,
+  "changed": [
+    {
+      "xref": "@I2@",
+      "moved": 1,
+      "dropped": 0
+    }
+  ],
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "source": "validate",
+      "severity": "error",
+      "code": "UNEXPECTED_SUBSTRUCTURE",
+      "message": "DATE is not permitted under INDI in GEDCOM 7.0",
+      "line": 25,
+      "xref": "@I2@"
+    }
+  ]
+}

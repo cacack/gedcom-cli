@@ -1,0 +1,145 @@
+{
+  "home": "@I5@",
+  "generations": [
+    {
+      "generation": -2,
+      "born_from": 1880,
+      "born_to": 1884
+    },
+    {
+      "generation": -1,
+      "born_from": 1910,
+      "born_to": 1913
+    },
+    {
+      "generation": 0,
+      "born_from": 1940,
+      "born_to": 1942
+    },
+    {
+      "generation": 1,
+      "born_from": 1968,
+      "born_to": 1970
+    }
+  ],
+  "people": [
+    {
+      "generation": -2,
+      "xref": "@I1@",
+      "name": "Abe /Example/",
+      "birth": "1880",
+      "death": "1950",
+      "living": false
+    },
+    {
+      "generation": -2,
+      "xref": "@I2@",
+      "name": "Bea /Example/",
+      "birth": "1884",
+      "death": "1960",
+      "living": false
+    },
+    {
+      "generation": -1,
+      "xref": "@I3@",
+      "name": "Carl /Example/",
+      "birth": "1910",
+      "death": "1980",
+      "living": false
+    },
+    {
+      "generation": -1,
+      "xref": "@I4@",
+      "name": "Dora /Sample/",
+      "birth": "1913",
+      "death": "1990",
+      "living": false
+    },
+    {
+      "generation": 0,
+      "xref": "@I5@",
+      "name": "Eli /Example/",
+      "birth": "1940",
+      "death": "2001",
+      "living": false
+    },
+    {
+      "generation": 0,
+      "xref": "@I6@",
+      "name": "Fay /Other/",
+      "birth": "1942",
+      "death": "2010",
+      "living": false
+    },
+    {
+      "generation": 1,
+      "xref": "@I7@",
+      "name": "Gil /Example/",
+      "birth": "1970",
+      "death": "",
+      "living": true
+    },
+    {
+      "generation": 0,
+      "xref": "@I8@",
+      "name": "Hana /Placeholder/",
+      "birth": "1941",
+      "death": "2005",
+      "living": false
+    },
+    {
+      "generation": 1,
+      "xref": "@I9@",
+      "name": "Ivo /Placeholder/",
+      "birth": "1968",
+      "death": "",
+      "living": true
+    }
+  ],
+  "families": [
+    {
+      "xref": "@F1@",
+      "generation": -2,
+      "partners": [
+        "@I1@",
+        "@I2@"
+      ],
+      "children": [
+        "@I3@"
+      ]
+    },
+    {
+      "xref": "@F2@",
+      "generation": -1,
+      "partners": [
+        "@I3@",
+        "@I4@"
+      ],
+      "children": [
+        "@I5@"
+      ]
+    },
+    {
+      "xref": "@F3@",
+      "generation": 0,
+      "partners": [
+        "@I5@",
+        "@I6@"
+      ],
+      "children": [
+        "@I7@"
+      ]
+    },
+    {
+      "xref": "@F4@",
+      "generation": 0,
+      "partners": [
+        "@I8@"
+      ],
+      "children": [
+        "@I9@"
+      ]
+    }
+  ],
+  "conflicts": []
+}

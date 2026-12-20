@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"slices"
+	"strings"
 
 	"github.com/cacack/gedcom-go/v3/decoder"
 	"github.com/cacack/gedcom-go/v3/gedcom"
@@ -59,11 +61,16 @@ func runWithStdin(args []string, stdin io.Reader, stdout, stderr io.Writer) int 
 	stderr, flushStderr := terminalSafe(stderr)
 	defer flushStderr()
 
+	if stdin == nil {
+		stdin = os.Stdin
+	}
+	// Restored on return, so that no later run in this process reads a
+	// stdin it was not given.
+	defer func(prev io.Reader) { inputStdin = prev }(inputStdin)
+	inputStdin = stdin
 	root := newRootCmd()
 	root.SetArgs(args)
-	if stdin != nil {
-		root.SetIn(stdin)
-	}
+	root.SetIn(stdin)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 
@@ -97,12 +104,139 @@ func newRootCmd() *cobra.Command {
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
+		// Cobra runs only the nearest PersistentPreRunE, so a subcommand
+		// with its own would skip this check: none may set one
+		// (TestNoSubcommandPersistentPreRun).
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error { return stdinOnce(cmd, args) },
 	}
 	root.PersistentFlags().String("format", formatText, `output format: "text" or "json"`)
 	addLivingFlags(root)
 	root.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return usageError{err} })
 	root.AddCommand(newInfoCmd(), newGetCmd(), newRefsCmd(), newListCmd(), newAncestorsCmd(), newDescendantsCmd(), newRelativesCmd(), newChartCmd(), newMediaCmd(), newPlacesCmd(), newMergePeopleCmd(), newMergeFamiliesCmd(), newMergeSourcesCmd(), newMergeRepositoriesCmd(), newMergeMediaCmd(), newRepeatedEventsCmd(), newRepeatedNamesCmd(), newFoldEventCmd(), newFoldPublCmd(), newKeepLatestChanCmd(), newValidateCmd(), newDuplicatesCmd(), newExtractCmd(), newPutCmd(), newPutHeaderCmd(), newDeleteCmd(), newNameCmd(), newRetagCmd(), newRemoveCmd(), newHoistCmd(), newMoveValueCmd(), newAddEventCmd(), newRewriteDatesCmd(), newConvertCmd(), newDiffCmd(), newCombineCmd())
+	documentStdin(root)
 	return root
+}
+
+// stdinArgs names, for each command that reads stdin, the arguments that
+// read it when given as "-", as the command's Use names them: the GEDCOM
+// file, and the xrefs, records or header some commands take. Any other
+// argument given as "-", such as a <table.tsv>, or --batch, is a path.
+// stdinOnce counts only these arguments, and stdinNote names them in the
+// command's help.
+var stdinArgs = map[string][]string{
+	"info":               {"<file>"},
+	"get":                {"<file>", "<xref>"},
+	"refs":               {"<file>", "<xref>"},
+	"list":               {"<file>"},
+	"ancestors":          {"<file>"},
+	"descendants":        {"<file>"},
+	"relatives":          {"<file>", "<xref>"},
+	"chart tree":         {"<file>"},
+	"chart pedigree":     {"<file>"},
+	"chart fan":          {"<file>"},
+	"chart descendants":  {"<file>"},
+	"media check":        {"<file>"},
+	"media add":          {"<file>"},
+	"media set":          {"<file>"},
+	"media title":        {"<file>"},
+	"places apply":       {"<file>"},
+	"merge-people":       {"<file>"},
+	"merge-families":     {"<file>"},
+	"merge-sources":      {"<file>"},
+	"merge-repositories": {"<file>"},
+	"merge-media":        {"<file>"},
+	"repeated-events":    {"<file>", "<xref>"},
+	"repeated-names":     {"<file>", "<xref>"},
+	"fold-event":         {"<file>"},
+	"fold-publ":          {"<file>", "<xref>"},
+	"keep-latest-chan":   {"<file>", "<xref>"},
+	"validate":           {"<file>"},
+	"duplicates":         {"<file-a>", "<file-b>"},
+	"extract":            {"<file>", "<xref>"},
+	"put":                {"<file>", "<records.ged>"},
+	"put-header":         {"<file>", "<header.ged>"},
+	"delete":             {"<file>"},
+	"name":               {"<file>"},
+	"retag":              {"<file>"},
+	"remove":             {"<file>", "<xref>"},
+	"hoist":              {"<file>", "<xref>"},
+	"move-value":         {"<file>"},
+	"add-event":          {"<file>"},
+	"rewrite-dates":      {"<file>"},
+	"convert":            {"<file>"},
+	"diff":               {"<old>", "<new>"},
+	"combine":            {"<file>"},
+}
+
+// commandName is cmd's path below the root command: "get", "chart tree".
+func commandName(cmd *cobra.Command) string {
+	return strings.TrimPrefix(cmd.CommandPath(), cmd.Root().Name()+" ")
+}
+
+// stdinNote is what a command's help says of "-": which of its arguments
+// read stdin, by stdinArgs.
+func stdinNote(cmd *cobra.Command) string {
+	return fmt.Sprintf(`Given as "-", %s is read from stdin; "-" may stand for one argument only.`, strings.Join(stdinArgs[commandName(cmd)], " or "))
+}
+
+// documentStdin adds stdinNote to the help of cmd and its subcommands that
+// read stdin.
+func documentStdin(cmd *cobra.Command) {
+	for _, sub := range cmd.Commands() {
+		documentStdin(sub)
+	}
+	if _, ok := stdinArgs[commandName(cmd)]; !ok {
+		return
+	}
+	if cmd.Long == "" {
+		cmd.Long = cmd.Short + "."
+	}
+	cmd.Long += "\n\n" + stdinNote(cmd)
+}
+
+// argNames are the names of cmd's positional arguments, as its Use gives
+// them ("<file>", "<xref>"); the last is repeated when it ends in "...".
+func argNames(cmd *cobra.Command) []string {
+	var names []string
+	for _, field := range strings.Fields(cmd.Use)[1:] {
+		field = strings.Trim(field, "()[]")
+		if !strings.HasPrefix(field, "<") {
+			break
+		}
+		name, _, _ := strings.Cut(strings.TrimSuffix(strings.TrimSuffix(field, "..."), ">"), "|")
+		names = append(names, name+">")
+		if strings.HasSuffix(field, "...") {
+			break
+		}
+	}
+	return names
+}
+
+// stdinOnce is a usage error when "-" stands for more than one of the
+// arguments of cmd that read stdin (stdinArgs): stdin can be read only once.
+func stdinOnce(cmd *cobra.Command, args []string) error {
+	// Cobra's hidden completion commands are given the command line being
+	// completed, which is not run.
+	if cmd.Name() == cobra.ShellCompRequestCmd || cmd.Name() == cobra.ShellCompNoDescRequestCmd {
+		return nil
+	}
+	names, reads := argNames(cmd), stdinArgs[commandName(cmd)]
+	var at []string
+	for i, arg := range args {
+		if arg != stdio || len(names) == 0 {
+			continue
+		}
+		if name := names[min(i, len(names)-1)]; slices.Contains(reads, name) {
+			at = append(at, name)
+		}
+	}
+	if len(at) < 2 {
+		return nil
+	}
+	if a, b := at[0], at[1]; a != b {
+		return usageError{fmt.Errorf(`"-" may be given only once: it is given for both %s and %s`, a, b)}
+	}
+	return usageError{fmt.Errorf(`"-" may be given only once: it is given twice for %s`, at[0])}
 }
 
 // outputFormat reads and checks the --format flag.
@@ -152,18 +286,27 @@ func decodeFileWithDiagnostics(path string) (*decoder.DecodeResult, error) {
 	return decodeFileWithOptions(path, decoder.DefaultOptions())
 }
 
-// decodeFileWithOptions is decodeFileWithDiagnostics with the decoder's
-// options given. Every command opens and decodes its input here.
-func decodeFileWithOptions(path string, opts *decoder.DecodeOptions) (*decoder.DecodeResult, error) {
-	f, err := os.Open(filepath.Clean(path))
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
+// inputStdin is what an input file given as "-" reads: the stdin of the
+// running command, set by runWithStdin. stdinOnce makes sure it is read once.
+var inputStdin io.Reader = os.Stdin
 
-	res, err := decoder.DecodeWithDiagnostics(f, opts)
+// decodeFileWithOptions is decodeFileWithDiagnostics with the decoder's
+// options given. Every command opens and decodes its input here; "-" reads
+// it from stdin.
+func decodeFileWithOptions(path string, opts *decoder.DecodeOptions) (*decoder.DecodeResult, error) {
+	r := inputStdin
+	if path != stdio {
+		f, err := os.Open(filepath.Clean(path))
+		if err != nil {
+			return nil, err
+		}
+		defer f.Close()
+		r = f
+	}
+
+	res, err := decoder.DecodeWithDiagnostics(r, opts)
 	if err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
+		return nil, fmt.Errorf("decode %s: %w", inputName(path), err)
 	}
 	return res, nil
 }

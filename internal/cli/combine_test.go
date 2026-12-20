@@ -301,6 +301,18 @@ func TestCombineDroppedMispaired(t *testing.T) {
 	}
 }
 
+// TestCombineDroppedStdin checks that a report paired with a file read from
+// stdin is no warning: stdin has no name to compare with the report's.
+func TestCombineDroppedStdin(t *testing.T) {
+	a, _ := extractWithReport(t, zipOrderFixture, "a", "I5", "I7")
+	b, bReport := extractWithReport(t, zipOrderFixture, "b", "I1", "I4", "I6")
+	out := filepath.Join(t.TempDir(), "zipped.ged")
+	code, stdout, stderr := runStdin(t, fileText(t, b), "combine", "--strategy", "zip", "--dropped", bReport, a, "-", "-o", out)
+	if code != ExitOK || !strings.HasPrefix(stdout, "wrote "+out) || stderr != "" {
+		t.Errorf("exit = %d, stdout = %q, stderr = %q; want exit 0 and no warning", code, stdout, stderr)
+	}
+}
+
 func TestCombineZipJSON(t *testing.T) {
 	branches := writeBranches(t, combineFixture, combineBranches)
 	out := filepath.Join(t.TempDir(), "tree.ged")

@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"encoding/json"
+	"bytes"
 	"fmt"
 	"io"
 	"slices"
@@ -9,6 +9,7 @@ import (
 
 	"github.com/cacack/gedcom-go/v3/encoder"
 	"github.com/cacack/gedcom-go/v3/gedcom"
+	"github.com/cacack/gedcom-go/v3/parser"
 	"github.com/spf13/cobra"
 )
 
@@ -35,12 +36,12 @@ xrefs; @HEAD@ is an xref. The header is printed as the file has it, even with
 names in its lines yourself. 'gedcom put-header' takes the header back;
 'gedcom put' replaces records only.
 
---format json prints an array holding each record in gedcom-go's own shape.
-Its keys are the library's field names (XRef, Names, Husband), not the
-lowercase keys 'gedcom list' and 'gedcom validate' print, and they may change
-with the library. Each record also has a Type key, its level-0 tag (INDI,
-FAM, SUBM, _CUSTOM), which says what the other keys describe; the header's
-is HEAD.`,
+--format json prints an array holding each record as a tree of its lines:
+type (its level-0 tag: INDI, FAM, _CUSTOM; HEAD for the header), xref, value
+and line (its line number in the file), then children, the lines beneath it,
+each with tag, value or pointer, line and children of its own. Values are as
+the file writes them, CONT and CONC lines included, so every line the text
+output prints is there. A line --redact-living writes has no line number.`,
 		Example: `  gedcom get family.ged @I1@
   gedcom get family.ged I1 F1
   gedcom get family.ged HEAD @U1@
@@ -65,7 +66,7 @@ is HEAD.`,
 				return err
 			}
 			if format == formatJSON {
-				return writeRecordsJSON(cmd.OutOrStdout(), selected)
+				return writeRecordsJSON(cmd.OutOrStdout(), doc, selected)
 			}
 			return writeRecordsText(cmd.OutOrStdout(), doc, selected)
 		},
@@ -121,50 +122,122 @@ func findRecords(doc *gedcom.Document, xrefs []string) ([]*gedcom.Record, error)
 	return records, nil
 }
 
-// writeRecordsJSON always writes an array: the header, or each record's typed
-// entity, with Type added, or, when a record has none, the record itself,
-// which has a Type of its own.
-func writeRecordsJSON(w io.Writer, selected []any) error {
-	out := make([]any, len(selected))
+// recordJSON is get's JSON for a record or the header: its level-0 line, and
+// the record's other lines beneath it as a tree of lineJSON. It is a generic
+// tree of lines, not typed fields per record type, so it holds every line the
+// text output prints, whatever its type or tag, and needs no code per record
+// type; its keys are this package's, not the library's.
+type recordJSON struct {
+	Type     string      `json:"type"`
+	XRef     string      `json:"xref,omitempty"`
+	Value    string      `json:"value,omitempty"`
+	Line     int         `json:"line,omitempty"`
+	Children []*lineJSON `json:"children,omitempty"`
+}
+
+// lineJSON is one line beneath a record's level-0 line: its tag, its value or
+// the pointer it holds, the xref the line itself carries (only a malformed one
+// the decoder recovered), its line number in the file, and the lines beneath
+// it. A line not read from the file, such as one --redact-living writes, has
+// no line number.
+type lineJSON struct {
+	Tag      string      `json:"tag"`
+	XRef     string      `json:"xref,omitempty"`
+	Value    string      `json:"value,omitempty"`
+	Pointer  string      `json:"pointer,omitempty"`
+	Line     int         `json:"line,omitempty"`
+	Children []*lineJSON `json:"children,omitempty"`
+}
+
+// writeRecordsJSON always writes an array, one recordJSON per selected item.
+func writeRecordsJSON(w io.Writer, doc *gedcom.Document, selected []any) error {
+	out := make([]*recordJSON, len(selected))
 	for i, item := range selected {
 		var err error
-		switch item := item.(type) {
-		case *gedcom.Header:
-			out[i], err = withType(headerArg, item)
-		case *gedcom.Record:
-			if item.Entity == nil {
-				out[i] = item
-				continue
-			}
-			out[i], err = withType(item.Type, item.Entity)
-		}
-		if err != nil {
+		if out[i], err = newRecordJSON(doc, item); err != nil {
 			return err
 		}
 	}
 	return writeJSON(w, out)
 }
 
-// withType is entity's JSON object with a Type key, the record type, put
-// first. No typed entity, nor the header, has a Type field of its own, so the
-// key is not duplicated, and the entity's own keys keep their order.
-func withType(recordType gedcom.RecordType, entity any) (json.RawMessage, error) {
-	object, err := json.Marshal(entity)
+// newRecordJSON builds item's recordJSON from the lines it was read from. An
+// item with none, such as a record --redact-living replaced, is built from the
+// lines the text output writes for it instead.
+func newRecordJSON(doc *gedcom.Document, item any) (*recordJSON, error) {
+	var root *recordJSON
+	var tags []*gedcom.Tag
+	switch item := item.(type) {
+	case *gedcom.Header:
+		root, tags = &recordJSON{Type: headerArg, Line: item.LineNumber}, item.Tags
+	case *gedcom.Record:
+		root = &recordJSON{Type: string(item.Type), XRef: item.XRef, Value: item.Value, Line: item.LineNumber}
+		tags = item.Tags
+	}
+	// A record --redact-living replaced has no tags: redactDocument
+	// (living.go) clears them, so its lines come from the redacted entity.
+	// Were a hidden record to keep its tags, they would be written here.
+	if len(tags) == 0 {
+		encoded, err := encodedRecordJSON(doc, item)
+		// A record that is only its level-0 line, as read, keeps its line
+		// number; a redacted one writes lines or a value the file lacks.
+		if err != nil || len(encoded.Children) > 0 || encoded.Value != root.Value {
+			return encoded, err
+		}
+	}
+	root.Children = lineTree(doc, tags)
+	return root, nil
+}
+
+// encodedRecordJSON builds item's recordJSON from the lines writeRecordsText
+// writes for it, which have no line numbers in the file.
+func encodedRecordJSON(doc *gedcom.Document, item any) (*recordJSON, error) {
+	var buf bytes.Buffer
+	if err := writeRecordsText(&buf, doc, []any{item}); err != nil {
+		return nil, err
+	}
+	lines, err := parser.NewParser().Parse(&buf)
 	if err != nil {
 		return nil, err
 	}
-	if len(object) < 2 || object[0] != '{' {
-		return nil, fmt.Errorf("%s entity is not a JSON object: %s", recordType, object)
+	if len(lines) == 0 {
+		return nil, fmt.Errorf("record encoded to no lines")
 	}
-	typeJSON, err := json.Marshal(recordType)
-	if err != nil {
-		return nil, err
+	tags := make([]*gedcom.Tag, len(lines)-1)
+	for i, l := range lines[1:] {
+		tags[i] = &gedcom.Tag{Level: l.Level, Tag: l.Tag, Value: l.Value, XRef: l.XRef}
 	}
-	out := append([]byte(`{"Type":`), typeJSON...)
-	if string(object) != "{}" {
-		out = append(out, ',')
+	return &recordJSON{Type: lines[0].Tag, XRef: lines[0].XRef, Value: lines[0].Value, Children: lineTree(doc, tags)}, nil
+}
+
+// lineTree nests tags, in document order, by level: each line goes beneath the
+// nearest line before it with a lower level. A value the document reads as a
+// pointer is the line's pointer instead.
+func lineTree(doc *gedcom.Document, tags []*gedcom.Tag) []*lineJSON {
+	var roots, open []*lineJSON
+	var levels []int
+	for _, tag := range tags {
+		if tag == nil {
+			continue
+		}
+		line := &lineJSON{Tag: tag.Tag, XRef: tag.XRef, Line: tag.LineNumber}
+		if doc.IsRecordPointer(tag.Value) || doc.IsNullPointer(tag.Value) {
+			line.Pointer = tag.Value
+		} else {
+			line.Value = tag.Value
+		}
+		for len(levels) > 0 && levels[len(levels)-1] >= tag.Level {
+			open, levels = open[:len(open)-1], levels[:len(levels)-1]
+		}
+		if len(open) == 0 {
+			roots = append(roots, line)
+		} else {
+			parent := open[len(open)-1]
+			parent.Children = append(parent.Children, line)
+		}
+		open, levels = append(open, line), append(levels, tag.Level)
 	}
-	return append(out, object[1:]...), nil
+	return roots
 }
 
 // writeRecordsText writes the header's lines, or each record's, as Encode

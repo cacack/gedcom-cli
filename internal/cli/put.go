@@ -122,9 +122,9 @@ func putRecords(cmd *cobra.Command, in, records, out string) (*putReport, error)
 
 	findings := decodeFindings(diags)
 	report := &putReport{
-		Input:     in,
+		Input:     inputName(in),
 		Records:   records,
-		Output:    out,
+		Output:    outputName(out),
 		Replaced:  []string{},
 		Added:     []string{},
 		Unchanged: []string{},

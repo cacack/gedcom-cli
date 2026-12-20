@@ -1,0 +1,61 @@
+{
+  "input": "testdata/keep-latest-chan.ged",
+  "output": "TMP/001/out.ged",
+  "records": [],
+  "changed": [
+    {
+      "xref": "@I1@",
+      "kept": {
+        "line": 14,
+        "date": "8 DEC 2007",
+        "time": "09:54:54"
+      },
+      "removed": [
+        {
+          "line": 10,
+          "date": "12 APR 2007",
+          "time": "21:32:00",
+          "notes": [
+            "Imported from the old tree"
+          ]
+        }
+      ]
+    },
+    {
+      "xref": "@F1@",
+      "kept": {
+        "line": 25,
+        "date": "1 JAN 2011",
+        "time": "10:00"
+      },
+      "removed": [
+        {
+          "line": 28,
+          "date": "1 JAN 2011",
+          "time": "9:30:15.5"
+        },
+        {
+          "line": 31,
+          "date": "5 MAY 2009"
+        }
+      ]
+    }
+  ],
+  "skipped": [
+    {
+      "xref": "@S1@",
+      "reason": "tie",
+      "lines": [
+        35,
+        37
+      ]
+    },
+    {
+      "xref": "@R1@",
+      "reason": "unreadable",
+      "lines": [
+        41
+      ]
+    }
+  ]
+}

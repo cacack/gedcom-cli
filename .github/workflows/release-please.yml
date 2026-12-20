@@ -24,10 +24,15 @@ jobs:
       release_created: ${{ steps.release.outputs.release_created }}
       tag_name: ${{ steps.release.outputs.tag_name }}
     steps:
+      # Endpoints come from audit-mode runs; ci.yml explains the shared ones.
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            api.github.com:443
 
       # An App token rather than GITHUB_TOKEN so the release PR triggers CI,
       # which it must pass to merge, and so the release is attributed to the
@@ -63,10 +68,27 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # As ci.yml's release-check job, plus uploads.github.com for the release
+      # assets and, for the attestation, an OIDC token signed by Fulcio and
+      # logged in Rekor.
       - name: Harden Runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
+            github.com:443
+            api.github.com:443
+            raw.githubusercontent.com:443
+            release-assets.githubusercontent.com:443
+            proxy.golang.org:443
+            storage.googleapis.com:443
+            goreleaser.com:443
+            uploads.github.com:443
+            token.actions.githubusercontent.com:443
+            fulcio.sigstore.dev:443
+            rekor.sigstore.dev:443
 
       - name: Checkout the release tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

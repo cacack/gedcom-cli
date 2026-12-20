@@ -36,15 +36,15 @@ type placesReport struct {
 	Table  string `json:"table"`
 	Output string `json:"output"`
 	// PlacesRewritten is the number of PLAC lines whose value changed.
-	PlacesRewritten int `json:"placesRewritten"`
+	PlacesRewritten int `json:"places_rewritten"`
 	// MapsAdded and MapsUpdated are the MAP structures added under a PLAC,
 	// and those already there whose LATI or LONG changed.
-	MapsAdded   int `json:"mapsAdded"`
-	MapsUpdated int `json:"mapsUpdated"`
+	MapsAdded   int `json:"maps_added"`
+	MapsUpdated int `json:"maps_updated"`
 	// MapsNotPermitted is the input line of each PLAC that would have gained
 	// a MAP but stands where the file's version permits none.
-	MapsNotPermitted []int `json:"mapsNotPermitted"`
-	RecordsChanged   int   `json:"recordsChanged"`
+	MapsNotPermitted []int `json:"maps_not_permitted"`
+	RecordsChanged   int   `json:"records_changed"`
 	// Unmatched is the table's places that no PLAC has, in table order.
 	Unmatched []string `json:"unmatched"`
 }
@@ -143,7 +143,7 @@ was read, so an empty table writes the file byte-identical.`,
 				return err
 			}
 			report := applyPlaces(res.Document, table)
-			report.Input, report.Table, report.Output = args[0], args[1], out
+			report.Input, report.Table, report.Output = inputName(args[0]), args[1], outputName(out)
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}

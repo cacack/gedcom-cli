@@ -3,6 +3,9 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -111,6 +114,9 @@ func allCommands(root *cobra.Command) []*cobra.Command {
 }
 
 // TestCommandsDocumented is the check for CONSTITUTION.md criterion C3.
+// It covers the commands this repository defines, not Cobra's own help and
+// completion commands: Cobra adds those when the command runs, so they are
+// not in newRootCmd's tree, and their help is Cobra's to write.
 func TestCommandsDocumented(t *testing.T) {
 	for _, cmd := range allCommands(newRootCmd()) {
 		if cmd.Short == "" {
@@ -118,6 +124,30 @@ func TestCommandsDocumented(t *testing.T) {
 		}
 		if cmd.Example == "" {
 			t.Errorf("command %q has no example in its help", cmd.CommandPath())
+		}
+	}
+}
+
+// TestJSONKeysSnakeCase holds every json tag in this package to snake_case,
+// the case of every command's JSON keys (CONTRIBUTING.md).
+func TestJSONKeysSnakeCase(t *testing.T) {
+	tag := regexp.MustCompile(`json:` + `"([^",]*)`) // split so this line has no tag
+	snake := regexp.MustCompile(`^[a-z][a-z0-9]*(_[a-z0-9]+)*$`)
+	files, err := filepath.Glob("*.go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(src), "\n") {
+			for _, m := range tag.FindAllStringSubmatch(line, -1) {
+				if key := m[1]; key != "" && key != "-" && !snake.MatchString(key) {
+					t.Errorf("%s:%d: json key %q is not snake_case", file, i+1, key)
+				}
+			}
 		}
 	}
 }

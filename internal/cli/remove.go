@@ -26,7 +26,7 @@ type removeReport struct {
 	// number of lines under them that went with them.
 	Removed        int            `json:"removed"`
 	Substructures  int            `json:"substructures"`
-	RecordsChanged int            `json:"recordsChanged"`
+	RecordsChanged int            `json:"records_changed"`
 	Counts         severityCounts `json:"counts"`
 	Findings       []finding      `json:"findings"`
 }
@@ -101,7 +101,7 @@ and the report to stderr.`,
 			if report == nil {
 				return editErr
 			}
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if editErr != nil {
 				editErr = fmt.Errorf("%w; %s not written", editErr, outputName(out))
 			}

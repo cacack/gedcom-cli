@@ -40,13 +40,19 @@ code waits for the library release, then bumps the version in `go.mod`.
 
 Every command keeps the contracts in README
 ["Conventions"](README.md#conventions). The table shows where each is
-implemented and which test holds it.
+implemented and which test holds it. Once released, a command's names, flags,
+JSON and exit codes are held to README
+["Compatibility"](README.md#compatibility): breaking them needs a new major
+version.
 
 | Rule | Use | Held by |
 | --- | --- | --- |
 | The help carries a summary and a runnable `Example`; coding agents learn the tool from `--help`. | `Short` and `Example` on the `cobra.Command` | `TestCommandsDocumented` (`cli_test.go`), for every command and subcommand |
 | Results go to stdout and diagnostics to stderr; `--format json` works; the exit code is `ExitOK`, `ExitFound` (the report says no), `ExitUsage` or `ExitError` (README "Conventions"). | `outputFormat`; `usageError` for a mistake in the invocation and `found` for the summary of a report that says no (`root.go`) | The command's own tests, run through `Run` with the `run` helper (`cli_test.go`): text, JSON and exit codes |
+| JSON keys are snake_case (`records_changed`, not `recordsChanged`). | `json` tags on the report structs | `TestJSONKeysSnakeCase` (`cli_test.go`), for every `json` tag in `internal/cli` |
+| Command names, flags, JSON keys and JSON shapes change only on purpose. | Golden files in `internal/cli/testdata/golden/` | `TestSurfaceGolden` (every command and flag) and `TestJSONGolden` (each command's `--format json`) in `golden_test.go`: add the command to `TestJSONGolden`'s table, which fails for a command with no row, with an input that gives a non-empty report. A change meant to show rewrites the golden files with `go test ./internal/cli -run 'TestSurfaceGolden\|TestJSONGolden' -update`; review their diff |
 | `--redact-living` is honored. | Decode through `openDocument` (`living.go`). A command that must see the whole file (`validate`), or that writes one, redacts its results with `hiddenRecords` instead. Only `extract` and `combine` redact the file they write (README "Conventions"). | `TestRedactLiving` (`living_test.go`): add the command to its table; the test fails for a command with no row. A new write command also goes in `TestRedactLivingWholeFiles`, or redacts its file and says so in the README |
+| `-` reads the file from stdin, and may stand for one argument only. | Decode through `decodeFileWithOptions` (`root.go`), which every decode path ends in; name the input in a report with `inputName` and the output with `outputName` (`write.go`). List the arguments that read stdin in `stdinArgs` (`root.go`); the help note and the usage error come from it. | `TestStdinFile` and `TestStdinArgs` (`stdin_test.go`): add the command to `TestStdinFile`'s table; both fail for a command with no row |
 | An input file is never written to; a command that changes data writes a new file. | `addOutputFlag`, `outputPath` and `writeOutput` (`write.go`) | The command's own tests |
 | A write command keeps the file's layout: with no change requested, its output is byte-identical (CONSTITUTION.md C2). | Decode with `decodeForWrite`, encode with `encodeDocument` (`write.go`) | `TestRoundTripByteIdentical` (`roundtrip_test.go`): add the command to `writeCommands`. A command that always changes the file goes in `changingWriteCommands` instead, naming its own test that only the lines it means to change differ. `TestWriteCommandsListed` fails for a command with an `--output` flag in neither; a `chart` command, which writes a graph, not GEDCOM, is exempt. |
 | What a command acts on is an argument, in this order: the file, then xrefs, tag paths or a table. A choice is a flag, required only when no default is safe (`convert --to`, `combine --strategy`). `--batch <tsv>` is the many-rows form of a command's own arguments, and with it the file is given alone. | `Use` and `Args` on the `cobra.Command` | Review |

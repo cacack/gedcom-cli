@@ -1,0 +1,26 @@
+{
+  "input": "testdata/retag.ged",
+  "output": "TMP/001/out.ged",
+  "written": false,
+  "path": "INDI.BIRT.SOUR._APID",
+  "tag": "EXID",
+  "renamed": 1,
+  "added": 0,
+  "records_changed": 1,
+  "occupied": [],
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "findings": [
+    {
+      "source": "validate",
+      "severity": "error",
+      "code": "UNEXPECTED_SUBSTRUCTURE",
+      "message": "EXID is not permitted under SOUR in GEDCOM 7.0",
+      "line": 14,
+      "xref": "@I1@"
+    }
+  ]
+}

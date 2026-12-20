@@ -45,7 +45,7 @@ type mediaCheckReport struct {
 	// Crops are the crops that lie outside their image.
 	Crops []cropRef `json:"crops"`
 	// UncheckedCrops are the crops whose image could not be read.
-	UncheckedCrops []cropRef `json:"uncheckedCrops"`
+	UncheckedCrops []cropRef `json:"unchecked_crops"`
 }
 
 func newMediaCheckCmd() *cobra.Command {
@@ -87,7 +87,7 @@ A crop is a line with status "crop": the linking record, the OBJE record,
 the file, the crop and the image's size. A crop not checked is a line with
 status "crop-unchecked": the linking record, the OBJE record, the file, the
 crop and the reason. --format json lists them under "crops" and
-"uncheckedCrops".
+"unchecked_crops".
 
 Exit 1 when any reference is missing or any crop lies outside its image.`,
 		Example: `  gedcom media check --root media family.ged
@@ -150,7 +150,7 @@ Exit 1 when any reference is missing or any crop lies outside its image.`,
 				problems = append(problems, fmt.Sprintf("%d crops outside their image", n))
 			}
 			if len(problems) > 0 {
-				return found(fmt.Errorf("%s in %s", strings.Join(problems, " and "), args[0]))
+				return found(fmt.Errorf("%s in %s", strings.Join(problems, " and "), inputName(args[0])))
 			}
 			return nil
 		},
@@ -162,7 +162,7 @@ Exit 1 when any reference is missing or any crop lies outside its image.`,
 
 // checkMedia resolves every FILE line in doc's records against root.
 func checkMedia(doc *gedcom.Document, file, root string, withUnreferenced bool) (*mediaCheckReport, error) {
-	report := &mediaCheckReport{File: file, Root: root, References: []mediaRef{}}
+	report := &mediaCheckReport{File: inputName(file), Root: root, References: []mediaRef{}}
 	referenced := &referencedFiles{names: map[string]bool{}, bySize: map[int64][]os.FileInfo{}}
 	for _, record := range doc.Records {
 		for _, tag := range record.Tags {

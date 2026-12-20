@@ -204,10 +204,11 @@ read. --redact-living applies to the output file, not only to the report.
 				dropped = append(dropped, d)
 				// A report that is not its file's is not an error to the
 				// library: the lines are joined as without it. As in extract,
-				// with -o - and JSON stderr holds only the JSON report.
+				// with -o - and JSON stderr holds only the JSON report. A file
+				// read from stdin has no name to compare.
 				file := args[i+1]
-				if of != "" && of != outputName(stdio) && filepath.Base(of) != filepath.Base(file) && (out != stdio || format != formatJSON) {
-					fmt.Fprintf(cmd.ErrOrStderr(), "gedcom: warning: %s is the report of %s, not of %s: if it is another file's, the order is not restored\n", path, of, file)
+				if of != "" && of != outputName(stdio) && file != stdio && filepath.Base(of) != filepath.Base(file) && (out != stdio || format != formatJSON) {
+					fmt.Fprintf(cmd.ErrOrStderr(), "gedcom: warning: %s is the report of %s, not of %s: if it is another file's, the order is not restored\n", path, of, inputName(file))
 				}
 			}
 			docs := make([]*gedcom.Document, len(args))
@@ -252,7 +253,7 @@ read. --redact-living applies to the output file, not only to the report.
 			if n := droppedHeaderValues(report.HeaderConflicts); n > 0 && format != formatJSON {
 				fmt.Fprintf(cmd.ErrOrStderr(), "gedcom: warning: %s from later files dropped (see --format json)\n", plural(n, "differing header value", "differing header values"))
 			}
-			report.Output = out
+			report.Output = outputName(out)
 			report.Records = len(doc.Records)
 			report.Individuals = len(doc.Individuals())
 			report.Families = len(doc.Families())
@@ -322,7 +323,7 @@ func combineDocuments(files []string, docs []*gedcom.Document, name string, pref
 		Conflicts:       []combineConflict{},
 	}
 	for i, doc := range docs {
-		report.Inputs[i] = combineInput{File: files[i], Remapped: map[string]string{}}
+		report.Inputs[i] = combineInput{File: inputName(files[i]), Remapped: map[string]string{}}
 		if doc.Header != nil {
 			report.Inputs[i].Encoding = string(doc.Header.Encoding)
 		}
@@ -353,12 +354,12 @@ func combineDocuments(files []string, docs []*gedcom.Document, name string, pref
 			var err error
 			doc, prefixed, err = merge.RemapXRefs(doc, func(old string) string { return "@" + prefix + old[1:] })
 			if err != nil {
-				return nil, report, fmt.Errorf("combine %s: %w", files[i], err)
+				return nil, report, fmt.Errorf("combine %s: %w", inputName(files[i]), err)
 			}
 		}
 		combined, res, err := merge.Combine(out, doc, opts)
 		if err != nil {
-			return nil, report, fmt.Errorf("combine %s: %w", files[i], err)
+			return nil, report, fmt.Errorf("combine %s: %w", inputName(files[i]), err)
 		}
 		out = combined
 		report.Inputs[i].Remapped = res.RemappedXRefs
@@ -369,10 +370,10 @@ func combineDocuments(files []string, docs []*gedcom.Document, name string, pref
 			if c.Field == "Encoding" {
 				continue // reported per input, and never written
 			}
-			report.HeaderConflicts = append(report.HeaderConflicts, combineHeaderConflict{File: files[i], Field: c.Field, Kept: c.Doc1, Dropped: c.Doc2})
+			report.HeaderConflicts = append(report.HeaderConflicts, combineHeaderConflict{File: inputName(files[i]), Field: c.Field, Kept: c.Doc1, Dropped: c.Doc2})
 		}
 		for _, c := range res.RecordConflicts {
-			report.Conflicts = append(report.Conflicts, combineConflict{File: files[i], XRef: c.XRef, Reason: string(c.Reason)})
+			report.Conflicts = append(report.Conflicts, combineConflict{File: inputName(files[i]), XRef: c.XRef, Reason: string(c.Reason)})
 		}
 	}
 	return out, report, nil

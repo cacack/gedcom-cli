@@ -16,9 +16,9 @@ type fileInfo struct {
 	File         string         `json:"file"`
 	Version      string         `json:"version"`
 	Encoding     string         `json:"encoding"`
-	SourceSystem string         `json:"sourceSystem,omitempty"`
+	SourceSystem string         `json:"source_system,omitempty"`
 	Records      int            `json:"records"`
-	RecordTypes  map[string]int `json:"recordTypes"`
+	RecordTypes  map[string]int `json:"record_types"`
 }
 
 func newInfoCmd() *cobra.Command {
@@ -48,7 +48,7 @@ func newInfoCmd() *cobra.Command {
 
 func readInfo(path string, doc *gedcom.Document) *fileInfo {
 	info := &fileInfo{
-		File:        path,
+		File:        inputName(path),
 		Records:     len(doc.Records),
 		RecordTypes: make(map[string]int),
 	}

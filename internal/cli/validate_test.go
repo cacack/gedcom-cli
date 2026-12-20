@@ -196,10 +196,10 @@ func TestValidateMinSeverity(t *testing.T) {
 // its counts were limited by.
 func TestValidateReportsMinSeverity(t *testing.T) {
 	if _, report, _, _ := validateJSON(t, problems); report.MinSeverity != "warning" {
-		t.Errorf("default minSeverity = %q, want warning", report.MinSeverity)
+		t.Errorf("default min_severity = %q, want warning", report.MinSeverity)
 	}
 	if _, report, _, _ := validateJSON(t, "--min-severity", "info", problems); report.MinSeverity != "info" {
-		t.Errorf("minSeverity = %q, want info", report.MinSeverity)
+		t.Errorf("min_severity = %q, want info", report.MinSeverity)
 	}
 }
 

@@ -86,7 +86,7 @@ func TestMediaCheckCropOutside(t *testing.T) {
 		t.Errorf("crops = %+v, want [%+v]", report.Crops, wantCrop)
 	}
 	if len(report.UncheckedCrops) != 0 {
-		t.Errorf("uncheckedCrops = %+v, want none", report.UncheckedCrops)
+		t.Errorf("unchecked_crops = %+v, want none", report.UncheckedCrops)
 	}
 }
 
@@ -103,7 +103,7 @@ func TestMediaCheckCropInside(t *testing.T) {
 	_, stdout, _ = run(t, "media", "check", "--format", "json", "--root", root, file)
 	report := decodeMediaCheck(t, stdout)
 	if report.Crops == nil || len(report.Crops) != 0 || report.UncheckedCrops == nil || len(report.UncheckedCrops) != 0 {
-		t.Errorf("crops = %+v, uncheckedCrops = %+v, want [] and []", report.Crops, report.UncheckedCrops)
+		t.Errorf("crops = %+v, unchecked_crops = %+v, want [] and []", report.Crops, report.UncheckedCrops)
 	}
 }
 

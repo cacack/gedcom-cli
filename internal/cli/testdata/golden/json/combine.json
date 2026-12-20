@@ -1,0 +1,64 @@
+{
+  "output": "TMP/001/out.ged",
+  "strategy": "prefix",
+  "stamped": true,
+  "stamped_from": "gedcom-cli-test",
+  "records": 19,
+  "individuals": 10,
+  "families": 4,
+  "inputs": [
+    {
+      "file": "testdata/minimal.ged",
+      "encoding": "UTF-8",
+      "remapped": {}
+    },
+    {
+      "file": "testdata/combine.ged",
+      "encoding": "UTF-8",
+      "remapped": {
+        "@F1@": "@C_F1@",
+        "@F2@": "@C_F2@",
+        "@F3@": "@C_F3@",
+        "@I1@": "@C_I1@",
+        "@I2@": "@C_I2@",
+        "@I3@": "@C_I3@",
+        "@I4@": "@C_I4@",
+        "@I5@": "@C_I5@",
+        "@I6@": "@C_I6@",
+        "@I7@": "@C_I7@",
+        "@I8@": "@C_I8@",
+        "@N1@": "@C_N1@",
+        "@R1@": "@C_R1@",
+        "@S1@": "@C_S1@",
+        "@U1@": "@C_U1@"
+      }
+    }
+  ],
+  "header_conflicts": [
+    {
+      "file": "testdata/combine.ged",
+      "field": "Submitter",
+      "kept": "@U1@",
+      "dropped": "@C_U1@"
+    },
+    {
+      "file": "testdata/combine.ged",
+      "field": "Tags.SOUR",
+      "kept": "kept",
+      "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"
+    },
+    {
+      "file": "testdata/combine.ged",
+      "field": "Tags.GEDC",
+      "kept": "kept",
+      "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"
+    },
+    {
+      "file": "testdata/combine.ged",
+      "field": "Tags.CHAR",
+      "kept": "kept",
+      "dropped": "dropped (KeepFirstHeader keeps doc1's header alone)"
+    }
+  ],
+  "conflicts": []
+}

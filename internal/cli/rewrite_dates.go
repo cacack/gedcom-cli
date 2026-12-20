@@ -17,7 +17,7 @@ type rewriteDatesReport struct {
 	Output string `json:"output"`
 	// Rewritten is the number of DATE lines whose value changed.
 	Rewritten      int `json:"rewritten"`
-	RecordsChanged int `json:"recordsChanged"`
+	RecordsChanged int `json:"records_changed"`
 	// Dates is each DATE line rewritten, in file order.
 	Dates []rewrittenDate `json:"dates"`
 	// Skipped is each DATE line left as written because its value is not a
@@ -131,7 +131,7 @@ and the report to stderr.`,
 				return err
 			}
 			report := rewriteDates(res.Document, opts)
-			report.Input, report.Output = args[0], out
+			report.Input, report.Output = inputName(args[0]), outputName(out)
 			if err := writeOutput(cmd, out, res.Document); err != nil {
 				return err
 			}

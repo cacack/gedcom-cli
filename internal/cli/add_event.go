@@ -36,7 +36,7 @@ type addEventReport struct {
 	// them.
 	Added          int          `json:"added"`
 	Citations      int          `json:"citations"`
-	RecordsChanged int          `json:"recordsChanged"`
+	RecordsChanged int          `json:"records_changed"`
 	Events         []tableEvent `json:"events"`
 	// Refused is each event not added because its record has an event of
 	// that tag already.
@@ -160,7 +160,7 @@ to stdout and the report to stderr.`,
 			if report == nil {
 				return editErr
 			}
-			report.Input, report.Table, report.Output = args[0], args[1], out
+			report.Input, report.Table, report.Output = inputName(args[0]), args[1], outputName(out)
 			if editErr != nil {
 				editErr = fmt.Errorf("%w; %s not written", editErr, outputName(out))
 			}
