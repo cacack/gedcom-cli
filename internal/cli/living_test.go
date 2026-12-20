@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -18,6 +19,15 @@ const living = "testdata/living.ged"
 
 // referenceYear fixes the living test, so the tests do not depend on the clock.
 const referenceYear = "2026"
+
+// tempDir matches a directory t.TempDir made: the test's name, random digits
+// and a three-digit count.
+var tempDir = regexp.MustCompile(`Test\w+[/\\]+\d{3}`)
+
+// withoutTempDirs replaces each temporary directory named in s. Output names
+// the files a command read and wrote, and the random digits in a temporary
+// path now and then spell a year a test checks is hidden.
+func withoutTempDirs(s string) string { return tempDir.ReplaceAllString(s, "TMP") }
 
 // livingDetails is everything the living fixture says about the living: no
 // --redact-living output may contain any of it.
@@ -228,6 +238,7 @@ func TestRedactLiving(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			args := append([]string{"--redact-living", "--reference-year", referenceYear}, tt.args...)
 			code, stdout, stderr := run(t, args...)
+			stdout, stderr = withoutTempDirs(stdout), withoutTempDirs(stderr)
 			if code != tt.code {
 				t.Fatalf("exit = %d, want %d, stderr = %q", code, tt.code, stderr)
 			}
@@ -282,6 +293,7 @@ func TestConvertRedactLivingRenamedXRef(t *testing.T) {
 			out := filepath.Join(t.TempDir(), "out.ged")
 			args := append([]string{"--redact-living", "--reference-year", referenceYear, "convert"}, tc.flag...)
 			code, stdout, stderr := run(t, append(args, in, "--to", "7.0", "-o", out)...)
+			stdout, stderr = withoutTempDirs(stdout), withoutTempDirs(stderr)
 			if code != tc.code {
 				t.Fatalf("exit = %d, want %d, stderr = %q", code, tc.code, stderr)
 			}
@@ -503,6 +515,19 @@ func TestLivingFlagsHelp(t *testing.T) {
 	for _, want := range []string{"--redact-living", "--living-years int", "(default 110)", "--reference-year int", "0 means the current year"} {
 		if !strings.Contains(stdout, want) {
 			t.Errorf("help lacks %q:\n%s", want, stdout)
+		}
+	}
+}
+
+func TestWithoutTempDirs(t *testing.T) {
+	for in, want := range map[string]string{
+		"wrote /tmp/TestCombineRedactLiving2219501234/001/share.ged: 3 records":       "wrote /tmp/TMP/share.ged: 3 records",
+		"/var/T/TestConvertRedactLivingRenamedXReffail_on_loss3651619803/001/out.ged": "/var/T/TMP/out.ged",
+		`"output": "C:\\Temp\\TestRedactLiving1980\\002\\out.ged"`:                    `"output": "C:\\Temp\\TMP\\out.ged"`,
+		"1 BIRT\n2 DATE 1950\ntestdata/living.ged":                                    "1 BIRT\n2 DATE 1950\ntestdata/living.ged",
+	} {
+		if got := withoutTempDirs(in); got != want {
+			t.Errorf("withoutTempDirs(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
