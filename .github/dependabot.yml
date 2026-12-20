@@ -13,3 +13,10 @@ updates:
     commit-message:
       # `fix` so a dependency bump, gedcom-go above all, cuts a patch release.
       prefix: "fix(deps)"
+  # The tools CI runs (govulncheck). Not in the binary, so no release.
+  - package-ecosystem: "gomod"
+    directory: "/tools"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "ci(deps)"
