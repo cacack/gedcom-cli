@@ -8,7 +8,7 @@ toolchain go1.27.5
 require (
 	github.com/cacack/gedcom-go/v3 v3.27.0
 	github.com/spf13/cobra v1.10.2
-	github.com/spf13/pflag v1.0.9
+	github.com/spf13/pflag v1.1.0
 )
 
 require (
