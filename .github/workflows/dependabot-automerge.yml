@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   automerge:
-    uses: cacack/workflows/.github/workflows/dependabot-automerge.yml@48676c738ce02a31811733fcb69236c5220dc665 # v2.5.0
+    uses: cacack/workflows/.github/workflows/dependabot-automerge.yml@54c971f04a8ea6cbb11cb3230c46e2e475d1f47a # v2.5.1
     secrets:
       # Mapped by name: the caller must pass a secret even when it exists only
       # in the environment. These resolve to the Dependabot App there, not to
