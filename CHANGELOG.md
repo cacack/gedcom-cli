@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/cacack/gedcom-cli/compare/v1.0.0...v1.0.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **deps:** Bump github.com/spf13/pflag from 1.0.9 to 1.1.0 ([744552f](https://github.com/cacack/gedcom-cli/commit/744552ffb147e1cf33e87d4881f79386d28a4543))
+
 ## [1.0.0](https://github.com/cacack/gedcom-cli/compare/v0.14.0...v1.0.0) (2026-12-20)
 
 
