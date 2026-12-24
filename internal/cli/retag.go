@@ -80,9 +80,10 @@ put'. A value's "@" is written as given.
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. An edit that adds a finding the input did
 not have, such as a tag the version does not permit where the line stands,
-writes nothing and exits 1, with those findings reported. A path that matches
-no line is not an error: the report says 0 renamed and the file is written
-byte-identical. Every other line is written exactly as it was read.
+writes nothing and exits 1, with those findings reported. A record the edit
+leaves unreferenced (UNREFERENCED_RECORD) does not stop it. A path that
+matches no line is not an error: the report says 0 renamed and the file is
+written byte-identical. Every other line is written exactly as it was read.
 
 The report gives the lines renamed, the lines added and the records changed
 (JSON lines_renamed, lines_added and records_changed).

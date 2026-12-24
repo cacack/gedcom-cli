@@ -52,12 +52,12 @@ that names a record of another type than the path's, is an error and nothing
 is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
-against the file's GEDCOM version. The command decides nothing: a removal
-that adds a finding the input did not have, such as a media record left with
-no FILE, writes nothing and exits 1, with those findings reported. A path
-that matches no line is not an error: the report says 0 removed and the file
-is written byte-identical. Every other line is written exactly as it was
-read.
+against the file's GEDCOM version. The command decides nothing: a removal that
+adds a finding the input did not have, such as a media record left with no
+FILE, writes nothing and exits 1, with those findings reported. A record the
+edit leaves unreferenced (UNREFERENCED_RECORD) does not stop it. A path that
+matches no line is not an error: the report says 0 removed and the file is
+written byte-identical. Every other line is written exactly as it was read.
 
 The report gives the lines removed, the lines under them removed with them,
 and the records changed (JSON lines_removed, substructures_removed and

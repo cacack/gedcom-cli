@@ -103,10 +103,11 @@ exit code 1:
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. An edit that adds a finding the input did
-not have writes nothing and exits 1, with those findings reported. Every
+not have writes nothing and exits 1, with those findings reported. A record
+the edit leaves unreferenced (UNREFERENCED_RECORD) does not stop it. Every
 line but the PUBL lines changed, their continuation lines and the DATE and
-PLAC removed is written exactly as it was read, so a file with no PUBL to
-fold is written byte-identical.
+PLAC removed is written exactly as it was read, so a file with no PUBL to fold
+is written byte-identical.
 
 The report starts with a summary line, then lists, tab-separated:
 

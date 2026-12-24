@@ -64,11 +64,11 @@ another type than the path's, is an error and nothing is written.
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. The command decides nothing: a move that
-adds a finding the input did not have, such as a DATE moved to an INDI,
-writes nothing and exits 1, with those findings reported. A path that
-matches no line is not an error: the report says 0 moved and the file is
-written byte-identical. Every line not moved is written exactly as it was
-read.
+adds a finding the input did not have, such as a DATE moved to an INDI, writes
+nothing and exits 1, with those findings reported. A record the edit leaves
+unreferenced (UNREFERENCED_RECORD) does not stop it. A path that matches no
+line is not an error: the report says 0 moved and the file is written
+byte-identical. Every line not moved is written exactly as it was read.
 
 The report gives the lines moved and dropped, in all and per record changed
 (JSON lines_moved and lines_dropped, and "changed"), and the xrefs given

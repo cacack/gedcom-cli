@@ -80,6 +80,26 @@ func TestRemoveChangesOnlyThePath(t *testing.T) {
 	}
 }
 
+// TestRemoveLeavesUnreferenced checks that removing the last pointer to a
+// record is written, though validate reports the record as unreferenced.
+func TestRemoveLeavesUnreferenced(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "in.ged"), filepath.Join(dir, "out.ged")
+	const cited = "0 HEAD\n1 GEDC\n2 VERS 7.0\n0 @I1@ INDI\n1 NAME Ada /Example/\n1 SOUR @S1@\n0 @S1@ SOUR\n1 TITL Register\n0 TRLR\n"
+	if err := os.WriteFile(in, []byte(cited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := run(t, "strip", in, "INDI.SOUR", "-o", out); code != ExitOK {
+		t.Fatalf("exit = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if got, want := readFixture(t, out), replaceOnce(t, cited, "1 SOUR @S1@\n", ""); got != want {
+		t.Errorf("output:\n%s\nwant:\n%s", got, want)
+	}
+	if _, stdout, _ := run(t, "validate", "--min-severity", "info", out); !strings.Contains(stdout, "UNREFERENCED_RECORD") {
+		t.Errorf("validate does not report the unreferenced record: %q", stdout)
+	}
+}
+
 // TestRemoveAddedFindings checks that a removal that adds a finding stops
 // the write: a 7.0 media record requires a FILE.
 func TestRemoveAddedFindings(t *testing.T) {
