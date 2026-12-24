@@ -119,9 +119,10 @@ line, keep and drop the same is a usage error (exit code 2).
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. A fold that adds a finding the input did
-not have writes nothing and exits 1, with those findings reported. Every
-line but the dropped events and the notes written is written exactly as it
-was read, and every other record is byte-identical.
+not have writes nothing and exits 1, with those findings reported. A record
+the edit leaves unreferenced (UNREFERENCED_RECORD) does not stop it. Every
+line but the dropped events and the notes written is written exactly as it was
+read, and every other record is byte-identical.
 
 The report starts with a summary line, then lists, tab-separated:
 

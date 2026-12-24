@@ -182,8 +182,9 @@ exit code 1:
 
 Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. An edit that adds a finding the input did
-not have writes nothing and exits 1, with those findings reported. A row that
-matches no line is not an error: the report lists it. The command decides
+not have writes nothing and exits 1, with those findings reported. A record
+the edit leaves unreferenced (UNREFERENCED_RECORD) does not stop it. A row
+that matches no line is not an error: the report lists it. The command decides
 nothing: which values are building names is the table's to say. Every other
 line is written exactly as it was read, so a table with no rows writes the
 file byte-identical.

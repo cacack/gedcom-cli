@@ -1006,11 +1006,13 @@ wrote fixed.ged: @I1@ name 2, now name 1
   after	1 NAME Ada /Example/ | 2 TYPE birth | 2 SOUR @S1@
 ```
 
-Which name is right is yours to say; the command infers nothing. The output
-is validated before it is written: an edit that adds a finding the input did
-not have, such as a `TYPE` GEDCOM 7.0 does not define, writes nothing and
-exits `1`. In `--format json` the name is at `position` and, after
-`--move-to`, at `new_position`, with its lines `lines_before` and `lines_after`.
+Which name is right is yours to say; the command infers nothing. The output is
+validated before it is written: an edit that adds a finding the input did not
+have, such as a `TYPE` GEDCOM 7.0 does not define, writes nothing and exits
+`1`. A record the edit leaves unreferenced (`UNREFERENCED_RECORD`) does not
+stop the write; `validate --min-severity info` lists those. In `--format json`
+the name is at `position` and, after `--move-to`, at `new_position`, with its
+lines `lines_before` and `lines_after`.
 
 ### retag
 
@@ -1648,7 +1650,7 @@ These hold for every command, so scripts and agents can rely on them:
   | `convert --fail-on-loss` | the conversion would lose data |
   | `delete` | other records still point at a record to delete |
   | `put`, `put-header` | the records or header given hold an error |
-  | `edit-name`, `retag`, `strip`, `hoist`, `move-value`, `fold-publ`, `fold-event`, `add-event` | the edit would add a `validate` finding the input did not have |
+  | `edit-name`, `retag`, `strip`, `hoist`, `move-value`, `fold-publ`, `fold-event`, `add-event` | the edit would add a `validate` finding the input did not have, other than `UNREFERENCED_RECORD` |
   | `retag --add` | a structure already has a line `--add` would add |
   | `move-value`, `fold-publ` | a line cannot take the edit |
   | `fold-event` | the events conflict and no `--note-prefix` is given |

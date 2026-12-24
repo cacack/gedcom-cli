@@ -74,7 +74,8 @@ Before writing, the output is validated by gedcom-go, with its grammar check,
 against the file's GEDCOM version. An edit that adds a finding the input did
 not have, such as a TYPE the version does not allow (7.0 takes AKA, BIRTH,
 IMMIGRANT, MAIDEN, MARRIED, PROFESSIONAL or OTHER; 5.5.1 takes any text),
-writes nothing and exits 1, with those findings reported.
+writes nothing and exits 1, with those findings reported. A record the edit
+leaves unreferenced (UNREFERENCED_RECORD) does not stop it.
 
 The report gives the name's lines before and after the edit, joined with
 " | " (JSON "lines_before" and "lines_after", with the name's position as given and its
@@ -392,10 +393,15 @@ func validationKeys(doc *gedcom.Document) map[string]int {
 	return keys
 }
 
-// addedFindings is doc's validation issues beyond those counted in before.
+// addedFindings is doc's validation issues beyond those counted in before, the
+// ones that stop a write. A record left unreferenced is not one: removing the
+// last pointer to a record is a legitimate edit, and the record is intact.
 func addedFindings(doc *gedcom.Document, before map[string]int) []finding {
 	added := []finding{}
 	for _, i := range validateWrite(doc) {
+		if i.Code == validator.CodeUnreferencedRecord {
+			continue
+		}
 		if key := issueKey(i); before[key] > 0 {
 			before[key]--
 			continue

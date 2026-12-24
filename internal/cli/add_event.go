@@ -114,13 +114,14 @@ and the input line of the event already there (JSON existing_line), or the
 table rows of the earlier event (JSON existing_rows), and the other events
 are still added. --repeat adds it anyway, as a second event of that tag.
 
-The command decides nothing: whether a tag is an event the record can hold
-is gedcom-go's grammar check to say. Before writing, the output is validated
-against the file's GEDCOM version, so MARR on an individual, BIRT on a
-family, or a date the version does not allow adds a finding the input did not
-have, and writes nothing with exit code 1, the findings reported. Every other
-line is written exactly as it was read, so a table with no rows writes the
-file byte-identical.
+The command decides nothing: whether a tag is an event the record can hold is
+gedcom-go's grammar check to say. Before writing, the output is validated
+against the file's GEDCOM version, so MARR on an individual, BIRT on a family,
+or a date the version does not allow adds a finding the input did not have,
+and writes nothing with exit code 1, the findings reported. A record the edit
+leaves unreferenced (UNREFERENCED_RECORD) does not stop it. Every other line
+is written exactly as it was read, so a table with no rows writes the file
+byte-identical.
 
 The report gives the events added, the citations under them and the records
 changed (JSON events_added, citations_added and records_changed), then one
