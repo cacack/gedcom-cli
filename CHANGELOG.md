@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.2](https://github.com/cacack/gedcom-cli/compare/v1.0.1...v1.0.2) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** bump gedcom-go to v3.29.0 ([e462cef](https://github.com/cacack/gedcom-cli/commit/e462cefe2d5a7bb66e0aa8eb669a66b3f3fd1cba))
+
 ## [1.0.1](https://github.com/cacack/gedcom-cli/compare/v1.0.0...v1.0.1) (2026-12-21)
 
 
